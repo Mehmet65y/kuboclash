@@ -10,6 +10,24 @@ interface PieceMiniProps {
   dimmed?: boolean;
 }
 
+/**
+ * Computes the largest block cellSize (in px) so that the full piece fits strictly
+ * inside the given container dimensions without overflowing or clipping.
+ */
+export function fitPieceCellSize(
+  piece: Pick<Piece, 'width' | 'height'>,
+  maxWidthPx: number,
+  maxHeightPx: number,
+  maxCellSize = 19,
+  minCellSize = 8
+): number {
+  const cols = Math.max(1, piece.width);
+  const rows = Math.max(1, piece.height);
+  const fitW = Math.floor(maxWidthPx / cols);
+  const fitH = Math.floor(maxHeightPx / rows);
+  return Math.max(minCellSize, Math.min(maxCellSize, fitW, fitH));
+}
+
 export const PieceMini: React.FC<PieceMiniProps> = ({
   piece,
   skin,

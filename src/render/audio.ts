@@ -358,22 +358,47 @@ class SoundEngine {
   }
 
   public playClear(linesCleared: number, streak: number) {
-    const baseScale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
-    const startIdx = Math.min(baseScale.length - 1, Math.max(0, streak - 1));
+    // Original 12-step KuboClash Royal Pentatonic-Major scale spanning >2 octaves
+    const royalScale = [
+      523.25, 587.33, 659.25, 783.99, 880.0,
+      1046.5, 1174.66, 1318.51, 1567.98, 1760.0,
+      2093.0, 2349.32,
+    ];
+    const startIdx = Math.min(royalScale.length - 2, Math.max(0, streak - 1));
     const notes = Math.min(5, linesCleared + (streak >= 3 ? 2 : 1));
     for (let i = 0; i < notes; i++) {
-      const f = baseScale[Math.min(baseScale.length - 1, startIdx + i)];
-      this.playTone(f, 0.2, 'triangle', 0.14, i * 0.048, f * 1.07);
-      // Crystalline high sparkle overtone on consecutive streaks
+      const f = royalScale[Math.min(royalScale.length - 1, startIdx + i)];
+      this.playTone(f, 0.21, 'triangle', 0.135, i * 0.044, f * 1.06);
       if (streak >= 2 && i >= notes - 2) {
-        this.playTone(f * 2, 0.24, 'sine', Math.min(0.11, 0.045 + streak * 0.012), i * 0.048 + 0.02, f * 2.12);
+        this.playTone(
+          Math.min(3520, f * 1.5),
+          0.24,
+          'sine',
+          Math.min(0.1, 0.04 + streak * 0.008),
+          i * 0.044 + 0.018,
+          Math.min(3720, f * 1.58)
+        );
       }
     }
-    if (streak >= 4) {
-      // Shimmering fifth/octave peak chime for high streak tiers
-      const topFreq = baseScale[Math.min(baseScale.length - 1, startIdx + 2)] * 2;
-      this.playTone(topFreq, 0.3, 'sine', 0.09, 0.12, topFreq * 1.25);
+    if (streak >= 5) {
+      const topFreq = Math.min(2637, royalScale[Math.min(royalScale.length - 1, startIdx + 1)] * 1.5);
+      this.playTone(topFreq, 0.3, 'sine', 0.085, 0.11, topFreq * 1.2);
     }
+  }
+
+  public playNewRecord() {
+    const harpNotes = [783.99, 987.77, 1174.66, 1567.98];
+    harpNotes.forEach((f, i) => {
+      this.playTone(f, 0.26, 'triangle', 0.13, i * 0.06, f * 1.03);
+      this.playTone(f * 2, 0.22, 'sine', 0.055, i * 0.06 + 0.015);
+    });
+  }
+
+  public playReviveShock() {
+    const chord = [392.0, 523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((f, i) => {
+      this.playTone(f, 0.32, 'triangle', 0.12, i * 0.045, f * 1.08);
+    });
   }
 
   public playPhaseShift(phaseTier: number) {

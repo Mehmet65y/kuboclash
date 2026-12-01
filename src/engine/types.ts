@@ -79,6 +79,8 @@ export interface LeagueTier {
   badge: string;
 }
 
+export type VsRoomMode = 'ranked' | 'public_room' | 'private_room';
+
 export interface VsRewardResult {
   trophies: number;
   multiplier: number;

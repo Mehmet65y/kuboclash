@@ -73,10 +73,40 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
     mm.handleMessage(sessB, JSON.stringify({ type: 'vs:progress', score: 600, eliminated: false }));
     mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 400, eliminated: true }));
 
-    const resultA = wsA.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean } } | undefined;
-    const resultB = wsB.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean } } | undefined;
+    const resultA = wsA.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean; mmrDelta: number } } | undefined;
+    const resultB = wsB.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean; mmrDelta: number } } | undefined;
     expect(resultA?.reward.won).toBe(false);
     expect(resultB?.reward.won).toBe(true);
+    expect(resultA?.reward.mmrDelta).toBe(0);
+    expect(resultB?.reward.mmrDelta).toBe(0);
+
+    // Public room Option A: appears in open list, grants 0 MMR & 50% trophies
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:room_create', tierId: 'standard_1500', isPrivate: false }));
+    const pubCreated = [...wsA.sent].reverse().find((m) => m.type === 'vs:room_created') as { room: { code: string; isFriend: boolean } };
+    expect(pubCreated.room.isFriend).toBe(false);
+    expect(mm.getPresenceSnapshot().rooms.some((r) => r.code === pubCreated.room.code)).toBe(true);
+
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:room_join', code: pubCreated.room.code }));
+    const pubMatchA = [...wsA.sent].reverse().find((m) => m.type === 'vs:match_found') as { roomMode?: string };
+    expect(pubMatchA.roomMode).toBe('public_room');
+
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 1500, eliminated: false }));
+    const pubResA = [...wsA.sent].reverse().find((m) => m.type === 'vs:result') as { reward: { won: boolean; mmrDelta: number; trophies: number; label: string } };
+    const pubResB = [...wsB.sent].reverse().find((m) => m.type === 'vs:result') as { reward: { won: boolean; mmrDelta: number } };
+    expect(pubResA.reward.won).toBe(true);
+    expect(pubResA.reward.mmrDelta).toBe(0);
+    expect(pubResB.reward.mmrDelta).toBe(0);
+    expect(pubResA.reward.label.startsWith('Açık Oda')).toBe(true);
+
+    // Blind quick matchmaking queue grants ranked MMR
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:queue_join', tierId: 'standard_1500', mmrFilter: 'same_league' }));
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:queue_join', tierId: 'standard_1500', mmrFilter: 'same_league' }));
+    const qMatchA = [...wsA.sent].reverse().find((m) => m.type === 'vs:match_found') as { roomMode?: string };
+    expect(qMatchA.roomMode).toBe('ranked');
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 1500, eliminated: false }));
+    const qResA = [...wsA.sent].reverse().find((m) => m.type === 'vs:result') as { reward: { mmrDelta: number; trophies: number } };
+    expect(qResA.reward.mmrDelta).toBeGreaterThan(0);
+    expect(qResA.reward.trophies).toBeGreaterThan(pubResA.reward.trophies);
 
     // Server-side VS season rollover soft-resets MMR & seasonal wins
     lb.submitVsRating({ playerId: 'KC-AAA111', username: 'Taha', country: 'TR', vsRating: 1600, vsWins: 30 });

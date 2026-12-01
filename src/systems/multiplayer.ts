@@ -1,4 +1,4 @@
-import { VsRewardResult } from '../engine/types';
+import { VsRewardResult, VsRoomMode } from '../engine/types';
 import { PlayerProfile } from './economy';
 import { LeaderboardEntry, LeaderboardTab } from './leaderboard';
 import { MmrFilterMode, VsArenaTier, VsOpenRoom } from './vsModes';
@@ -43,6 +43,7 @@ export interface MatchFoundPayload {
   seed: number;
   tierId: VsArenaTier['id'];
   roomCode?: string;
+  roomMode?: VsRoomMode;
   opponent: LiveOpponentInfo;
 }
 
@@ -173,6 +174,10 @@ class MultiplayerClient {
         seed: Number(data.seed),
         tierId: data.tierId as VsArenaTier['id'],
         roomCode: data.roomCode ? String(data.roomCode) : undefined,
+        roomMode:
+          data.roomMode === 'ranked' || data.roomMode === 'public_room' || data.roomMode === 'private_room'
+            ? data.roomMode
+            : undefined,
         opponent: data.opponent as LiveOpponentInfo,
       });
       return;

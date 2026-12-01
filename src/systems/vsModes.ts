@@ -1,3 +1,5 @@
+import { VsRoomMode } from '../engine/types';
+
 export type MmrFilterMode = 'same_league' | 'any' | 'higher_challenge';
 
 export interface VsArenaTier {
@@ -141,6 +143,7 @@ export interface VsMatchConfig {
   tier: VsArenaTier;
   mmrFilter: MmrRangeOption;
   roomCode?: string;
+  roomMode?: VsRoomMode;
   forcedOpponentName?: string;
   forcedOpponentRating?: number;
   liveMatch?: LiveVsMatchMeta;

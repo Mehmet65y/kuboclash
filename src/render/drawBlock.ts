@@ -140,11 +140,16 @@ function renderBaseTileToContext(
   const baseColor = skin.palette[idx] ?? token.surface;
   const deepColor = skin.darkPalette[idx] ?? token.bottomShadow;
 
-  const radius = skin.id === 'pixel' ? 2 : Math.max(4.5, bs * SPACING_TOKENS.blockRadiusRatio);
-  const bevel = Math.max(3, bs * SPACING_TOKENS.blockBevelRatio);
+  const radius =
+    skin.id === 'pixel'
+      ? Math.min(2, bs * 0.25)
+      : Math.min(bs / 2 - 0.5, Math.max(2.5, bs * SPACING_TOKENS.blockRadiusRatio));
+  const bevel = Math.min(bs * 0.26, Math.max(1.8, bs * SPACING_TOKENS.blockBevelRatio));
 
-  // Grounded palette-tinted drop shadow (never pure black)
-  drawRoundedRect(ctx, bx + 0.6, by + 2.4, bs, bs, radius);
+  // Grounded palette-tinted drop shadow strictly within the cell margin (zero neighbor bleed)
+  const shadowOffsetX = Math.min(0.6, bs * 0.02);
+  const shadowOffsetY = Math.min(1.4, bs * 0.04);
+  drawRoundedRect(ctx, bx + shadowOffsetX, by + shadowOffsetY, bs, bs, radius);
   ctx.fillStyle = SHADOW_TOKENS.blockCastShadow;
   ctx.fill();
 
@@ -379,9 +384,15 @@ function renderBaseTileToContext(
   ctx.stroke();
 }
 
+function getBlockCellPadding(size: number): number {
+  return size >= 26
+    ? Math.max(2.0, size * SPACING_TOKENS.blockMarginRatio)
+    : Math.max(1.0, size * SPACING_TOKENS.blockMarginRatio);
+}
+
 function getBakedTileSprite(size: number, colorIndex: number, skin: BlockSkin): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  const quantSize = Math.max(12, Math.round(size));
+  const quantSize = Math.max(10, Math.round(size));
   const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
   const idx = colorIndex % skin.palette.length;
   const key = `${skin.id}:${idx}:${quantSize}:${dpr}`;
@@ -396,7 +407,7 @@ function getBakedTileSprite(size: number, colorIndex: number, skin: BlockSkin): 
 
   sCtx.save();
   sCtx.scale(dpr, dpr);
-  const pad = Math.max(1.2, quantSize * SPACING_TOKENS.blockMarginRatio);
+  const pad = getBlockCellPadding(quantSize);
   const bs = quantSize - pad * 2;
   renderBaseTileToContext(sCtx, pad, pad, bs, idx, skin);
   sCtx.restore();
@@ -436,11 +447,14 @@ export function drawStyledBlock(
     ctx.translate(-cx, -cy);
   }
 
-  const pad = Math.max(1.2, size * SPACING_TOKENS.blockMarginRatio);
+  const pad = getBlockCellPadding(size);
   const bx = x + pad;
   const by = y + pad;
   const bs = size - pad * 2;
-  const radius = skin.id === 'pixel' ? 2 : Math.max(4.5, bs * SPACING_TOKENS.blockRadiusRatio);
+  const radius =
+    skin.id === 'pixel'
+      ? Math.min(2, bs * 0.25)
+      : Math.min(bs / 2 - 0.5, Math.max(2.5, bs * SPACING_TOKENS.blockRadiusRatio));
 
   // Blit cached base tile sprite for silky 60 FPS frame budget
   const sprite = getBakedTileSprite(size, colorIndex, skin);

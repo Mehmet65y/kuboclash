@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAbilityBomb,
+  applyRoyalShockRevive,
   canAnyPieceFit,
   canPlacePiece,
   createEmptyGrid,
   placePieceAndResolve,
 } from '../board';
 import { buildPiece, generateTray, rotatePiece90, SHAPE_CATALOG } from '../pieces';
+import { fitPieceCellSize } from '../../render/PieceMini';
 import { createRng } from '../rng';
 import {
   calculateClassicTrophies,
@@ -99,14 +101,14 @@ describe('KuboClash core engine', () => {
     expect(res.nextGrid[4][4].filled).toBe(false);
   });
 
-  it('computes Block Blast combo grace, escalating 20k+ streak multipliers, cross-clear, and phase momentum accurately', () => {
+  it('computes Block Blast combo grace, quadratic 1-4-9x line scaling, 30x streak ceiling, and Royal Shock Revive', () => {
     expect(getStreakMultiplier(1)).toBe(1);
     expect(getStreakMultiplier(2)).toBe(1.35);
     expect(getStreakMultiplier(3)).toBe(1.78);
     expect(getStreakMultiplier(6)).toBe(3.55);
     expect(getStreakMultiplier(10)).toBe(7.03);
     expect(getStreakMultiplier(15)).toBe(13.18);
-    expect(getStreakMultiplier(22)).toBe(20);
+    expect(getStreakMultiplier(30)).toBe(30);
 
     // 2-line cross clear from streak 1 gains +2 streak momentum -> streak 3 (1.78x)
     const crossScore = calculateMoveScore({
@@ -122,12 +124,12 @@ describe('KuboClash core engine', () => {
     expect(crossScore.newGraceUsed).toBe(0);
     expect(crossScore.streakMultiplier).toBe(1.78);
     expect(crossScore.placementPoints).toBe(30);
-    expect(crossScore.linePoints).toBe(300);
-    expect(crossScore.crossBonus).toBe(100);
-    expect(crossScore.comboBonus).toBe(312);
+    expect(crossScore.linePoints).toBe(400);
+    expect(crossScore.crossBonus).toBe(120);
+    expect(crossScore.comboBonus).toBe(406);
     expect(crossScore.specialBonus).toBe(189);
     expect(crossScore.allClearBonus).toBe(748);
-    expect(crossScore.total).toBe(1679);
+    expect(crossScore.total).toBe(30 + 400 + 120 + 406 + 189 + 748);
 
     // Setup placements preserve active streak for 2 grace moves before resetting on the 3rd
     const grace1 = calculateMoveScore({
@@ -156,7 +158,7 @@ describe('KuboClash core engine', () => {
     expect(grace3.newGraceUsed).toBe(0);
     expect(grace3.streakBroken).toBe(true);
 
-    // Sustained 22-clear run reaches 20k–30k+ Block Blast score range
+    // Sustained 22-clear run exceeds 20k–30k+ with quadratic scaling
     let totalScore = 0;
     let streak = 0;
     for (let i = 0; i < 22; i++) {
@@ -172,7 +174,19 @@ describe('KuboClash core engine', () => {
       totalScore += m.total;
       streak = m.newStreak;
     }
-    expect(totalScore).toBeGreaterThanOrEqual(20000);
+    expect(totalScore).toBeGreaterThanOrEqual(25000);
+
+    // Royal Shock Revive clears central 4x4 (rows 2..5, cols 2..5) while keeping outer rim
+    const crowded = createEmptyGrid();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        crowded[r][c] = { filled: true, colorIndex: 2, special: 'none' };
+      }
+    }
+    const reviveRes = applyRoyalShockRevive(crowded);
+    expect(reviveRes.clearedCoords.length).toBe(16);
+    expect(reviveRes.nextGrid[3][3].filled).toBe(false);
+    expect(reviveRes.nextGrid[0][0].filled).toBe(true);
   });
 
   it('awards tier-scaled speed-multiplied trophies to VS winner and proportional trophies to loser', () => {
@@ -231,7 +245,38 @@ describe('KuboClash core engine', () => {
       isPrivateRoom: true,
     });
     expect(privateWin.mmrDelta).toBe(0);
-    expect(privateWin.trophies).toBeLessThan(fastStandard.trophies);
+    expect(privateWin.trophies).toBe(Math.round(fastStandard.trophies * 0.4));
+    expect(privateWin.label.startsWith('Özel Oda')).toBe(true);
+
+    // Public room Option A: ranked integrity (0 MMR) with 50% trophies
+    const publicWin = calculateVsReward({
+      won: true,
+      draw: false,
+      playerScore: 1500,
+      targetScore: standardTier.targetScore,
+      remainingSeconds: 60,
+      totalSeconds: standardTier.durationSeconds,
+      baseWinTrophies: standardTier.baseWinTrophies,
+      maxSpeedMultiplier: standardTier.maxSpeedMultiplier,
+      challengeBonusMultiplier: 1.25,
+      roomMode: 'public_room',
+    });
+    expect(publicWin.mmrDelta).toBe(0);
+    expect(publicWin.trophies).toBe(Math.round(standardTier.baseWinTrophies * 2.2 * 0.5));
+    expect(publicWin.label.startsWith('Açık Oda')).toBe(true);
+
+    const publicLoss = calculateVsReward({
+      won: false,
+      draw: false,
+      playerScore: 1200,
+      targetScore: 1500,
+      remainingSeconds: 10,
+      totalSeconds: 90,
+      maxConsolationTrophies: 4,
+      roomMode: 'public_room',
+    });
+    expect(publicLoss.mmrDelta).toBe(0);
+    expect(publicLoss.trophies).toBe(2);
 
     // Anti-AFK consolation guard (< 25% of target earns 0 trophies)
     const afkLoser = calculateVsReward({
@@ -384,5 +429,18 @@ describe('KuboClash core engine', () => {
       lossStreak: 1,
     });
     expect(300 + demoted.mmrDelta).toBeLessThan(300); // actually demotes below 300!
+  });
+
+  it('scales preview block cellSize so 5-cell lines and 3x3 blocks stay inside tray & hold slots', () => {
+    const h5Cell = fitPieceCellSize({ width: 5, height: 1 }, 68, 68, 19, 9);
+    expect(h5Cell * 5).toBeLessThanOrEqual(68);
+    expect(h5Cell).toBe(13);
+
+    const v5Hold = fitPieceCellSize({ width: 1, height: 5 }, 48, 46, 14, 7);
+    expect(v5Hold * 5).toBeLessThanOrEqual(46);
+    expect(v5Hold).toBe(9);
+
+    const sq2Tray = fitPieceCellSize({ width: 2, height: 2 }, 68, 68, 19, 9);
+    expect(sq2Tray).toBe(19);
   });
 });

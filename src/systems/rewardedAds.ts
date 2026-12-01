@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { AbilityType } from '../engine/types';
 
-export type RewardedAdPlacement = 'daily_trophies' | 'free_ability';
+export type RewardedAdPlacement = 'daily_trophies' | 'free_ability' | 'classic_revive';
 
 export interface RewardedAdConfig {
   placement: RewardedAdPlacement;
@@ -51,6 +51,11 @@ export const REWARDED_AD_OFFERS: Record<RewardedAdPlacement, RewardedAdConfig> =
     title: 'Ücretsiz Yetenek Desteği',
     subtitle: 'Kısa video izle, +1 rastgele bölüm yeteneği kazan',
     randomAbility: true,
+  },
+  classic_revive: {
+    placement: 'classic_revive',
+    title: 'Altın Şok Kurtarma',
+    subtitle: 'Merkez 4×4 alanı temizle ve Klasik serini sürdür',
   },
 };
 
@@ -168,9 +173,11 @@ export async function claimRewardedAd(
 
   const remainingToday = Math.max(0, nextState.dailyLimit - nextState.watchedToday);
   const message =
-    trophiesAwarded > 0
-      ? `Video ödülü: +${trophiesAwarded} Kupa hesabına eklendi!`
-      : `Video ödülü: +1 bölüm yeteneği hesabına eklendi!`;
+    placement === 'classic_revive'
+      ? 'Altın Şok Kurtarma hakkı açıldı!'
+      : trophiesAwarded > 0
+        ? `Video ödülü: +${trophiesAwarded} Kupa hesabına eklendi!`
+        : `Video ödülü: +1 bölüm yeteneği hesabına eklendi!`;
 
   return {
     granted: true,

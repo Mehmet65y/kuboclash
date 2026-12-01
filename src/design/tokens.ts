@@ -129,7 +129,7 @@ export const SPACING_TOKENS = {
   unit16: 16,
   unit24: 24,
   boardPaddingPx: 12,
-  blockMarginRatio: 0.038,
+  blockMarginRatio: 0.055,
   blockRadiusRatio: 0.22,
   blockBevelRatio: 0.165,
   boardCornerRadius: 22,

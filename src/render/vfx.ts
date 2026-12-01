@@ -28,6 +28,7 @@ export interface BoardEffectEvent {
   streakMultiplier?: number;
   isCrossClear?: boolean;
   phaseShift?: boolean;
+  recordCelebrate?: boolean;
 }
 
 interface CollectorMote {
@@ -417,8 +418,40 @@ export class BoardVfxEngine {
         });
       }
 
-      this.rimFlash = event.phaseShift ? 1.0 : Math.min(1, 0.4 + streakTier.tier * 0.13);
-      this.rimFlashColor = streak >= 2 ? streakTier.primary : theme.accentSecondary;
+      this.rimFlash = event.phaseShift || event.recordCelebrate ? 1.0 : Math.min(1, 0.4 + streakTier.tier * 0.13);
+      this.rimFlashColor = event.recordCelebrate
+        ? '#facc15'
+        : streak >= 2
+          ? streakTier.primary
+          : theme.accentSecondary;
+    }
+
+    // 4b. Live High-Score Passed Confetti Shower
+    if (event.recordCelebrate) {
+      this.rimFlash = 1.0;
+      this.rimFlashColor = '#facc15';
+      const colors = ['#facc15', '#fef08a', '#38bdf8', '#f472b6', '#4ade80'];
+      for (let i = 0; i < 24; i++) {
+        if (this.particles.length >= VFX_BUDGET_TOKENS.maxParticles) break;
+        const startX = boardCssSize * (0.15 + Math.random() * 0.7);
+        const startY = boardCssSize * (0.18 + Math.random() * 0.25);
+        this.particles.push({
+          kind: i % 3 === 0 ? 'coin' : 'star4',
+          x: startX,
+          y: startY,
+          vx: (Math.random() - 0.5) * 4.8,
+          vy: -2.2 - Math.random() * 2.8,
+          gravity: 0.11,
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 0.25,
+          size: 6 + Math.random() * 4.5,
+          color: colors[i % colors.length],
+          highlight: '#ffffff',
+          life: 0,
+          maxLife: 42 + Math.random() * 14,
+          twinklePhase: Math.random() * Math.PI * 2,
+        });
+      }
     }
 
     // 5. Outlined studio callout popup with dedicated multiplier pill

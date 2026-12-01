@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Music, Pause, Play, RotateCcw, ShieldCheck, Timer, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Film, Music, Pause, Play, RotateCcw, ShieldCheck, Sparkles, Timer, Volume2, VolumeX } from 'lucide-react';
 import { getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
 import {
   applyAbilityBomb,
+  applyRoyalShockRevive,
   canAnyPieceFit,
   canPlacePiece,
   countRemainingIce,
@@ -20,10 +21,10 @@ import {
   getLeagueForRating,
   getStreakMultiplier,
 } from '../engine/scoring';
-import { AbilityType, Coord, GRID_SIZE, GameMode, Grid, Piece, VsRewardResult } from '../engine/types';
+import { AbilityType, Coord, GRID_SIZE, GameMode, Grid, Piece, VsRewardResult, VsRoomMode } from '../engine/types';
 import { sound } from '../render/audio';
 import { BoardCanvas, BoardEffectEvent } from '../render/BoardCanvas';
-import { PieceMini } from '../render/PieceMini';
+import { fitPieceCellSize, PieceMini } from '../render/PieceMini';
 import { PlayerProfile } from '../systems/economy';
 import { haptics } from '../systems/haptics';
 import { AdventureLevel, getAdventureLevel } from '../systems/levels';
@@ -46,6 +47,9 @@ interface PlayArenaProps {
   onToggleMusic?: () => void;
   onUnlockTrialTheme?: (themeId: string) => void;
   onConsumeAbility: (type: AbilityType) => boolean;
+  remainingAds?: number;
+  onSpendTrophiesForRevive?: (cost: number) => boolean;
+  onWatchReviveAd?: () => Promise<boolean>;
   onClassicFinish: (score: number, earnedTrophies: number) => void;
   onAdventureWin: (levelId: number, rewardTrophies: number) => void;
   onVsFinish: (
@@ -75,6 +79,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   onToggleMusic,
   onUnlockTrialTheme,
   onConsumeAbility,
+  remainingAds = 0,
+  onSpendTrophiesForRevive,
+  onWatchReviveAd,
   onClassicFinish,
   onAdventureWin,
   onVsFinish,
@@ -91,6 +98,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const level: AdventureLevel | null = mode === 'adventure' ? getAdventureLevel(levelId) : null;
 
   const boardRef = useRef<HTMLCanvasElement | null>(null);
+  const traySlotsRef = useRef<HTMLDivElement | null>(null);
+  const holdSlotRef = useRef<HTMLDivElement | null>(null);
+  const [traySlotInnerBox, setTraySlotInnerBox] = useState<{ w: number; h: number }>({ w: 68, h: 68 });
+  const [holdSlotInnerBox, setHoldSlotInnerBox] = useState<{ w: number; h: number }>({ w: 48, h: 46 });
   const rngRef = useRef<SeededRng>(createRng(Date.now()));
   const effectSeqRef = useRef(0);
 
@@ -145,6 +156,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [vsRescueBanner, setVsRescueBanner] = useState<string | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [trayBatchSeq, setTrayBatchSeq] = useState(1);
+  const [classicRevivesLeft, setClassicRevivesLeft] = useState(1);
+  const [classicRevivePrompt, setClassicRevivePrompt] = useState(false);
+  const [reviveBusy, setReviveBusy] = useState(false);
+  const [recordLivePassed, setRecordLivePassed] = useState(false);
+  const [recordBannerVisible, setRecordBannerVisible] = useState(false);
+  const recordCelebratedRef = useRef(false);
+  const recordTimerRef = useRef<number | null>(null);
 
   const [endState, setEndState] = useState<
     | null
@@ -165,6 +183,40 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   vsRatingRef.current = profile.vsRating;
   const previousBestRef = useRef(profile.bestClassicScore);
   const vsFinishedRef = useRef(false);
+  const initialRoomMode: VsRoomMode =
+    vsConfig?.roomMode ?? (vsConfig?.roomCode ? 'public_room' : 'ranked');
+  const [activeRoomMode, setActiveRoomMode] = useState<VsRoomMode>(initialRoomMode);
+  const activeRoomModeRef = useRef<VsRoomMode>(initialRoomMode);
+  const vsBotRoomRef = useRef<boolean>(Boolean(vsConfig?.forcedOpponentName && !vsConfig?.liveMatch));
+
+  useEffect(() => {
+    const updateSlotBoxes = () => {
+      const firstSlot = traySlotsRef.current?.querySelector('.tray-slot') as HTMLElement | null;
+      if (firstSlot) {
+        // Reserve 16px margin for border + inner padding + idle breathe scale(1.028)
+        setTraySlotInnerBox({
+          w: Math.max(46, firstSlot.clientWidth - 16),
+          h: Math.max(46, firstSlot.clientHeight - 16),
+        });
+      }
+      const holdEl = holdSlotRef.current;
+      if (holdEl) {
+        setHoldSlotInnerBox({
+          w: Math.max(38, holdEl.clientWidth - 16),
+          h: Math.max(36, holdEl.clientHeight - 30),
+        });
+      }
+    };
+    updateSlotBoxes();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSlotBoxes);
+      return () => window.removeEventListener('resize', updateSlotBoxes);
+    }
+    const ro = new ResizeObserver(updateSlotBoxes);
+    if (traySlotsRef.current) ro.observe(traySlotsRef.current);
+    if (holdSlotRef.current) ro.observe(holdSlotRef.current);
+    return () => ro.disconnect();
+  }, [mode]);
 
   useEffect(() => {
     if (!vsRescueBanner) return;
@@ -180,6 +232,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     setVsEliminated(false);
     setVsRescueBanner(null);
     setPauseOpen(false);
+    setClassicRevivesLeft(1);
+    setClassicRevivePrompt(false);
+    setReviveBusy(false);
+    setRecordLivePassed(false);
+    setRecordBannerVisible(false);
+    recordCelebratedRef.current = false;
     setTrayBatchSeq((n) => n + 1);
     setEndState(null);
     setVsResult(null);
@@ -197,6 +255,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
     if (mode === 'vs') {
       const live = forceFreshQueue ? undefined : vsConfig?.liveMatch;
+      const resolvedRoomMode: VsRoomMode = forceFreshQueue
+        ? 'ranked'
+        : (vsConfig?.roomMode ?? (vsConfig?.roomCode ? 'public_room' : 'ranked'));
+      activeRoomModeRef.current = resolvedRoomMode;
+      setActiveRoomMode(resolvedRoomMode);
+      vsBotRoomRef.current = Boolean(!forceFreshQueue && vsConfig?.forcedOpponentName && !live);
       const seed = live
         ? live.seed
         : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
@@ -264,7 +328,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   useEffect(() => {
     if (mode !== 'vs' || vsStage !== 'matching') return;
 
-    if (isLiveHumanRef.current || !multiplayer.connected) {
+    if (isLiveHumanRef.current || vsBotRoomRef.current || !multiplayer.connected) {
       const t = setTimeout(() => {
         sound.playWin();
         setVsStage('playing');
@@ -338,6 +402,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         mmrLoss: activeVsTier.mmrLoss,
         currentRating: profile.vsRating,
         lossStreak: profile.vsLossStreak ?? 0,
+        isPrivateRoom: activeRoomModeRef.current === 'private_room',
+        roomMode: activeRoomModeRef.current,
       });
       setVsResult(reward);
       if (won) sound.playWin();
@@ -528,6 +594,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         gainTimerRef.current = window.setTimeout(() => setLastMoveGain(null), 1500);
       }
 
+      const crossedRecord =
+        mode === 'classic' &&
+        !isTrialMode &&
+        previousBestRef.current > 0 &&
+        nextScore > previousBestRef.current &&
+        !recordCelebratedRef.current;
+
+      if (crossedRecord) {
+        recordCelebratedRef.current = true;
+        setRecordLivePassed(true);
+        setRecordBannerVisible(true);
+        if (recordTimerRef.current) window.clearTimeout(recordTimerRef.current);
+        recordTimerRef.current = window.setTimeout(() => setRecordBannerVisible(false), 3200);
+        sound.playNewRecord();
+        void haptics.heavy();
+      }
+
       if (resolved.bombExplosions.length > 0) {
         sound.playBomb();
         void haptics.heavy();
@@ -586,6 +669,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           c: Math.min(7, coord.c + Math.floor(piece.width / 2)),
         },
         shake:
+          crossedRecord ||
           crossedPhase ||
           linesCleared >= 2 ||
           breakdown.newStreak >= 3 ||
@@ -596,6 +680,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         streakMultiplier: breakdown.streakMultiplier,
         isCrossClear,
         phaseShift: crossedPhase,
+        recordCelebrate: crossedRecord,
       });
 
       let nextTray = [...tray];
@@ -680,17 +765,24 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       const playablePieces = [...nextTray, nextHold];
       if (!canAnyPieceFit(resolved.nextGrid, playablePieces)) {
-        sound.playLose();
         if (isTrialMode) {
+          sound.playLose();
           initSession();
           return true;
         }
         if (mode === 'classic') {
-          const earnedTrophies = calculateClassicTrophies(nextScore);
-          const isNewRecord = nextScore > previousBestRef.current && nextScore > 0;
-          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
-          onClassicFinish(nextScore, earnedTrophies);
+          if (classicRevivesLeft > 0) {
+            sound.playClick();
+            setClassicRevivePrompt(true);
+          } else {
+            sound.playLose();
+            const earnedTrophies = calculateClassicTrophies(nextScore);
+            const isNewRecord = nextScore > previousBestRef.current && nextScore > 0;
+            setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+            onClassicFinish(nextScore, earnedTrophies);
+          }
         } else {
+          sound.playLose();
           setEndState({ kind: 'adventure_lose' });
         }
       }
@@ -709,6 +801,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       tray,
       holdPiece,
       mode,
+      isTrialMode,
+      classicRevivesLeft,
       level,
       finishVsMatch,
       checkAdventureVictory,
@@ -946,13 +1040,65 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       ? 0
       : Math.min(100, Math.round(((streak - activePhase.prevThreshold) / phaseSpan) * 100));
 
+  const CLASSIC_REVIVE_COST = 25;
+
+  const executeClassicRevive = () => {
+    const revive = applyRoyalShockRevive(grid);
+    const nextTray = generateTray(revive.nextGrid, rngRef.current, {
+      strictSeeded: false,
+      allowSpecials: score >= 600,
+      specialChance: 0.12,
+    });
+    setGrid(revive.nextGrid);
+    setTray(nextTray);
+    setTrayBatchSeq((n) => n + 1);
+    setClassicRevivesLeft(0);
+    setClassicRevivePrompt(false);
+    sound.playReviveShock();
+    void haptics.heavy();
+    effectSeqRef.current += 1;
+    setEffectEvent({
+      id: effectSeqRef.current,
+      clearedCoords: revive.clearedCoords,
+      bombExplosions: [{ r: 3, c: 3 }],
+      prismChains: [],
+      floatingText: 'ŞOK KURTARMA!',
+      floatingSubtitle: 'MERKEZ TEMİZLENDİ',
+      floatingColor: '#facc15',
+      anchorCoord: { r: 3, c: 3 },
+      shake: true,
+      comboLevel: Math.max(3, streak),
+      streak,
+      streakMultiplier: getStreakMultiplier(streak),
+      recordCelebrate: true,
+    });
+  };
+
+  const declineClassicRevive = () => {
+    setClassicRevivePrompt(false);
+    setClassicRevivesLeft(0);
+    sound.playLose();
+    const earnedTrophies = calculateClassicTrophies(score);
+    const isNewRecord = score > previousBestRef.current && score > 0;
+    setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+    onClassicFinish(score, earnedTrophies);
+  };
+
   return (
     <div className={`play-arena-root ${mode === 'vs' ? 'mode-vs' : ''} arena-phase-${activePhase.tier}`}>
       {/* Streak Phase World-Shift Atmosphere ("başka bi yere geçiş" efekti) */}
       <div className={`arena-phase-atmosphere phase-${activePhase.tier}`} aria-hidden="true" />
 
+      {/* Live New Record Crown Celebration Banner */}
+      {recordBannerVisible && (
+        <div className="phase-shift-banner record-live-banner">
+          <CrownArt size={18} color="#facc15" />
+          <strong className="phase-shift-title">REKOR KIRILDI!</strong>
+        </div>
+      )}
+
       {/* Cinematic Non-Blocking Phase Transition Banner */}
-      {phaseBanner && (
+      {phaseBanner && !recordBannerVisible && (
         <div
           key={phaseBanner.id}
           className="phase-shift-banner"
@@ -1019,11 +1165,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           </div>
 
           {mode === 'classic' && !isTrialMode && (
-            <div className="score-box">
-              <div className="score-label">REKOR</div>
+            <div className={`score-box ${recordLivePassed ? 'record-live-gold' : ''}`}>
+              <div className="score-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                {recordLivePassed && <CrownArt size={11} color="#facc15" />}
+                {recordLivePassed ? 'YENİ REKOR' : 'REKOR'}
+              </div>
               <AnimatedScore
                 className="score-value"
-                style={{ fontSize: 20, color: '#fde047' }}
+                style={{ fontSize: 20, color: recordLivePassed ? '#fef08a' : '#fde047' }}
                 value={Math.max(profile.bestClassicScore, score)}
               />
             </div>
@@ -1083,7 +1232,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         <div className="vs-hud">
           <div className="vs-top-row">
             <span className="vs-fair-pill">
-              <ShieldCheck size={13} /> {vsConfig?.roomCode ? `ODA ${vsConfig.roomCode}` : 'ADİL SEED'}
+              <ShieldCheck size={13} />{' '}
+              {activeRoomMode === 'private_room' && vsConfig?.roomCode
+                ? `GİZLİ ODA ${vsConfig.roomCode} • 0 MMR`
+                : activeRoomMode === 'public_room' && vsConfig?.roomCode
+                  ? `AÇIK ODA ${vsConfig.roomCode} • 0 MMR`
+                  : 'ADİL SEED'}
             </span>
             <span className={`vs-rescue-pill ${vsEliminated ? 'ko' : vsRescuesLeft > 0 ? 'ready' : 'used'}`}>
               {vsEliminated ? 'NAKAVT' : vsRescuesLeft > 0 ? '1× Kurtarma' : 'Son Şans!'}
@@ -1231,10 +1385,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       {/* 3-Piece Tray + Hold Slot */}
       <div className="tray-section">
-        <div className="tray-slots">
+        <div className="tray-slots" ref={traySlotsRef}>
           {tray.map((piece, idx) => {
             const isBeingDragged = drag?.source === 'tray' && drag.trayIndex === idx;
             const selectable = (activeAbility === 'rotate' || activeAbility === 'hold') && Boolean(piece);
+            const trayCellSize = piece
+              ? fitPieceCellSize(piece, traySlotInnerBox.w, traySlotInnerBox.h, 19, 9)
+              : 19;
             return (
               <div
                 key={`${trayBatchSeq}-${piece?.id ?? `empty-${idx}`}`}
@@ -1244,7 +1401,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               >
                 {piece && !isBeingDragged && (
                   <div className="tray-piece-idle">
-                    <PieceMini piece={piece} skin={skin} cellSize={19} />
+                    <PieceMini piece={piece} skin={skin} cellSize={trayCellSize} />
                   </div>
                 )}
               </div>
@@ -1253,11 +1410,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
 
         {mode !== 'vs' && (
-          <div className="hold-slot" onPointerDown={handleHoldPointerDown} title="Yedek Yuva">
+          <div className="hold-slot" ref={holdSlotRef} onPointerDown={handleHoldPointerDown} title="Yedek Yuva">
             <span className="hold-label">YEDEK</span>
             {holdPiece && drag?.source !== 'hold' ? (
               <div className="tray-piece-idle">
-                <PieceMini piece={holdPiece} skin={skin} cellSize={14} />
+                <PieceMini
+                  piece={holdPiece}
+                  skin={skin}
+                  cellSize={fitPieceCellSize(holdPiece, holdSlotInnerBox.w, holdSlotInnerBox.h, 14, 7)}
+                />
               </div>
             ) : (
               <AbilityIconArt type="hold" size={24} />
@@ -1545,6 +1706,72 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               >
                 <SwordsArt size={18} /> Devam Et
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Classic 1x Royal Shock Revive Modal ("Altın Şok Kurtarma") */}
+      {classicRevivePrompt && mode === 'classic' && !endState && (
+        <div className="modal-backdrop">
+          <div className="modal-card modal-enter">
+            <CrownArt size={46} color="#FACC15" />
+            <h2 className="font-display" style={{ margin: 0, fontSize: 24 }}>
+              Altın Şok Kurtarma!
+            </h2>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700, lineHeight: 1.4 }}>
+              Hamle kalmadı ama serin ve{' '}
+              <strong style={{ color: '#1d4ed8' }}>{score.toLocaleString('tr-TR')}</strong> puanın kurtarılabilir!
+              Merkez 4×4 alan temizlenip yeni 3’lü tepsi gelir.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%' }}>
+              {onWatchReviveAd && remainingAds > 0 && (
+                <GameButton
+                  variant="green"
+                  disabled={reviveBusy}
+                  style={{ width: '100%', padding: '12px 16px', fontSize: 15 }}
+                  onClick={async () => {
+                    if (reviveBusy) return;
+                    setReviveBusy(true);
+                    try {
+                      await new Promise((r) => window.setTimeout(r, 700));
+                      const ok = await onWatchReviveAd();
+                      if (ok) executeClassicRevive();
+                    } finally {
+                      setReviveBusy(false);
+                    }
+                  }}
+                >
+                  <Film size={16} />
+                  {reviveBusy ? 'Hazırlanıyor...' : `Ücretsiz Kurtar (Video • ${remainingAds} Hak)`}
+                </GameButton>
+              )}
+
+              {onSpendTrophiesForRevive && (
+                <GameButton
+                  variant="gold"
+                  disabled={reviveBusy || profile.trophies < CLASSIC_REVIVE_COST}
+                  style={{ width: '100%', padding: '11px 16px', fontSize: 14 }}
+                  onClick={() => {
+                    if (onSpendTrophiesForRevive(CLASSIC_REVIVE_COST)) {
+                      executeClassicRevive();
+                    }
+                  }}
+                >
+                  <Sparkles size={15} />
+                  {CLASSIC_REVIVE_COST} <TrophyArt size={15} /> ile Kurtar
+                </GameButton>
+              )}
+
+              <GameButton
+                variant="slate"
+                disabled={reviveBusy}
+                style={{ width: '100%', fontSize: 13 }}
+                onClick={declineClassicRevive}
+              >
+                Skoru Kaydet ve Bitir
+              </GameButton>
             </div>
           </div>
         </div>

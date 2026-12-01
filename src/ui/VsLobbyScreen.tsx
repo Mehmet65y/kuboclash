@@ -125,6 +125,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
     onStartMatch({
       tier: selectedTier,
       mmrFilter: selectedMmr,
+      roomMode: 'ranked',
     });
   };
 
@@ -138,6 +139,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       tier,
       mmrFilter: getMmrOptionById('any'),
       roomCode: room.code,
+      roomMode: room.isFriend ? 'private_room' : 'public_room',
       forcedOpponentName: room.hostName,
       forcedOpponentRating: room.hostRating,
     });
@@ -163,6 +165,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       tier: selectedTier,
       mmrFilter: getMmrOptionById('same_league'),
       roomCode: normalized,
+      roomMode: 'private_room',
       forcedOpponentName: `Arkadaş (${normalized})`,
       forcedOpponentRating: profile.vsRating + 40,
     });
@@ -461,6 +464,9 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                         <span style={{ color: '#15803d', fontWeight: 800 }}>
                           <Users size={11} style={{ verticalAlign: -1 }} /> {room.players}/{room.maxPlayers} Oyuncu
                         </span>
+                        <span style={{ color: '#64748b', fontWeight: 800 }}>
+                          • %50 Kupa (0 MMR)
+                        </span>
                       </div>
                     </div>
                     <button
@@ -506,7 +512,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                   Açık Oda
                 </div>
                 <div style={{ fontSize: 10, opacity: 0.85, fontWeight: 700 }}>
-                  Odalar listesinde görünür
+                  Listede görünür • %50 Kupa (0 MMR)
                 </div>
               </div>
             </button>
@@ -599,6 +605,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                       tier: getVsTierById(createdRoom.tierId),
                       mmrFilter: getMmrOptionById('same_league'),
                       roomCode: createdRoom.code,
+                      roomMode: createdRoom.isFriend ? 'private_room' : 'public_room',
                       forcedOpponentName: 'Davetli Rakip',
                       forcedOpponentRating: profile.vsRating + 25,
                     })

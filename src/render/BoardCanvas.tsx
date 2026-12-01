@@ -177,22 +177,25 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
                 const cell = curGrid[r][c];
                 const willClear = clearRowSet.has(r) || clearColSet.has(c);
 
-                // Recessed carved empty tile socket (top-left inner shadow + lower lip)
-                drawRoundedRect(ctx, x + 2, y + 2, cellSize - 4, cellSize - 4, SPACING_TOKENS.cellCornerRadius);
+                // Recessed carved empty tile socket (sized cleanly around the inset 3D block)
+                drawRoundedRect(ctx, x + 1.5, y + 1.5, cellSize - 3, cellSize - 3, SPACING_TOKENS.cellCornerRadius);
                 ctx.fillStyle = curTheme.cellEmpty;
                 ctx.fill();
-                drawRoundedRect(ctx, x + 3, y + 4.5, cellSize - 6, cellSize - 6.5, 5.5);
+                drawRoundedRect(ctx, x + 2.5, y + 3.8, cellSize - 5, cellSize - 5.3, 5.5);
                 ctx.fillStyle = curTheme.cellEmptyInner;
                 ctx.fill();
 
                 if (cell.filled) {
                   const { sx, sy } = vfxRef.current.getPlacementSquash(r, c);
+                  // KuboClash Resonance Preview: clearing lines adopt the held block's 3D gem hue
+                  const previewColorIndex =
+                    willClear && curPiece ? curPiece.colorIndex : cell.colorIndex;
                   drawStyledBlock(
                     ctx,
                     x,
                     y,
                     cellSize,
-                    cell.colorIndex,
+                    previewColorIndex,
                     curSkin,
                     cell.special,
                     cell.iceHp ?? 1,
@@ -204,11 +207,12 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
                 }
 
                 if (willClear) {
-                  const glowPulse = 0.24 + 0.16 * Math.sin(timeMs * 0.013);
-                  drawRoundedRect(ctx, x + 1, y + 1, cellSize - 2, cellSize - 2, 8);
-                  ctx.fillStyle = `rgba(248, 250, 252, ${glowPulse.toFixed(2)})`;
+                  const wavePhase = 0.5 + 0.5 * Math.sin(timeMs * 0.014 - (r + c) * 0.55);
+                  const glowPulse = 0.18 + 0.24 * wavePhase;
+                  drawRoundedRect(ctx, x + 1.5, y + 1.5, cellSize - 3, cellSize - 3, 7.5);
+                  ctx.fillStyle = `rgba(254, 249, 195, ${glowPulse.toFixed(2)})`;
                   ctx.fill();
-                  ctx.strokeStyle = curTheme.accent;
+                  ctx.strokeStyle = wavePhase > 0.65 ? '#fef08a' : curTheme.accent;
                   ctx.lineWidth = 2;
                   ctx.stroke();
                 }

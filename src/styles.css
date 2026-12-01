@@ -2096,6 +2096,20 @@ button,
   animation: phaseSlideIn 0.35s cubic-bezier(0.22, 1.45, 0.36, 1);
 }
 
+.record-live-banner {
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.95) 0%, rgba(180, 83, 9, 0.95) 100%);
+  border-color: #fef08a;
+  box-shadow: 0 6px 24px rgba(250, 204, 21, 0.45);
+}
+
+.score-box.record-live-gold .score-label {
+  color: #fde047;
+}
+
+.score-box.record-live-gold {
+  animation: comboPop 0.36s cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+
 .phase-shift-tag {
   padding: 2px 8px;
   border-radius: 999px;
@@ -2556,6 +2570,7 @@ button,
 .tray-slot {
   min-width: 0;
   height: 90px;
+  padding: 5px;
   border-radius: 18px;
   background: rgba(15, 23, 52, 0.88);
   border: 2.5px solid rgba(147, 197, 253, 0.45);
@@ -2602,6 +2617,7 @@ button,
 .hold-slot {
   width: 66px;
   height: 90px;
+  padding: 5px 4px;
   border-radius: 18px;
   background: rgba(15, 23, 52, 0.72);
   border: 2.5px dashed rgba(147, 197, 253, 0.5);
@@ -2609,9 +2625,10 @@ button,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   cursor: pointer;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .hold-label {

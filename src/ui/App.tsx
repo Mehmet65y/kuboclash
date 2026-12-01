@@ -93,6 +93,7 @@ export const App: React.FC = () => {
           tier,
           mmrFilter: getMmrOptionById('same_league'),
           roomCode: ev.roomCode,
+          roomMode: ev.roomMode ?? (ev.roomCode ? 'public_room' : 'ranked'),
           liveMatch: {
             matchId: ev.matchId,
             seed: ev.seed,
@@ -746,6 +747,21 @@ export const App: React.FC = () => {
                 setScreen('shop');
               }}
               onConsumeAbility={screen === 'theme_trial' ? () => true : handleConsumeAbility}
+              remainingAds={remainingAds}
+              onSpendTrophiesForRevive={(cost) => {
+                if (profile.trophies < cost) return false;
+                updateProfile((prev) => ({
+                  ...prev,
+                  trophies: Math.max(0, prev.trophies - cost),
+                }));
+                return true;
+              }}
+              onWatchReviveAd={async () => {
+                const outcome = await claimRewardedAd('classic_revive');
+                setRemainingAds(outcome.remainingToday);
+                if (!outcome.granted) showToast(outcome.message);
+                return outcome.granted;
+              }}
               onClassicFinish={handleClassicFinish}
               onAdventureWin={handleAdventureWin}
               onVsFinish={handleVsFinish}

@@ -261,3 +261,25 @@ export function countRemainingIce(grid: Grid): number {
   }
   return count;
 }
+
+/**
+ * KuboClash Classic Revive ("Altın Şok Kurtarma"):
+ * Clears the central 4x4 core (rows 2..5, cols 2..5) so a stuck Classic board opens up
+ * cleanly for a fresh playable 3-piece tray without wiping score or streak.
+ */
+export function applyRoyalShockRevive(grid: Grid): {
+  nextGrid: Grid;
+  clearedCoords: Coord[];
+} {
+  const next = cloneGrid(grid);
+  const clearedCoords: Coord[] = [];
+  for (let r = 2; r <= 5; r++) {
+    for (let c = 2; c <= 5; c++) {
+      if (next[r][c].filled) {
+        next[r][c] = { filled: false, colorIndex: 0, special: 'none' };
+        clearedCoords.push({ r, c });
+      }
+    }
+  }
+  return { nextGrid: next, clearedCoords };
+}

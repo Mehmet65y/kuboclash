@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { WebSocket } from 'ws';
 import { calculateVsReward } from '../src/engine/scoring';
+import type { VsRoomMode } from '../src/engine/types';
 import {
   getMmrOptionById,
   getVsTierById,
@@ -69,6 +70,7 @@ interface ActiveMatch {
   tier: VsArenaTier;
   roomCode?: string;
   isPrivateRoom: boolean;
+  roomMode: VsRoomMode;
   startedAt: number;
   ended: boolean;
   players: [MatchParticipant, MatchParticipant];
@@ -532,6 +534,11 @@ export class Matchmaker {
     const tier = getVsTierById(tierId);
     const matchId = crypto.randomUUID();
     const seed = crypto.randomInt(100_000, 999_999_999);
+    const roomMode: VsRoomMode = isPrivateRoom
+      ? 'private_room'
+      : roomCode
+        ? 'public_room'
+        : 'ranked';
 
     const match: ActiveMatch = {
       matchId,
@@ -539,6 +546,7 @@ export class Matchmaker {
       tier,
       roomCode,
       isPrivateRoom,
+      roomMode,
       startedAt: Date.now(),
       ended: false,
       players: [
@@ -583,6 +591,7 @@ export class Matchmaker {
       seed,
       tierId: tier.id,
       roomCode,
+      roomMode,
       opponent: {
         playerId: p2.playerId,
         username: p2.username,
@@ -597,6 +606,7 @@ export class Matchmaker {
       seed,
       tierId: tier.id,
       roomCode,
+      roomMode,
       opponent: {
         playerId: p1.playerId,
         username: p1.username,
@@ -652,6 +662,7 @@ export class Matchmaker {
         currentRating: p.vsRating,
         lossStreak: p.vsLossStreak,
         isPrivateRoom: match.isPrivateRoom,
+        roomMode: match.roomMode,
       });
 
       const nextRating = Math.max(0, p.vsRating + reward.mmrDelta);
