@@ -51,6 +51,10 @@ export type MultiplayerEvent =
   | { type: 'connection'; connected: boolean }
   | { type: 'presence'; presence: PresenceSnapshot }
   | { type: 'vs:room_created'; room: VsOpenRoom }
+  | { type: 'vs:room_joined'; room: VsOpenRoom }
+  | { type: 'vs:room_guest_joined'; code: string; guest: LiveOpponentInfo }
+  | { type: 'vs:room_guest_left'; code: string; guestName: string }
+  | { type: 'vs:room_closed'; code: string; message: string }
   | ({ type: 'vs:match_found' } & MatchFoundPayload)
   | { type: 'vs:opponent_progress'; matchId: string; score: number; eliminated: boolean }
   | { type: 'vs:result'; matchId: string; reward: VsRewardResult; reason: string; opponentScore: number }
@@ -167,6 +171,34 @@ class MultiplayerClient {
       this.emit({ type: 'vs:room_created', room: data.room as VsOpenRoom });
       return;
     }
+    if (type === 'vs:room_joined') {
+      this.emit({ type: 'vs:room_joined', room: data.room as VsOpenRoom });
+      return;
+    }
+    if (type === 'vs:room_guest_joined' && data.guest) {
+      this.emit({
+        type: 'vs:room_guest_joined',
+        code: String(data.code || ''),
+        guest: data.guest as LiveOpponentInfo,
+      });
+      return;
+    }
+    if (type === 'vs:room_guest_left') {
+      this.emit({
+        type: 'vs:room_guest_left',
+        code: String(data.code || ''),
+        guestName: String(data.guestName || 'Oyuncu'),
+      });
+      return;
+    }
+    if (type === 'vs:room_closed') {
+      this.emit({
+        type: 'vs:room_closed',
+        code: String(data.code || ''),
+        message: String(data.message || 'Oda kapatıldı.'),
+      });
+      return;
+    }
     if (type === 'vs:match_found') {
       this.emit({
         type: 'vs:match_found',
@@ -276,6 +308,10 @@ class MultiplayerClient {
 
   public leaveRoom() {
     this.send({ type: 'vs:room_leave' });
+  }
+
+  public startRoomMatch(code?: string) {
+    this.send({ type: 'vs:room_start', ...(code ? { code } : {}) });
   }
 
   public sendProgress(score: number, eliminated = false, rescue = false) {

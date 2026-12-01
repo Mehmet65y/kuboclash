@@ -1,0 +1,267 @@
+import React, { useState } from 'react';
+import { Check, Copy, Globe, Lock, Maximize2, Minimize2, Play, Send, Timer, Users, X } from 'lucide-react';
+import { getLeagueForRating } from '../engine/scoring';
+import { copyPlainText } from '../systems/clipboard';
+import { PlayerProfile } from '../systems/economy';
+import { LiveOpponentInfo } from '../systems/multiplayer';
+import { getVsTierById, VsOpenRoom } from '../systems/vsModes';
+import { LeagueShieldArt, SwordsArt } from './GameIcons';
+
+export interface ActiveRoomSession {
+  room: VsOpenRoom;
+  role: 'host' | 'guest';
+  guest: LiveOpponentInfo | null;
+}
+
+interface RoomWaitingModalProps {
+  session: ActiveRoomSession;
+  profile: PlayerProfile;
+  liveConnected: boolean;
+  onlinePlayerIds: string[];
+  inMatchPlayerIds: string[];
+  invitedFriendIds: string[];
+  onMinimize: () => void;
+  onCancelRoom: () => void;
+  onStartLiveMatch: () => void;
+  onInviteFriend: (friendId: string) => void;
+  onOpenFriends: () => void;
+  onShowToast: (msg: string) => void;
+}
+
+export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
+  session,
+  profile,
+  liveConnected,
+  onlinePlayerIds,
+  inMatchPlayerIds,
+  invitedFriendIds,
+  onMinimize,
+  onCancelRoom,
+  onStartLiveMatch,
+  onInviteFriend,
+  onOpenFriends,
+  onShowToast,
+}) => {
+  const [copied, setCopied] = useState(false);
+  const { room, role, guest } = session;
+  const tier = getVsTierById(room.tierId);
+  const isHost = role === 'host';
+  const hasGuest = Boolean(guest);
+  const guestLeague = guest ? getLeagueForRating(guest.vsRating) : null;
+  const hostLeague = getLeagueForRating(room.hostRating);
+
+  const onlineSet = new Set(onlinePlayerIds.map((id) => id.toUpperCase()));
+  const inMatchSet = new Set(inMatchPlayerIds.map((id) => id.toUpperCase()));
+
+  const handleCopyCode = async () => {
+    await copyPlainText(room.code);
+    setCopied(true);
+    onShowToast(`Oda kodu kopyalandı: ${room.code}`);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onMinimize}>
+      <div className="modal-card modal-enter room-waiting-modal" onClick={(e) => e.stopPropagation()}>
+        {/* Header with Minimize/Close button (keeps room alive in top rectangular bar!) */}
+        <div className="room-modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span className={`room-radar-dot ${hasGuest ? 'ready' : ''}`} />
+            <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#ffffff' }}>
+              {room.isFriend ? <Lock size={13} style={{ verticalAlign: -1, marginRight: 4 }} /> : <Globe size={13} style={{ verticalAlign: -1, marginRight: 4 }} />}
+              {room.isFriend ? 'Gizli Oda' : 'Açık Oda'} • {room.code}
+            </span>
+          </div>
+          <button
+            className="room-minimize-btn"
+            onClick={onMinimize}
+            title="Ekranı Kapat (Üstte Küçült)"
+            aria-label="Ekranı Kapat"
+          >
+            <Minimize2 size={14} />
+          </button>
+        </div>
+
+        {/* Status / Player Slots Banner */}
+        {isHost ? (
+          <div className={`room-status-card ${hasGuest ? 'ready' : 'waiting'}`}>
+            {hasGuest && guest && guestLeague ? (
+              <>
+                <div className="room-status-title" style={{ color: '#bbf7d0' }}>
+                  Rakip Odaya Katıldı!
+                </div>
+                <div className="room-player-versus">
+                  <div className="room-player-pill">
+                    <LeagueShieldArt size={24} color={getLeagueForRating(profile.vsRating).color} />
+                    <div style={{ textAlign: 'left', minWidth: 0 }}>
+                      <div className="room-player-name">{profile.username}</div>
+                      <div className="room-player-sub">Kurucu • {profile.vsRating} MMR</div>
+                    </div>
+                  </div>
+                  <span className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fde047' }}>
+                    VS
+                  </span>
+                  <div className="room-player-pill guest">
+                    <LeagueShieldArt size={24} color={guestLeague.color} />
+                    <div style={{ textAlign: 'left', minWidth: 0 }}>
+                      <div className="room-player-name">{guest.username}</div>
+                      <div className="room-player-sub">{guestLeague.name} • {guest.vsRating} MMR</div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="room-waiting-spinner-row">
+                  <Users size={18} color="#fde047" />
+                  <span className="font-display" style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>
+                    Oyuncu Bekleniyor...
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700 }}>
+                  {room.isFriend
+                    ? 'Oda kodunu paylaş veya arkadaş davet et • %40 Kupa (0 MMR)'
+                    : 'Açık odalar listesinde yayınlandı • %50 Kupa (0 MMR)'}
+                </div>
+              </>
+            )}
+
+            <div className="room-meta-chips">
+              <span><SwordsArt size={12} /> {tier.targetScore.toLocaleString('tr-TR')} Puan</span>
+              <span><Timer size={12} /> {tier.durationSeconds}sn</span>
+              <span>{hasGuest ? '2/2 Hazır' : '1/2 Oyuncu'}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="room-status-card waiting">
+            <div className="room-waiting-spinner-row">
+              <Users size={18} color="#fde047" />
+              <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: '#ffffff' }}>
+                Kurucunun Başlatması Bekleniyor...
+              </span>
+            </div>
+            <div className="room-player-pill" style={{ width: '100%', justifyContent: 'center' }}>
+              <LeagueShieldArt size={24} color={hostLeague.color} />
+              <div style={{ textAlign: 'left' }}>
+                <div className="room-player-name">{room.hostName}</div>
+                <div className="room-player-sub">Oda Kurucusu • {room.hostRating} MMR</div>
+              </div>
+            </div>
+            <div className="room-meta-chips">
+              <span><SwordsArt size={12} /> {tier.targetScore.toLocaleString('tr-TR')} Puan</span>
+              <span><Timer size={12} /> {tier.durationSeconds}sn</span>
+              <span>{room.isFriend ? '%40 Kupa • 0 MMR' : '%50 Kupa • 0 MMR'}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Host Controls */}
+        {isHost && (
+          <>
+            {!hasGuest && (
+              <div style={{ display: 'flex', gap: 8, width: '100%', alignItems: 'center' }}>
+                <button
+                  className="vs-room-code-display"
+                  onClick={handleCopyCode}
+                  title="Oda kodunu kopyala"
+                  style={{ cursor: 'pointer', flex: 1, fontSize: 22, padding: '6px 10px' }}
+                >
+                  {room.code}
+                </button>
+                <button className="btn-game btn-slate" style={{ padding: '10px 12px', fontSize: 12 }} onClick={handleCopyCode}>
+                  {copied ? <Check size={14} color="#15803d" /> : <Copy size={14} />}
+                  {copied ? 'Kopyalandı' : 'Kopyala'}
+                </button>
+              </div>
+            )}
+
+            <button
+              className={`btn-game ${hasGuest ? 'btn-green' : 'btn-slate'}`}
+              disabled={!hasGuest}
+              style={{
+                width: '100%',
+                padding: '13px 16px',
+                fontSize: hasGuest ? 17 : 14,
+                opacity: hasGuest ? 1 : 0.65,
+              }}
+              onClick={onStartLiveMatch}
+            >
+              <Play size={17} />
+              {hasGuest ? 'OYUNU BAŞLAT' : 'OYUNU BAŞLAT (Oyuncu Bekleniyor)'}
+            </button>
+
+            {/* Quick Invite Friends */}
+            {!hasGuest && (
+              <div className="room-friends-invite-box" style={{ width: '100%', borderTopColor: 'rgba(147,173,216,0.45)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-dark)' }}>
+                    Arkadaşlarını Odaya Davet Et
+                  </span>
+                  <button
+                    className="mini-link-btn"
+                    style={{ background: '#1d4ed8', borderColor: '#60a5fa' }}
+                    onClick={onOpenFriends}
+                  >
+                    + Arkadaş Ekle
+                  </button>
+                </div>
+
+                {profile.friends.length === 0 ? (
+                  <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 600, textAlign: 'left' }}>
+                    Arkadaş listesi boş; kodu kopyalayıp paylaşabilir veya arkadaş ekleyebilirsin.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 130, overflowY: 'auto' }}>
+                    {profile.friends.map((fr) => {
+                      const upperId = fr.id.toUpperCase();
+                      const isInMatch = inMatchSet.has(upperId);
+                      const isOnline = liveConnected && onlineSet.has(upperId);
+                      const invited = invitedFriendIds.includes(fr.id);
+                      return (
+                        <div key={fr.id} className="room-friend-row" style={{ background: '#172554' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                            <span
+                              className="status-dot"
+                              style={{ background: isInMatch ? '#f59e0b' : isOnline ? '#22c55e' : '#64748b' }}
+                            />
+                            <div style={{ textAlign: 'left', minWidth: 0 }}>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {fr.username}
+                              </div>
+                              <div style={{ fontSize: 10, color: '#bfdbfe', fontWeight: 700 }}>
+                                {isInMatch ? 'Maçta' : isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            className="btn-game btn-gold"
+                            style={{ padding: '5px 10px', fontSize: 11, borderRadius: 10 }}
+                            disabled={!isOnline || isInMatch || invited}
+                            onClick={() => onInviteFriend(fr.id)}
+                          >
+                            <Send size={11} />
+                            {invited ? 'Gönderildi' : 'Davet Et'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Footer Minimize + Cancel */}
+        <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+          <button className="btn-game btn-slate" style={{ flex: 1, fontSize: 12, padding: '9px 10px' }} onClick={onMinimize}>
+            <Maximize2 size={13} style={{ transform: 'rotate(180deg)' }} /> Küçült &amp; Gezin
+          </button>
+          <button className="btn-game btn-danger" style={{ flex: 1, fontSize: 12, padding: '9px 10px' }} onClick={onCancelRoom}>
+            <X size={13} /> {isHost ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

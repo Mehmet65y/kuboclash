@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Check,
-  Copy,
   Globe,
   Lock,
+  Maximize2,
   PlusCircle,
-  Send,
   ShieldCheck,
   Timer,
   UserPlus,
@@ -13,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
-import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { multiplayer, PresenceSnapshot } from '../systems/multiplayer';
 import {
@@ -30,9 +27,15 @@ import {
   VsOpenRoom,
 } from '../systems/vsModes';
 import { LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+import { ActiveRoomSession } from './RoomWaitingModal';
 
 interface VsLobbyScreenProps {
   profile: PlayerProfile;
+  activeRoom?: ActiveRoomSession | null;
+  offlineCreatedRooms?: VsOpenRoom[];
+  onCreateOfflineRoom?: (room: VsOpenRoom) => void;
+  onOpenRoomModal?: () => void;
+  onCancelActiveRoom?: () => void;
   onStartMatch: (config: VsMatchConfig) => void;
   onOpenFriends: () => void;
   onOpenRankRoadmap: () => void;
@@ -41,6 +44,11 @@ interface VsLobbyScreenProps {
 
 export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
   profile,
+  activeRoom = null,
+  offlineCreatedRooms = [],
+  onCreateOfflineRoom,
+  onOpenRoomModal,
+  onCancelActiveRoom,
   onStartMatch,
   onOpenFriends,
   onOpenRankRoadmap,
@@ -58,12 +66,10 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
   const [rooms, setRooms] = useState<VsOpenRoom[]>(() =>
     multiplayer.connected && multiplayer.presence
       ? multiplayer.presence.rooms
-      : [...INITIAL_OPEN_ROOMS]
+      : [...offlineCreatedRooms, ...INITIAL_OPEN_ROOMS]
   );
   const [joinCode, setJoinCode] = useState('');
-  const [createdRoom, setCreatedRoom] = useState<VsOpenRoom | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [invitedFriendIds, setInvitedFriendIds] = useState<string[]>([]);
+  const createdRoom = activeRoom?.role === 'host' ? activeRoom.room : null;
 
   // Subtle live online count pulse every 5s + WebSocket presence/room sync
   useEffect(() => {
@@ -72,19 +78,11 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       if (ev.type === 'connection') {
         setLiveConnected(ev.connected);
         if (!ev.connected) {
-          setRooms([...INITIAL_OPEN_ROOMS]);
+          setRooms([...offlineCreatedRooms, ...INITIAL_OPEN_ROOMS]);
         }
       } else if (ev.type === 'presence') {
         setLivePresence(ev.presence);
         setRooms(ev.presence.rooms);
-      } else if (ev.type === 'vs:room_created') {
-        setCreatedRoom(ev.room);
-        setInvitedFriendIds([]);
-        onShowToast(
-          ev.room.isFriend
-            ? `Gizli Oda ${ev.room.code} oluşturuldu!`
-            : `Açık Oda ${ev.room.code} oluşturuldu!`
-        );
       } else if (ev.type === 'vs:invite_sent') {
         onShowToast(`${ev.targetUsername} oyuncusuna oda daveti gönderildi!`);
       } else if (ev.type === 'vs:error') {
@@ -95,7 +93,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       clearInterval(id);
       unsub();
     };
-  }, [onShowToast]);
+  }, [onShowToast, offlineCreatedRooms]);
 
   const selectedTier = getVsTierById(selectedTierId);
   const selectedMmr = getMmrOptionById(mmrFilterId);
@@ -187,43 +185,17 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       maxPlayers: 2,
       isFriend: isPrivate,
     };
-    setCreatedRoom(newRoom);
-    setInvitedFriendIds([]);
     if (!isPrivate) {
       setRooms((prev) => [newRoom, ...prev]);
     }
-    onShowToast(isPrivate ? `Gizli Oda ${code} oluşturuldu!` : `Açık Oda ${code} oluşturuldu!`);
+    onCreateOfflineRoom?.(newRoom);
   };
 
   const handleCloseRoom = () => {
-    if (liveConnected) {
-      multiplayer.leaveRoom();
-    } else if (createdRoom) {
+    if (!liveConnected && createdRoom) {
       setRooms((prev) => prev.filter((r) => r.code !== createdRoom.code));
     }
-    setCreatedRoom(null);
-    setInvitedFriendIds([]);
-  };
-
-  const handleCopyInvite = async () => {
-    if (!createdRoom) return;
-    await copyPlainText(createdRoom.code);
-    setCopied(true);
-    onShowToast(`Oda kodu kopyalandı: ${createdRoom.code}`);
-    window.setTimeout(() => setCopied(false), 2000);
-  };
-
-  const onlineIdSet = new Set((livePresence?.onlinePlayerIds ?? []).map((id) => id.toUpperCase()));
-  const inMatchIdSet = new Set((livePresence?.inMatchPlayerIds ?? []).map((id) => id.toUpperCase()));
-
-  const handleInviteFriend = (friendId: string) => {
-    if (!createdRoom) return;
-    if (!liveConnected) {
-      onShowToast('Canlı davet için çok oyunculu sunucuya bağlı olmalısın.');
-      return;
-    }
-    multiplayer.inviteFriendToRoom(friendId, createdRoom.code);
-    setInvitedFriendIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
+    onCancelActiveRoom?.();
   };
 
   return (
@@ -566,7 +538,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#86efac', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   {createdRoom.isFriend ? <Lock size={12} /> : <Globe size={12} />}
-                  {createdRoom.isFriend ? 'Gizli Oda • 1/2' : 'Açık Oda • 1/2'}
+                  {createdRoom.isFriend ? 'Gizli Oda' : 'Açık Oda'} • {activeRoom?.guest ? '2/2 Hazır!' : '1/2 Bekleniyor'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontSize: 11, fontWeight: 800, color: '#dbeafe' }}>
@@ -583,96 +555,20 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 </div>
               </div>
 
-              <button
-                className="vs-room-code-display"
-                onClick={handleCopyInvite}
-                title="Oda kodunu kopyala"
-                style={{ cursor: 'pointer', width: '100%' }}
-              >
+              <div className="vs-room-code-display" style={{ fontSize: 24, padding: '6px 10px' }}>
                 {createdRoom.code}
+              </div>
+
+              <button
+                className="btn-game btn-gold"
+                style={{ width: '100%', padding: '11px 14px', fontSize: 14 }}
+                onClick={() => onOpenRoomModal?.()}
+              >
+                <Maximize2 size={15} />
+                {activeRoom?.guest
+                  ? `Rakip Geldi (${activeRoom.guest.username}) — Başlat`
+                  : 'Oda Bekleme Ekranını Aç'}
               </button>
-
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn-game btn-slate" style={{ flex: 1 }} onClick={handleCopyInvite}>
-                  {copied ? <Check size={15} color="#15803d" /> : <Copy size={15} />}
-                  {copied ? 'Kopyalandı' : 'Kodu Kopyala'}
-                </button>
-                <button
-                  className="btn-game btn-battle"
-                  style={{ flex: 1.2, padding: '10px 12px', fontSize: 14 }}
-                  onClick={() =>
-                    onStartMatch({
-                      tier: getVsTierById(createdRoom.tierId),
-                      mmrFilter: getMmrOptionById('same_league'),
-                      roomCode: createdRoom.code,
-                      roomMode: createdRoom.isFriend ? 'private_room' : 'public_room',
-                      forcedOpponentName: 'Davetli Rakip',
-                      forcedOpponentRating: profile.vsRating + 25,
-                    })
-                  }
-                >
-                  <SwordsArt size={16} /> Botla Başlat
-                </button>
-              </div>
-
-              {/* Quick Invite from Friends List */}
-              <div className="room-friends-invite-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#fef08a' }}>
-                    Arkadaşlarını Odaya Davet Et
-                  </span>
-                  <button
-                    className="mini-link-btn"
-                    onClick={onOpenFriends}
-                  >
-                    + Arkadaş Ekle
-                  </button>
-                </div>
-
-                {profile.friends.length === 0 ? (
-                  <div style={{ fontSize: 11, color: '#bfdbfe', fontWeight: 600, textAlign: 'left' }}>
-                    Henüz arkadaş eklemedin. Profilden veya yukarıdaki butondan arkadaş ID&apos;si ile ekleyebilirsin.
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {profile.friends.map((fr) => {
-                      const upperId = fr.id.toUpperCase();
-                      const isInMatch = inMatchIdSet.has(upperId);
-                      const isOnline = onlineIdSet.has(upperId);
-                      const invited = invitedFriendIds.includes(fr.id);
-                      return (
-                        <div key={fr.id} className="room-friend-row">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                            <span
-                              className="status-dot"
-                              style={{
-                                background: isInMatch ? '#f59e0b' : isOnline ? '#22c55e' : '#64748b',
-                              }}
-                            />
-                            <div style={{ textAlign: 'left', minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 800, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {fr.username}
-                              </div>
-                              <div style={{ fontSize: 10, color: '#bfdbfe', fontWeight: 700 }}>
-                                {isInMatch ? 'Maçta' : isOnline ? 'Çevrimiçi' : 'Çevrimdışı'} • {fr.id}
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            className="btn-game btn-gold"
-                            style={{ padding: '5px 10px', fontSize: 11, borderRadius: 10 }}
-                            disabled={!isOnline || isInMatch || invited}
-                            onClick={() => handleInviteFriend(fr.id)}
-                          >
-                            <Send size={11} />
-                            {invited ? 'Gönderildi' : 'Davet Et'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>

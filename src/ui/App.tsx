@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Home, Music, ShoppingBag, Volume2, VolumeX } from 'lucide-react';
+import { Home, Maximize2, Music, Play, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
@@ -12,13 +12,14 @@ import { LiveFriendInfo, multiplayer, RoomInvitePayload } from '../systems/multi
 import { claimRewardedAd, getRemainingRewardedAds, RewardedAdPlacement } from '../systems/rewardedAds';
 import { StoreBundle, TL_STORE_BUNDLES } from '../systems/storeBundles';
 import { BLOCK_SKINS, BlockSkinStyle, GAME_THEMES, getThemeById } from '../systems/themes';
-import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
+import { getMmrOptionById, getVsTierById, VsMatchConfig, VsOpenRoom } from '../systems/vsModes';
 import { CrownArt, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
 import { HomeScreen } from './HomeScreen';
 import { LeaderboardScreen } from './LeaderboardScreen';
 import { PlayArena } from './PlayArena';
 import { ProfileModal, ProfileTab } from './ProfileModal';
 import { RankRoadmapModal } from './RankRoadmapModal';
+import { ActiveRoomSession, RoomWaitingModal } from './RoomWaitingModal';
 import { ShopScreen, ShopTab } from './ShopScreen';
 import { VsLobbyScreen } from './VsLobbyScreen';
 
@@ -59,6 +60,10 @@ export const App: React.FC = () => {
   );
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<LiveFriendInfo[]>([]);
   const [incomingInvite, setIncomingInvite] = useState<RoomInvitePayload | null>(null);
+  const [activeRoom, setActiveRoom] = useState<ActiveRoomSession | null>(null);
+  const [roomModalOpen, setRoomModalOpen] = useState(false);
+  const [invitedFriendIds, setInvitedFriendIds] = useState<string[]>([]);
+  const [offlineOpenRooms, setOfflineOpenRooms] = useState<VsOpenRoom[]>([]);
 
   const showToast = (msg: string) => setToast(msg);
 
@@ -85,9 +90,40 @@ export const App: React.FC = () => {
       } else if (ev.type === 'presence') {
         setOnlinePlayerIds(ev.presence.onlinePlayerIds ?? []);
         setInMatchPlayerIds(ev.presence.inMatchPlayerIds ?? []);
+      } else if (ev.type === 'vs:room_created') {
+        setActiveRoom({ room: ev.room, role: 'host', guest: null });
+        setInvitedFriendIds([]);
+        setRoomModalOpen(true);
+        showToast(ev.room.isFriend ? `Gizli Oda ${ev.room.code} oluşturuldu!` : `Açık Oda ${ev.room.code} oluşturuldu!`);
+      } else if (ev.type === 'vs:room_joined') {
+        setIncomingInvite(null);
+        setActiveRoom({ room: ev.room, role: 'guest', guest: null });
+        setRoomModalOpen(true);
+        showToast(`Oda ${ev.room.code} giriş yapıldı • Kurucunun başlatması bekleniyor.`);
+      } else if (ev.type === 'vs:room_guest_joined') {
+        sound.playUnlock();
+        setActiveRoom((prev) =>
+          prev && prev.room.code === ev.code
+            ? { ...prev, guest: ev.guest, room: { ...prev.room, players: 2 } }
+            : prev
+        );
+        showToast(`${ev.guest.username} odana katıldı! Oyunu başlatabilirsin.`);
+      } else if (ev.type === 'vs:room_guest_left') {
+        setActiveRoom((prev) =>
+          prev && prev.room.code === ev.code
+            ? { ...prev, guest: null, room: { ...prev.room, players: 1 } }
+            : prev
+        );
+        showToast(`${ev.guestName} odadan ayrıldı.`);
+      } else if (ev.type === 'vs:room_closed') {
+        setActiveRoom((prev) => (prev && prev.room.code === ev.code ? null : prev));
+        setRoomModalOpen(false);
+        showToast(ev.message);
       } else if (ev.type === 'vs:match_found') {
         setIncomingInvite(null);
         setProfileModalOpen(false);
+        setActiveRoom(null);
+        setRoomModalOpen(false);
         const tier = getVsTierById(ev.tierId);
         setVsMatchConfig({
           tier,
@@ -526,6 +562,45 @@ export const App: React.FC = () => {
 
   const isInGame = screen === 'classic' || screen === 'adventure' || screen === 'vs' || screen === 'theme_trial';
 
+  const handleCreateOfflineRoom = (room: VsOpenRoom) => {
+    setActiveRoom({ room, role: 'host', guest: null });
+    setInvitedFriendIds([]);
+    setRoomModalOpen(true);
+    if (!room.isFriend) {
+      setOfflineOpenRooms((prev) => [room, ...prev]);
+    }
+    showToast(room.isFriend ? `Gizli Oda ${room.code} oluşturuldu!` : `Açık Oda ${room.code} oluşturuldu!`);
+  };
+
+  const handleCancelActiveRoom = () => {
+    if (!activeRoom) return;
+    const code = activeRoom.room.code;
+    if (multiplayer.connected) {
+      multiplayer.leaveRoom();
+    } else {
+      setOfflineOpenRooms((prev) => prev.filter((r) => r.code !== code));
+    }
+    setActiveRoom(null);
+    setRoomModalOpen(false);
+    setInvitedFriendIds([]);
+  };
+
+  const handleStartLiveRoomMatch = () => {
+    if (!activeRoom || activeRoom.role !== 'host' || !activeRoom.guest) return;
+    sound.playClick();
+    multiplayer.startRoomMatch(activeRoom.room.code);
+  };
+
+  const handleInviteFriendToActiveRoom = (friendId: string) => {
+    if (!activeRoom) return;
+    if (!multiplayer.connected) {
+      showToast('Canlı davet için çok oyunculu sunucuya bağlı olmalısın.');
+      return;
+    }
+    multiplayer.inviteFriendToRoom(friendId, activeRoom.room.code);
+    setInvitedFriendIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
+  };
+
   return (
     <div className="app-backdrop">
       <div className={`phone-shell ${isInGame ? 'in-game' : ''}`}>
@@ -583,7 +658,7 @@ export const App: React.FC = () => {
                     multiplayer.joinRoom(code);
                   }}
                 >
-                  Katıl &amp; Oyna
+                  Katıl &amp; Bekle
                 </button>
               </div>
             </div>
@@ -633,6 +708,72 @@ export const App: React.FC = () => {
             </header>
           )}
 
+          {!isInGame && activeRoom && !roomModalOpen && (
+            <div
+              className={`room-waiting-bar ${activeRoom.guest ? 'ready' : ''}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                sound.playClick();
+                setRoomModalOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setRoomModalOpen(true);
+                }
+              }}
+            >
+              <div className="room-bar-main">
+                <span className={`room-radar-dot ${activeRoom.guest ? 'ready' : ''}`} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="room-bar-title">
+                    {activeRoom.role === 'host'
+                      ? activeRoom.guest
+                        ? `${activeRoom.guest.username} Odaya Katıldı!`
+                        : `Oda ${activeRoom.room.code} • Oyuncu Bekleniyor`
+                      : `Oda ${activeRoom.room.code} • Kurucu Bekleniyor`}
+                  </div>
+                  <div className="room-bar-sub">
+                    {getVsTierById(activeRoom.room.tierId).targetScore.toLocaleString('tr-TR')} Puan •{' '}
+                    {activeRoom.room.isFriend ? 'Gizli Oda' : 'Açık Oda'} •{' '}
+                    {activeRoom.guest ? 'Başlatmaya hazır' : 'Açmak için dokun'}
+                  </div>
+                </div>
+              </div>
+              <div className="room-bar-actions" onClick={(e) => e.stopPropagation()}>
+                {activeRoom.role === 'host' && activeRoom.guest ? (
+                  <button
+                    className="btn-game btn-gold"
+                    style={{ padding: '6px 10px', fontSize: 11, borderRadius: 10 }}
+                    onClick={handleStartLiveRoomMatch}
+                  >
+                    <Play size={12} /> Başlat
+                  </button>
+                ) : (
+                  <button
+                    className="btn-game btn-slate"
+                    style={{ padding: '6px 9px', fontSize: 11, borderRadius: 10 }}
+                    onClick={() => {
+                      sound.playClick();
+                      setRoomModalOpen(true);
+                    }}
+                  >
+                    <Maximize2 size={12} /> Aç
+                  </button>
+                )}
+                <button
+                  className="room-close-mini"
+                  onClick={handleCancelActiveRoom}
+                  title={activeRoom.role === 'host' ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
+                  aria-label="Odayı Kapat"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {screen === 'home' && (
             <HomeScreen
               profile={profile}
@@ -664,6 +805,14 @@ export const App: React.FC = () => {
           {screen === 'vs_lobby' && (
             <VsLobbyScreen
               profile={profile}
+              activeRoom={activeRoom}
+              offlineCreatedRooms={offlineOpenRooms}
+              onCreateOfflineRoom={handleCreateOfflineRoom}
+              onOpenRoomModal={() => {
+                sound.playClick();
+                setRoomModalOpen(true);
+              }}
+              onCancelActiveRoom={handleCancelActiveRoom}
               onStartMatch={(cfg) => {
                 sound.playClick();
                 setVsMatchConfig(cfg);
@@ -840,6 +989,30 @@ export const App: React.FC = () => {
             onToggleFeaturedAchievement={handleToggleFeaturedAchievement}
             onAddFriendById={handleAddFriendById}
             onRemoveFriend={handleRemoveFriend}
+            onShowToast={showToast}
+          />
+        )}
+
+        {!isInGame && activeRoom && roomModalOpen && (
+          <RoomWaitingModal
+            session={activeRoom}
+            profile={profile}
+            liveConnected={multiplayer.connected}
+            onlinePlayerIds={onlinePlayerIds}
+            inMatchPlayerIds={inMatchPlayerIds}
+            invitedFriendIds={invitedFriendIds}
+            onMinimize={() => {
+              sound.playClick();
+              setRoomModalOpen(false);
+            }}
+            onCancelRoom={handleCancelActiveRoom}
+            onStartLiveMatch={handleStartLiveRoomMatch}
+            onInviteFriend={handleInviteFriendToActiveRoom}
+            onOpenFriends={() => {
+              setRoomModalOpen(false);
+              setProfileInitialTab('friends');
+              setProfileModalOpen(true);
+            }}
             onShowToast={showToast}
           />
         )}

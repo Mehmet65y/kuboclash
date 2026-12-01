@@ -47,6 +47,11 @@ interface RoomRecord {
   tierId: VsArenaTier['id'];
   isPrivate: boolean;
   createdAt: number;
+  guestSessionId?: string;
+  guestPlayerId?: string;
+  guestName?: string;
+  guestRating?: number;
+  guestCountry?: string;
 }
 
 interface MatchParticipant {
@@ -204,10 +209,7 @@ export class Matchmaker {
     const session = this.sessions.get(sessionId);
     if (!session) return;
 
-    if (session.roomCode) {
-      this.rooms.delete(session.roomCode);
-      session.roomCode = null;
-    }
+    this.leaveRoomAndQueue(session);
 
     if (session.matchId) {
       this.forfeitMatch(session, 'Rakip bağlantısı koptu');
@@ -402,18 +404,69 @@ export class Matchmaker {
           this.send(session, { type: 'vs:error', message: 'Kendi odana katılamazsın.' });
           return;
         }
-        this.rooms.delete(code);
-        host.roomCode = null;
+        if (room.guestSessionId && room.guestSessionId !== session.sessionId) {
+          this.send(session, { type: 'vs:error', message: `Oda ${code} şu anda dolu (2/2).` });
+          return;
+        }
         this.leaveRoomAndQueue(session);
-        this.startMatch(host, session, room.tierId, code, room.isPrivate);
+        room.guestSessionId = session.sessionId;
+        room.guestPlayerId = session.playerId;
+        room.guestName = session.username;
+        room.guestRating = session.vsRating;
+        room.guestCountry = session.country;
+        session.roomCode = code;
+
+        this.send(host, {
+          type: 'vs:room_guest_joined',
+          code: room.code,
+          guest: {
+            playerId: session.playerId,
+            username: session.username,
+            country: session.country,
+            vsRating: session.vsRating,
+          },
+        });
+        this.send(session, {
+          type: 'vs:room_joined',
+          room: this.toPublicRoom(room),
+        });
+        this.broadcastPresence();
+        break;
+      }
+
+      case 'vs:room_start': {
+        const code = String(msg.code || session.roomCode || '').trim().toUpperCase();
+        const room = this.rooms.get(code);
+        if (!room || room.hostSessionId !== session.sessionId) {
+          this.send(session, { type: 'vs:error', message: 'Sadece oda kurucusu maçı başlatabilir.' });
+          return;
+        }
+        if (!room.guestSessionId) {
+          this.send(session, { type: 'vs:error', message: 'Başlatmak için odaya bir oyuncunun katılması gerekiyor.' });
+          return;
+        }
+        const guest = this.sessions.get(room.guestSessionId);
+        if (!guest) {
+          room.guestSessionId = undefined;
+          room.guestPlayerId = undefined;
+          room.guestName = undefined;
+          room.guestRating = undefined;
+          room.guestCountry = undefined;
+          this.send(session, { type: 'vs:error', message: 'Rakip odadan ayrıldı, yeni oyuncu bekleniyor.' });
+          this.broadcastPresence();
+          return;
+        }
+        this.rooms.delete(code);
+        session.roomCode = null;
+        guest.roomCode = null;
+        this.startMatch(session, guest, room.tierId, code, room.isPrivate);
         this.broadcastPresence();
         break;
       }
 
       case 'vs:room_leave': {
         if (session.roomCode) {
-          this.rooms.delete(session.roomCode);
-          session.roomCode = null;
+          this.leaveRoomAndQueue(session);
           this.broadcastPresence();
         }
         break;
@@ -494,9 +547,44 @@ export class Matchmaker {
 
   private leaveRoomAndQueue(session: ClientSession) {
     session.queueTierId = null;
-    if (session.roomCode) {
-      this.rooms.delete(session.roomCode);
-      session.roomCode = null;
+    if (!session.roomCode) return;
+
+    const code = session.roomCode;
+    session.roomCode = null;
+    const room = this.rooms.get(code);
+    if (!room) return;
+
+    if (room.hostSessionId === session.sessionId) {
+      this.rooms.delete(code);
+      if (room.guestSessionId) {
+        const guest = this.sessions.get(room.guestSessionId);
+        if (guest) {
+          guest.roomCode = null;
+          this.send(guest, {
+            type: 'vs:room_closed',
+            code,
+            message: 'Oda kurucusu odayı kapattı.',
+          });
+        }
+      }
+      return;
+    }
+
+    if (room.guestSessionId === session.sessionId) {
+      const leftName = session.username;
+      room.guestSessionId = undefined;
+      room.guestPlayerId = undefined;
+      room.guestName = undefined;
+      room.guestRating = undefined;
+      room.guestCountry = undefined;
+      const host = this.sessions.get(room.hostSessionId);
+      if (host) {
+        this.send(host, {
+          type: 'vs:room_guest_left',
+          code,
+          guestName: leftName,
+        });
+      }
     }
   }
 
@@ -710,7 +798,7 @@ export class Matchmaker {
       hostName: room.hostName,
       hostRating: room.hostRating,
       tierId: room.tierId,
-      players: 1,
+      players: room.guestSessionId ? 2 : 1,
       maxPlayers: 2,
       isFriend: room.isPrivate,
     };
@@ -727,7 +815,7 @@ export class Matchmaker {
       }
     }
     const openRooms = Array.from(this.rooms.values())
-      .filter((r) => !r.isPrivate)
+      .filter((r) => !r.isPrivate && !r.guestSessionId)
       .map((r) => this.toPublicRoom(r));
 
     const onlinePlayerIds = Array.from(

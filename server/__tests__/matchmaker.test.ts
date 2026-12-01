@@ -60,8 +60,17 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
     expect(invite?.roomCode).toBe(created.room.code);
     expect(invite?.isPrivate).toBe(true);
 
-    // B joins the private room by code -> both receive vs:match_found with identical seed
+    // B joins the private room -> enters waiting-to-start lobby (vs:room_guest_joined + vs:room_joined)
     mm.handleMessage(sessB, JSON.stringify({ type: 'vs:room_join', code: created.room.code }));
+    const guestJoined = wsA.sent.find((m) => m.type === 'vs:room_guest_joined') as { code: string; guest: { username: string } };
+    const guestAck = wsB.sent.find((m) => m.type === 'vs:room_joined') as { room: { code: string; players: number } };
+    expect(guestJoined?.code).toBe(created.room.code);
+    expect(guestJoined?.guest.username).toBe('Ece');
+    expect(guestAck?.room.players).toBe(2);
+    expect(wsA.sent.some((m) => m.type === 'vs:match_found')).toBe(false);
+
+    // Host clicks "OYUNU BAŞLAT" -> both receive vs:match_found with identical seed
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:room_start', code: created.room.code }));
     const matchA = wsA.sent.find((m) => m.type === 'vs:match_found') as { seed: number };
     const matchB = wsB.sent.find((m) => m.type === 'vs:match_found') as { seed: number };
     expect(matchA?.seed).toBeTruthy();
@@ -80,13 +89,21 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
     expect(resultA?.reward.mmrDelta).toBe(0);
     expect(resultB?.reward.mmrDelta).toBe(0);
 
-    // Public room Option A: appears in open list, grants 0 MMR & 50% trophies
+    // Public room Option A: appears in open list, hides while 2/2, host starts match, grants 0 MMR & 50% trophies
     mm.handleMessage(sessA, JSON.stringify({ type: 'vs:room_create', tierId: 'standard_1500', isPrivate: false }));
     const pubCreated = [...wsA.sent].reverse().find((m) => m.type === 'vs:room_created') as { room: { code: string; isFriend: boolean } };
     expect(pubCreated.room.isFriend).toBe(false);
     expect(mm.getPresenceSnapshot().rooms.some((r) => r.code === pubCreated.room.code)).toBe(true);
 
     mm.handleMessage(sessB, JSON.stringify({ type: 'vs:room_join', code: pubCreated.room.code }));
+    // Guest leaving before start returns room to open list & notifies host
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:room_leave' }));
+    expect(wsA.sent.some((m) => m.type === 'vs:room_guest_left')).toBe(true);
+    expect(mm.getPresenceSnapshot().rooms.some((r) => r.code === pubCreated.room.code)).toBe(true);
+
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:room_join', code: pubCreated.room.code }));
+    expect(mm.getPresenceSnapshot().rooms.some((r) => r.code === pubCreated.room.code)).toBe(false);
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:room_start', code: pubCreated.room.code }));
     const pubMatchA = [...wsA.sent].reverse().find((m) => m.type === 'vs:match_found') as { roomMode?: string };
     expect(pubMatchA.roomMode).toBe('public_room');
 
