@@ -1,0 +1,1634 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Music, Pause, Play, RotateCcw, ShieldCheck, Timer, Volume2, VolumeX } from 'lucide-react';
+import { getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
+import {
+  applyAbilityBomb,
+  canAnyPieceFit,
+  canPlacePiece,
+  countRemainingIce,
+  createEmptyGrid,
+  placePieceAndResolve,
+  previewClear,
+} from '../engine/board';
+import { generateTray, rotatePiece90 } from '../engine/pieces';
+import { createRng, SeededRng } from '../engine/rng';
+import {
+  calculateClassicTrophies,
+  calculateMoveScore,
+  calculateVsReward,
+  COMBO_GRACE_MOVES,
+  getLeagueForRating,
+  getStreakMultiplier,
+} from '../engine/scoring';
+import { AbilityType, Coord, GRID_SIZE, GameMode, Grid, Piece, VsRewardResult } from '../engine/types';
+import { sound } from '../render/audio';
+import { BoardCanvas, BoardEffectEvent } from '../render/BoardCanvas';
+import { PieceMini } from '../render/PieceMini';
+import { PlayerProfile } from '../systems/economy';
+import { haptics } from '../systems/haptics';
+import { AdventureLevel, getAdventureLevel } from '../systems/levels';
+import { multiplayer } from '../systems/multiplayer';
+import { getBlockSkinById, getThemeById } from '../systems/themes';
+import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
+import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
+import { AnimatedScore, GameButton, StudioModalHeader } from './components/StudioUI';
+import { AbilityIconArt, CrownArt, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+
+interface PlayArenaProps {
+  mode: GameMode;
+  levelId?: number;
+  vsConfig?: VsMatchConfig;
+  /** When set, runs a live playable Test-Drive of a locked theme without recording leaderboard scores */
+  trialThemeId?: string | null;
+  profile: PlayerProfile;
+  onBack: () => void;
+  onToggleSound?: () => void;
+  onToggleMusic?: () => void;
+  onUnlockTrialTheme?: (themeId: string) => void;
+  onConsumeAbility: (type: AbilityType) => boolean;
+  onClassicFinish: (score: number, earnedTrophies: number) => void;
+  onAdventureWin: (levelId: number, rewardTrophies: number) => void;
+  onVsFinish: (
+    reward: VsRewardResult,
+    meta: { targetScore: number; maxSpeedMultiplier: number; remainingSeconds: number; totalSeconds: number }
+  ) => void;
+  onNextLevel?: (nextLevelId: number) => void;
+}
+
+interface DragState {
+  source: 'tray' | 'hold';
+  trayIndex: number;
+  piece: Piece;
+  pointerX: number;
+  pointerY: number;
+  isTouch: boolean;
+}
+
+export const PlayArena: React.FC<PlayArenaProps> = ({
+  mode,
+  levelId = 1,
+  vsConfig,
+  trialThemeId = null,
+  profile,
+  onBack,
+  onToggleSound,
+  onToggleMusic,
+  onUnlockTrialTheme,
+  onConsumeAbility,
+  onClassicFinish,
+  onAdventureWin,
+  onVsFinish,
+  onNextLevel,
+}) => {
+  const activeVsTier = vsConfig?.tier ?? getVsTierById('standard_1500');
+  const activeMmrFilter = vsConfig?.mmrFilter ?? getMmrOptionById('same_league');
+  const vsTotalSeconds = activeVsTier.durationSeconds;
+  const vsTargetScore = activeVsTier.targetScore;
+  const isTrialMode = Boolean(trialThemeId);
+
+  const theme = getThemeById(trialThemeId ?? profile.activeTheme);
+  const skin = getBlockSkinById(profile.activeBlockSkin);
+  const level: AdventureLevel | null = mode === 'adventure' ? getAdventureLevel(levelId) : null;
+
+  const boardRef = useRef<HTMLCanvasElement | null>(null);
+  const rngRef = useRef<SeededRng>(createRng(Date.now()));
+  const effectSeqRef = useRef(0);
+
+  const [grid, setGrid] = useState<Grid>(() => createEmptyGrid());
+  const [tray, setTray] = useState<Array<Piece | null>>([null, null, null]);
+  const [holdPiece, setHoldPiece] = useState<Piece | null>(null);
+  const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [streakGraceUsed, setStreakGraceUsed] = useState(0);
+  const [phaseBanner, setPhaseBanner] = useState<{
+    id: number;
+    phase: number;
+    name: string;
+    tag: string;
+    color: string;
+  } | null>(null);
+  const phaseTimerRef = useRef<number | null>(null);
+  const [lastMoveGain, setLastMoveGain] = useState<{
+    id: number;
+    points: number;
+    multiplier: number;
+    streak: number;
+  } | null>(null);
+  const gainTimerRef = useRef<number | null>(null);
+  const [linesTotal, setLinesTotal] = useState(0);
+  const [iceBrokenTotal, setIceBrokenTotal] = useState(0);
+
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [hoverCoord, setHoverCoord] = useState<Coord | null>(null);
+  const [effectEvent, setEffectEvent] = useState<BoardEffectEvent | null>(null);
+
+  const [activeAbility, setActiveAbility] = useState<'rotate' | 'hold' | 'bomb' | null>(null);
+  const [bombHoverCoord, setBombHoverCoord] = useState<Coord | null>(null);
+
+  // VS Mode state
+  const [vsStage, setVsStage] = useState<'matching' | 'playing' | 'finished'>(
+    mode === 'vs' ? 'matching' : 'playing'
+  );
+  const [vsOpponent, setVsOpponent] = useState<VsOpponentProfile | null>(null);
+  const [vsRemaining, setVsRemaining] = useState<number>(vsTotalSeconds);
+  const [oppScore, setOppScore] = useState<number>(0);
+  const [oppGrid, setOppGrid] = useState<Grid>(() => createEmptyGrid());
+  const [oppStuck, setOppStuck] = useState(false);
+  const botRef = useRef<VsBotRunner | null>(null);
+  const [isLiveHumanMatch, setIsLiveHumanMatch] = useState<boolean>(false);
+  const isLiveHumanRef = useRef(false);
+  isLiveHumanRef.current = isLiveHumanMatch;
+  const [vsResult, setVsResult] = useState<VsRewardResult | null>(null);
+  const [vsLeaveConfirmOpen, setVsLeaveConfirmOpen] = useState(false);
+  const [vsRescuesLeft, setVsRescuesLeft] = useState(1);
+  const [vsEliminated, setVsEliminated] = useState(false);
+  const [vsRescueBanner, setVsRescueBanner] = useState<string | null>(null);
+  const [pauseOpen, setPauseOpen] = useState(false);
+  const [trayBatchSeq, setTrayBatchSeq] = useState(1);
+
+  const [endState, setEndState] = useState<
+    | null
+    | { kind: 'classic_over'; earnedTrophies: number; isNewRecord: boolean }
+    | { kind: 'adventure_win'; earnedTrophies: number }
+    | { kind: 'adventure_lose' }
+  >(null);
+
+  const scoreRef = useRef(score);
+  scoreRef.current = score;
+  const oppScoreRef = useRef(oppScore);
+  oppScoreRef.current = oppScore;
+  const vsRemainingRef = useRef(vsRemaining);
+  vsRemainingRef.current = vsRemaining;
+  const vsRescuesLeftRef = useRef(vsRescuesLeft);
+  vsRescuesLeftRef.current = vsRescuesLeft;
+  const vsRatingRef = useRef(profile.vsRating);
+  vsRatingRef.current = profile.vsRating;
+  const previousBestRef = useRef(profile.bestClassicScore);
+  const vsFinishedRef = useRef(false);
+
+  useEffect(() => {
+    if (!vsRescueBanner) return;
+    const t = window.setTimeout(() => setVsRescueBanner(null), 2600);
+    return () => clearTimeout(t);
+  }, [vsRescueBanner]);
+
+  const initSession = useCallback((forceFreshQueue = false) => {
+    vsFinishedRef.current = false;
+    vsRescuesLeftRef.current = 1;
+    previousBestRef.current = profile.bestClassicScore;
+    setVsRescuesLeft(1);
+    setVsEliminated(false);
+    setVsRescueBanner(null);
+    setPauseOpen(false);
+    setTrayBatchSeq((n) => n + 1);
+    setEndState(null);
+    setVsResult(null);
+    setActiveAbility(null);
+    setHoldPiece(null);
+    setScore(0);
+    setStreak(0);
+    setStreakGraceUsed(0);
+    setPhaseBanner(null);
+    setLastMoveGain(null);
+    setLinesTotal(0);
+    setIceBrokenTotal(0);
+    setDrag(null);
+    setHoverCoord(null);
+
+    if (mode === 'vs') {
+      const live = forceFreshQueue ? undefined : vsConfig?.liveMatch;
+      const seed = live
+        ? live.seed
+        : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+
+      const opp: VsOpponentProfile = live
+        ? {
+            name: live.opponentName,
+            countryFlag: live.opponentCountry === 'TR' ? '🇹🇷' : '🌍',
+            rating: live.opponentRating,
+            leagueBadge: getLeagueForRating(live.opponentRating).badge,
+            moveIntervalMs: 0,
+          }
+        : matchOpponentForRating(vsRatingRef.current, {
+            mmrFilter: activeMmrFilter,
+            forcedName: forceFreshQueue ? undefined : vsConfig?.forcedOpponentName,
+            forcedRating: forceFreshQueue ? undefined : vsConfig?.forcedOpponentRating,
+          });
+
+      setIsLiveHumanMatch(Boolean(live));
+      setVsOpponent(opp);
+      setVsRemaining(vsTotalSeconds);
+      setOppScore(0);
+      setOppStuck(false);
+
+      const initialGrid = createEmptyGrid();
+      const playerRng = createRng(seed);
+      rngRef.current = playerRng;
+      const firstTray = generateTray(initialGrid, playerRng, { strictSeeded: true, allowSpecials: false });
+
+      if (live) {
+        botRef.current = null;
+        setOppGrid(createEmptyGrid());
+      } else {
+        botRef.current = new VsBotRunner(seed);
+        setOppGrid(botRef.current.grid);
+      }
+      setGrid(initialGrid);
+      setTray(firstTray);
+      setVsStage('matching');
+      return;
+    }
+
+    const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+    const rng = createRng(seed);
+    rngRef.current = rng;
+    const initialGrid = level ? level.buildInitialGrid() : createEmptyGrid();
+    const firstTray = generateTray(initialGrid, rng, {
+      allowSpecials: level ? level.allowSpecials : false,
+      specialChance: 0.16,
+    });
+    setGrid(initialGrid);
+    setTray(firstTray);
+    setVsStage('playing');
+  }, [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds]);
+
+  // Run only once per PlayArena mount (App.tsx keys PlayArena by mode/level/room)
+  // so finishing a VS match and updating profile.vsRating NEVER auto-restarts a new match!
+  const didMountInitRef = useRef(false);
+  useEffect(() => {
+    if (didMountInitRef.current) return;
+    didMountInitRef.current = true;
+    initSession(false);
+  }, [initSession]);
+
+  useEffect(() => {
+    if (mode !== 'vs' || vsStage !== 'matching') return;
+
+    if (isLiveHumanRef.current || !multiplayer.connected) {
+      const t = setTimeout(() => {
+        sound.playWin();
+        setVsStage('playing');
+      }, 1150);
+      return () => clearTimeout(t);
+    }
+
+    // Try live WebSocket matchmaking for 3.5s, then fall back to deterministic-seed bot
+    let matchedLive = false;
+    multiplayer.joinQueue(activeVsTier.id, activeMmrFilter.id);
+
+    const unsub = multiplayer.subscribe((ev) => {
+      if (ev.type === 'vs:match_found' && !matchedLive) {
+        matchedLive = true;
+        setIsLiveHumanMatch(true);
+        botRef.current = null;
+        setVsOpponent({
+          name: ev.opponent.username,
+          countryFlag: ev.opponent.country === 'TR' ? '🇹🇷' : '🌍',
+          rating: ev.opponent.vsRating,
+          leagueBadge: getLeagueForRating(ev.opponent.vsRating).badge,
+          moveIntervalMs: 0,
+        });
+        const initialGrid = createEmptyGrid();
+        const playerRng = createRng(ev.seed);
+        rngRef.current = playerRng;
+        const firstTray = generateTray(initialGrid, playerRng, { strictSeeded: true, allowSpecials: false });
+        setGrid(initialGrid);
+        setTray(firstTray);
+        setOppGrid(createEmptyGrid());
+        sound.playWin();
+        setVsStage('playing');
+      }
+    });
+
+    const fallbackTimer = setTimeout(() => {
+      if (!matchedLive) {
+        multiplayer.leaveQueue();
+        sound.playWin();
+        setVsStage('playing');
+      }
+    }, 3500);
+
+    return () => {
+      clearTimeout(fallbackTimer);
+      unsub();
+      if (!matchedLive) {
+        multiplayer.leaveQueue();
+      }
+    };
+  }, [mode, vsStage, vsConfig?.liveMatch, activeVsTier.id, activeMmrFilter.id]);
+
+  const finishVsMatch = useCallback(
+    (won: boolean, draw: boolean, remainingOverride?: number) => {
+      if (vsFinishedRef.current) return;
+      vsFinishedRef.current = true;
+      setVsStage('finished');
+      const rem = remainingOverride ?? vsRemainingRef.current;
+      const reward = calculateVsReward({
+        won,
+        draw,
+        playerScore: scoreRef.current,
+        targetScore: vsTargetScore,
+        remainingSeconds: rem,
+        totalSeconds: vsTotalSeconds,
+        baseWinTrophies: activeVsTier.baseWinTrophies,
+        maxConsolationTrophies: activeVsTier.maxConsolationTrophies,
+        maxSpeedMultiplier: activeVsTier.maxSpeedMultiplier,
+        challengeBonusMultiplier: activeMmrFilter.bonusMultiplier,
+        mmrWinBase: activeVsTier.mmrWinBase,
+        mmrLoss: activeVsTier.mmrLoss,
+        currentRating: profile.vsRating,
+        lossStreak: profile.vsLossStreak ?? 0,
+      });
+      setVsResult(reward);
+      if (won) sound.playWin();
+      else sound.playLose();
+      onVsFinish(reward, {
+        targetScore: vsTargetScore,
+        maxSpeedMultiplier: activeVsTier.maxSpeedMultiplier,
+        remainingSeconds: rem,
+        totalSeconds: vsTotalSeconds,
+      });
+    },
+    [onVsFinish, vsTargetScore, vsTotalSeconds, activeVsTier, activeMmrFilter, profile.vsRating, profile.vsLossStreak]
+  );
+
+  useEffect(() => {
+    if (mode !== 'vs' || vsStage !== 'playing' || !vsOpponent || vsLeaveConfirmOpen) return;
+
+    const timerId = window.setInterval(() => {
+      setVsRemaining((prev) => {
+        if (prev <= 1) {
+          if (isLiveHumanRef.current) {
+            multiplayer.sendFinish(scoreRef.current, false);
+          } else {
+            const pScore = scoreRef.current;
+            const oScore = oppScoreRef.current;
+            if (pScore > oScore) finishVsMatch(true, false, 0);
+            else if (pScore < oScore) finishVsMatch(false, false, 0);
+            else finishVsMatch(false, true, 0);
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    if (isLiveHumanMatch) {
+      const unsub = multiplayer.subscribe((ev) => {
+        if (ev.type === 'vs:opponent_progress') {
+          setOppScore(ev.score);
+          setOppStuck(ev.eliminated);
+        } else if (ev.type === 'vs:result' && !vsFinishedRef.current) {
+          vsFinishedRef.current = true;
+          setOppScore(ev.opponentScore);
+          setVsStage('finished');
+          setVsResult(ev.reward);
+          if (ev.reward.won) sound.playWin();
+          else sound.playLose();
+          onVsFinish(ev.reward, {
+            targetScore: vsTargetScore,
+            maxSpeedMultiplier: activeVsTier.maxSpeedMultiplier,
+            remainingSeconds: vsRemainingRef.current,
+            totalSeconds: vsTotalSeconds,
+          });
+        }
+      });
+      return () => {
+        clearInterval(timerId);
+        unsub();
+      };
+    }
+
+    const botInterval = window.setInterval(() => {
+      if (!botRef.current || vsFinishedRef.current) return;
+      const stepRes = botRef.current.step();
+      setOppScore(stepRes.score);
+      setOppGrid(stepRes.grid);
+      setOppStuck(stepRes.stuck);
+      if (stepRes.score >= vsTargetScore) {
+        finishVsMatch(false, false, vsRemainingRef.current);
+      }
+    }, vsOpponent.moveIntervalMs);
+
+    return () => {
+      clearInterval(timerId);
+      clearInterval(botInterval);
+    };
+  }, [
+    mode,
+    vsStage,
+    vsOpponent,
+    finishVsMatch,
+    vsTargetScore,
+    vsLeaveConfirmOpen,
+    isLiveHumanMatch,
+    onVsFinish,
+    activeVsTier.maxSpeedMultiplier,
+    vsTotalSeconds,
+  ]);
+
+  const getDropCoord = useCallback((piece: Piece, clientX: number, clientY: number, isTouch: boolean): Coord | null => {
+    const canvas = boardRef.current;
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    const pad = SPACING_TOKENS.boardPaddingPx;
+    const cellSize = (rect.width - pad * 2) / GRID_SIZE;
+    const liftY = isTouch ? SPACING_TOKENS.touchLiftOffsetPx : 0;
+
+    const piecePxW = piece.width * cellSize;
+    const piecePxH = piece.height * cellSize;
+    const topLeftX = clientX - piecePxW / 2;
+    const topLeftY = clientY - liftY - piecePxH / 2;
+
+    const col = Math.round((topLeftX - (rect.left + pad)) / cellSize);
+    const row = Math.round((topLeftY - (rect.top + pad)) / cellSize);
+
+    if (row < -1 || col < -1 || row > GRID_SIZE || col > GRID_SIZE) return null;
+    return { r: row, c: col };
+  }, []);
+
+  const clearPreview = useMemo(() => {
+    if (!drag || !hoverCoord) return null;
+    return previewClear(grid, drag.piece, hoverCoord.r, hoverCoord.c);
+  }, [drag, hoverCoord, grid]);
+
+  const checkAdventureVictory = useCallback(
+    (newScore: number, newLines: number, newIceBroken: number, nextGrid: Grid): boolean => {
+      if (mode !== 'adventure' || !level) return false;
+      const scoreMet = newScore >= level.targetScore;
+      const linesMet = newLines >= level.targetLines;
+      const iceMet =
+        level.targetIceBreak === 0 ||
+        newIceBroken >= level.targetIceBreak ||
+        countRemainingIce(nextGrid) === 0;
+      if (scoreMet && linesMet && iceMet) {
+        sound.playWin();
+        setEndState({ kind: 'adventure_win', earnedTrophies: level.rewardTrophies });
+        onAdventureWin(level.id, level.rewardTrophies);
+        return true;
+      }
+      return false;
+    },
+    [mode, level, onAdventureWin]
+  );
+
+  const commitPlacement = useCallback(
+    (piece: Piece, source: 'tray' | 'hold', trayIndex: number, coord: Coord) => {
+      if (!canPlacePiece(grid, piece, coord.r, coord.c)) return false;
+
+      const resolved = placePieceAndResolve(grid, piece, coord.r, coord.c, rngRef.current);
+      const linesCleared = resolved.clearedRows.length + resolved.clearedCols.length;
+      const isCrossClear = resolved.clearedRows.length > 0 && resolved.clearedCols.length > 0;
+      const prevPhase = getStreakTierVisual(streak).tier;
+      const breakdown = calculateMoveScore({
+        placedCells: resolved.placedCells,
+        linesCleared,
+        currentStreak: streak,
+        streakGraceUsed,
+        bombCount: resolved.bombExplosions.length,
+        prismCount: resolved.prismChains.length,
+        allClear: resolved.allClear,
+        isCrossClear,
+      });
+
+      const nextScore = score + breakdown.total;
+      const nextLines = linesTotal + linesCleared;
+      const nextIceBroken = iceBrokenTotal + resolved.iceBroken;
+
+      setGrid(resolved.nextGrid);
+      setScore(nextScore);
+      setStreak(breakdown.newStreak);
+      setStreakGraceUsed(breakdown.newGraceUsed);
+      setLinesTotal(nextLines);
+      setIceBrokenTotal(nextIceBroken);
+
+      const nextVisual = getStreakTierVisual(breakdown.newStreak);
+      const crossedPhase = linesCleared > 0 && nextVisual.tier > prevPhase && nextVisual.tier >= 2;
+      if (crossedPhase) {
+        if (phaseTimerRef.current) window.clearTimeout(phaseTimerRef.current);
+        setPhaseBanner({
+          id: effectSeqRef.current + 1,
+          phase: nextVisual.tier,
+          name: nextVisual.phaseName,
+          tag: nextVisual.phaseTag,
+          color: nextVisual.primary,
+        });
+        phaseTimerRef.current = window.setTimeout(() => setPhaseBanner(null), 2400);
+        sound.playPhaseShift(nextVisual.tier);
+      }
+
+      if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear || breakdown.total >= 60) {
+        if (gainTimerRef.current) window.clearTimeout(gainTimerRef.current);
+        setLastMoveGain({
+          id: effectSeqRef.current + 1,
+          points: breakdown.total,
+          multiplier: breakdown.streakMultiplier,
+          streak: breakdown.newStreak,
+        });
+        gainTimerRef.current = window.setTimeout(() => setLastMoveGain(null), 1500);
+      }
+
+      if (resolved.bombExplosions.length > 0) {
+        sound.playBomb();
+        void haptics.heavy();
+      } else if (resolved.prismChains.length > 0) {
+        sound.playPrism();
+        void haptics.medium();
+      } else if (linesCleared > 0) {
+        sound.playClear(linesCleared, breakdown.newStreak);
+        void (linesCleared > 1 || breakdown.newStreak >= 3 ? haptics.heavy() : haptics.medium());
+      } else {
+        sound.playPlace(skin.id);
+        void haptics.light();
+      }
+
+      let floatingText: string | undefined;
+      let floatingSubtitle: string | undefined;
+      let floatingColor = theme.accentSecondary;
+      if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear) {
+        const praise = getPraiseForClear(linesCleared, breakdown.newStreak, resolved.allClear);
+        if (crossedPhase) {
+          floatingText = `${nextVisual.phaseName}!`;
+          floatingSubtitle = `SERİ ${breakdown.newStreak} • +${breakdown.total.toLocaleString('tr-TR')}`;
+          floatingColor = nextVisual.secondary;
+        } else if (resolved.allClear || linesCleared >= 2 || breakdown.newStreak >= 2 || isCrossClear) {
+          floatingText = isCrossClear && !resolved.allClear && linesCleared === 2 ? 'ÇAPRAZ KIRILIM!' : praise.headline;
+          floatingSubtitle =
+            breakdown.newStreak >= 2
+              ? `SERİ ${breakdown.newStreak} • +${breakdown.total.toLocaleString('tr-TR')}`
+              : `+${breakdown.total.toLocaleString('tr-TR')} PUAN`;
+          floatingColor = breakdown.newStreak >= 3 ? nextVisual.secondary : praise.fillBottom;
+        } else if (resolved.bombExplosions.length > 0) {
+          floatingText = 'BOMBA!';
+          floatingSubtitle = `+${breakdown.total.toLocaleString('tr-TR')} PUAN`;
+          floatingColor = '#fb923c';
+        } else {
+          floatingText = `+${breakdown.total}`;
+          floatingColor = praise.fillBottom;
+        }
+      }
+
+      effectSeqRef.current += 1;
+      setEffectEvent({
+        id: effectSeqRef.current,
+        placedCoords: piece.cells.map((cell) => ({
+          r: coord.r + cell.r,
+          c: coord.c + cell.c,
+        })),
+        clearedCoords: resolved.clearedCoords,
+        bombExplosions: resolved.bombExplosions,
+        prismChains: resolved.prismChains,
+        floatingText,
+        floatingSubtitle,
+        floatingColor,
+        anchorCoord: {
+          r: Math.min(7, coord.r + Math.floor(piece.height / 2)),
+          c: Math.min(7, coord.c + Math.floor(piece.width / 2)),
+        },
+        shake:
+          crossedPhase ||
+          linesCleared >= 2 ||
+          breakdown.newStreak >= 3 ||
+          resolved.bombExplosions.length > 0 ||
+          resolved.allClear,
+        comboLevel: Math.max(linesCleared, breakdown.newStreak, resolved.allClear ? 3 : 1),
+        streak: breakdown.newStreak,
+        streakMultiplier: breakdown.streakMultiplier,
+        isCrossClear,
+        phaseShift: crossedPhase,
+      });
+
+      let nextTray = [...tray];
+      let nextHold = holdPiece;
+      if (source === 'tray') {
+        nextTray[trayIndex] = null;
+      } else {
+        nextHold = null;
+        setHoldPiece(null);
+      }
+
+      if (nextTray.every((p) => p === null)) {
+        nextTray = generateTray(resolved.nextGrid, rngRef.current, {
+          strictSeeded: mode === 'vs',
+          allowSpecials:
+            mode === 'adventure' ? (level?.allowSpecials ?? true) : mode === 'classic' && nextScore >= 600,
+          specialChance: mode === 'adventure' ? 0.18 : 0.12,
+        });
+        setTrayBatchSeq((n) => n + 1);
+      }
+      setTray(nextTray);
+
+      if (mode === 'vs') {
+        if (nextScore >= vsTargetScore) {
+          if (isLiveHumanRef.current) {
+            multiplayer.sendProgress(nextScore, false);
+          } else {
+            finishVsMatch(true, false, vsRemainingRef.current);
+          }
+          return true;
+        }
+
+        const stuck = !canAnyPieceFit(resolved.nextGrid, nextTray);
+
+        // 1st Deadlock: Automatic 1x Emergency Rescue (equal for both players, shared seed preserved!)
+        if (stuck && vsRescuesLeftRef.current > 0) {
+          vsRescuesLeftRef.current = 0;
+          setVsRescuesLeft(0);
+          const rescuedScore = Math.max(0, nextScore - VS_RESCUE_SCORE_PENALTY);
+          const cleanGrid = createEmptyGrid();
+          const rescuedTray = generateTray(cleanGrid, rngRef.current, {
+            strictSeeded: true,
+            allowSpecials: false,
+          });
+          setScore(rescuedScore);
+          setStreak(0);
+          setStreakGraceUsed(0);
+          setGrid(cleanGrid);
+          setTray(rescuedTray);
+          sound.playBomb();
+          haptics.heavy();
+          setVsRescueBanner(`Acil Kurtarma! Tahta temizlendi (-${VS_RESCUE_SCORE_PENALTY} Puan • Son Şans)`);
+          if (isLiveHumanRef.current) {
+            multiplayer.sendProgress(rescuedScore, false, true);
+          }
+          return true;
+        }
+
+        // 2nd Deadlock: Knockout!
+        if (isLiveHumanRef.current) {
+          multiplayer.sendProgress(nextScore, stuck);
+          if (stuck) {
+            sound.playLose();
+            haptics.heavy();
+            setVsEliminated(true);
+            multiplayer.sendFinish(nextScore, true);
+          }
+          return true;
+        }
+
+        if (stuck) {
+          const won = nextScore > oppScoreRef.current;
+          const draw = nextScore === oppScoreRef.current;
+          finishVsMatch(won, draw, vsRemainingRef.current);
+        }
+        return true;
+      }
+
+      if (checkAdventureVictory(nextScore, nextLines, nextIceBroken, resolved.nextGrid)) {
+        return true;
+      }
+
+      const playablePieces = [...nextTray, nextHold];
+      if (!canAnyPieceFit(resolved.nextGrid, playablePieces)) {
+        sound.playLose();
+        if (isTrialMode) {
+          initSession();
+          return true;
+        }
+        if (mode === 'classic') {
+          const earnedTrophies = calculateClassicTrophies(nextScore);
+          const isNewRecord = nextScore > previousBestRef.current && nextScore > 0;
+          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+          onClassicFinish(nextScore, earnedTrophies);
+        } else {
+          setEndState({ kind: 'adventure_lose' });
+        }
+      }
+
+      return true;
+    },
+    [
+      grid,
+      streak,
+      streakGraceUsed,
+      score,
+      linesTotal,
+      iceBrokenTotal,
+      theme.accentSecondary,
+      skin.id,
+      tray,
+      holdPiece,
+      mode,
+      level,
+      finishVsMatch,
+      checkAdventureVictory,
+      onClassicFinish,
+      vsTargetScore,
+    ]
+  );
+
+  const lastSnapKeyRef = useRef<string | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  dragRef.current = drag;
+  const gridRef = useRef<Grid>(grid);
+  gridRef.current = grid;
+  const commitPlacementRef = useRef(commitPlacement);
+  commitPlacementRef.current = commitPlacement;
+  const isDragging = Boolean(drag);
+
+  useEffect(() => {
+    if (!isDragging) {
+      lastSnapKeyRef.current = null;
+      return;
+    }
+
+    const handleMove = (e: PointerEvent) => {
+      if (e.cancelable) e.preventDefault();
+      const activeDrag = dragRef.current;
+      if (!activeDrag) return;
+
+      setDrag((prev) => (prev ? { ...prev, pointerX: e.clientX, pointerY: e.clientY } : null));
+      const nextCoord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
+      setHoverCoord(nextCoord);
+
+      // Subtle tactile haptic snap tick when sliding into a new valid grid slot on touch
+      const key =
+        nextCoord && canPlacePiece(gridRef.current, activeDrag.piece, nextCoord.r, nextCoord.c)
+          ? `${nextCoord.r},${nextCoord.c}`
+          : null;
+      if (key && key !== lastSnapKeyRef.current) {
+        void haptics.selectionTick();
+      }
+      lastSnapKeyRef.current = key;
+    };
+
+    const handleUp = (e: PointerEvent) => {
+      const activeDrag = dragRef.current;
+      if (activeDrag) {
+        const coord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
+        if (coord) {
+          commitPlacementRef.current(activeDrag.piece, activeDrag.source, activeDrag.trayIndex, coord);
+        }
+      }
+      setDrag(null);
+      setHoverCoord(null);
+    };
+
+    window.addEventListener('pointermove', handleMove, { passive: false });
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+    };
+  }, [isDragging, getDropCoord]);
+
+  const handleTrayPointerDown = (e: React.PointerEvent, idx: number) => {
+    const piece = tray[idx];
+    if (!piece || endState || vsStage !== 'playing') return;
+
+    if (activeAbility === 'rotate') {
+      if (onConsumeAbility('rotate')) {
+        sound.playClick();
+        setTray((prev) => prev.map((p, i) => (i === idx && p ? rotatePiece90(p) : p)));
+      }
+      setActiveAbility(null);
+      return;
+    }
+
+    if (activeAbility === 'hold') {
+      if (onConsumeAbility('hold')) {
+        sound.playClick();
+        const previousHold = holdPiece;
+        setHoldPiece(piece);
+        setTray((prev) => {
+          const next = prev.map((p, i) => (i === idx ? previousHold : p));
+          if (next.every((p) => p === null)) {
+            return generateTray(grid, rngRef.current, {
+              allowSpecials: mode === 'adventure' ? (level?.allowSpecials ?? true) : score >= 600,
+            });
+          }
+          return next;
+        });
+      }
+      setActiveAbility(null);
+      return;
+    }
+
+    if (activeAbility === 'bomb') {
+      setActiveAbility(null);
+    }
+
+    e.preventDefault();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if synthetic event
+    }
+    sound.playPick(skin.id);
+    void haptics.light();
+    const isTouch = e.pointerType === 'touch';
+    setDrag({
+      source: 'tray',
+      trayIndex: idx,
+      piece,
+      pointerX: e.clientX,
+      pointerY: e.clientY,
+      isTouch,
+    });
+    setHoverCoord(getDropCoord(piece, e.clientX, e.clientY, isTouch));
+  };
+
+  const handleHoldPointerDown = (e: React.PointerEvent) => {
+    if (!holdPiece || endState || vsStage !== 'playing') return;
+    if (activeAbility === 'rotate') {
+      if (onConsumeAbility('rotate')) {
+        sound.playClick();
+        setHoldPiece((prev) => (prev ? rotatePiece90(prev) : null));
+      }
+      setActiveAbility(null);
+      return;
+    }
+    e.preventDefault();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if synthetic event
+    }
+    sound.playPick(skin.id);
+    void haptics.light();
+    const isTouch = e.pointerType === 'touch';
+    setDrag({
+      source: 'hold',
+      trayIndex: -1,
+      piece: holdPiece,
+      pointerX: e.clientX,
+      pointerY: e.clientY,
+      isTouch,
+    });
+    setHoverCoord(getDropCoord(holdPiece, e.clientX, e.clientY, isTouch));
+  };
+
+  const handleAbilityClick = (type: AbilityType) => {
+    if (mode === 'vs' || endState) return;
+    if (profile.abilities[type] <= 0) return;
+
+    if (type === 'reroll') {
+      if (onConsumeAbility('reroll')) {
+        sound.playClick();
+        setTray(
+          generateTray(grid, rngRef.current, {
+            allowSpecials: mode === 'adventure' ? (level?.allowSpecials ?? true) : score >= 600,
+          })
+        );
+        setActiveAbility(null);
+      }
+      return;
+    }
+
+    sound.playClick();
+    setActiveAbility((prev) => (prev === type ? null : type));
+    setBombHoverCoord(null);
+  };
+
+  const handleBombCellClick = (coord: Coord) => {
+    if (activeAbility !== 'bomb') return;
+    if (!onConsumeAbility('bomb')) {
+      setActiveAbility(null);
+      return;
+    }
+    const res = applyAbilityBomb(grid, coord.r, coord.c);
+    setGrid(res.nextGrid);
+    const nextIce = iceBrokenTotal + res.iceBroken;
+    setIceBrokenTotal(nextIce);
+    sound.playBomb();
+    sound.vibrate([25, 30, 45]);
+    effectSeqRef.current += 1;
+    setEffectEvent({
+      id: effectSeqRef.current,
+      clearedCoords: res.clearedCoords,
+      bombExplosions: [coord],
+      prismChains: [],
+      floatingText: '3×3 BOMBA!',
+      floatingColor: '#fb923c',
+      anchorCoord: coord,
+      shake: true,
+    });
+    setActiveAbility(null);
+    setBombHoverCoord(null);
+    checkAdventureVictory(score, linesTotal, nextIce, res.nextGrid);
+  };
+
+  const boardCellEstimate = useMemo(() => {
+    const w = boardRef.current?.clientWidth || 360;
+    return Math.max(28, Math.round((w - SPACING_TOKENS.boardPaddingPx * 2) / GRID_SIZE));
+  }, [drag]);
+
+  const handleHeaderBack = useCallback(() => {
+    if (mode === 'vs' && vsStage === 'playing') {
+      sound.playClick();
+      setVsLeaveConfirmOpen(true);
+      return;
+    }
+    if (mode !== 'vs' && !endState) {
+      sound.playClick();
+      setPauseOpen((prev) => !prev);
+      return;
+    }
+    onBack();
+  }, [mode, vsStage, endState, onBack]);
+
+  // Android hardware back button listener while inside PlayArena
+  useEffect(() => {
+    const onHwBack = () => handleHeaderBack();
+    window.addEventListener('kuboclash:hardware-back', onHwBack);
+    return () => window.removeEventListener('kuboclash:hardware-back', onHwBack);
+  }, [handleHeaderBack]);
+
+  const trialOwned = trialThemeId ? profile.unlockedThemes.includes(trialThemeId) : false;
+  const activePhase = getStreakTierVisual(streak);
+  const graceTotal = COMBO_GRACE_MOVES + 1;
+  const graceRemaining = streak > 0 ? Math.max(1, graceTotal - streakGraceUsed) : 0;
+  const phaseSpan = Math.max(1, activePhase.nextThreshold - activePhase.prevThreshold);
+  const phaseProgress =
+    streak <= 0
+      ? 0
+      : Math.min(100, Math.round(((streak - activePhase.prevThreshold) / phaseSpan) * 100));
+
+  return (
+    <div className={`play-arena-root ${mode === 'vs' ? 'mode-vs' : ''} arena-phase-${activePhase.tier}`}>
+      {/* Streak Phase World-Shift Atmosphere ("başka bi yere geçiş" efekti) */}
+      <div className={`arena-phase-atmosphere phase-${activePhase.tier}`} aria-hidden="true" />
+
+      {/* Cinematic Non-Blocking Phase Transition Banner */}
+      {phaseBanner && (
+        <div
+          key={phaseBanner.id}
+          className="phase-shift-banner"
+          style={{ borderColor: phaseBanner.color }}
+        >
+          <span className="phase-shift-tag" style={{ background: phaseBanner.color }}>
+            {phaseBanner.tag}
+          </span>
+          <strong className="phase-shift-title">{phaseBanner.name}!</strong>
+        </div>
+      )}
+
+      {/* Theme Test-Drive Live Banner */}
+      {isTrialMode && trialThemeId && (
+        <div className="trial-banner">
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 800, color: '#fde047', textTransform: 'uppercase' }}>
+              Canlı Tema Denemesi
+            </div>
+            <div className="font-display" style={{ fontSize: 15, fontWeight: 700 }}>
+              {theme.name}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            {!trialOwned && !theme.exclusiveReward && onUnlockTrialTheme && (
+              <button
+                className="btn-game btn-gold"
+                style={{ padding: '6px 11px', fontSize: 12 }}
+                disabled={profile.trophies < theme.price}
+                onClick={() => onUnlockTrialTheme(trialThemeId)}
+              >
+                <TrophyArt size={13} /> {theme.price} Al
+              </button>
+            )}
+            <button
+              className="btn-game btn-slate"
+              style={{ padding: '6px 10px', fontSize: 12 }}
+              onClick={onBack}
+            >
+              Mağazaya Dön
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Game Header */}
+      <div className="game-header">
+        <button className="circle-btn" onClick={handleHeaderBack} aria-label="Geri">
+          <ArrowLeft size={18} />
+        </button>
+
+        <div className="score-stack">
+          <div className="score-box">
+            <div className="score-label">
+              {isTrialMode
+                ? 'DENEME SKORU'
+                : mode === 'vs'
+                  ? 'SKORUN'
+                  : mode === 'adventure'
+                    ? `BÖLÜM ${level?.id}`
+                    : 'SKOR'}
+            </div>
+            <AnimatedScore className="score-value" value={score} />
+          </div>
+
+          {mode === 'classic' && !isTrialMode && (
+            <div className="score-box">
+              <div className="score-label">REKOR</div>
+              <AnimatedScore
+                className="score-value"
+                style={{ fontSize: 20, color: '#fde047' }}
+                value={Math.max(profile.bestClassicScore, score)}
+              />
+            </div>
+          )}
+
+          {streak >= 2 && (
+            <div key={streak} className={`combo-chip ${getStreakTierVisual(streak).hudClass}`}>
+              <span>SERİ {streak}</span>
+              <span className="combo-mult-tag">×{getStreakMultiplier(streak)}</span>
+            </div>
+          )}
+
+          {lastMoveGain && (
+            <div key={lastMoveGain.id} className="score-delta-pill">
+              +{lastMoveGain.points}
+              {lastMoveGain.multiplier > 1 ? ` (×${lastMoveGain.multiplier})` : ''}
+            </div>
+          )}
+        </div>
+
+        <div style={{ width: 44, display: 'flex', justifyContent: 'flex-end' }}>
+          {mode !== 'vs' && (
+            <button
+              className="circle-btn"
+              onClick={() => {
+                sound.playClick();
+                setPauseOpen(true);
+              }}
+              title="Duraklat &amp; Ayarlar"
+              aria-label="Duraklat"
+            >
+              <Pause size={18} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Adventure Goals */}
+      {mode === 'adventure' && level && (
+        <div className="goal-strip">
+          <span className={`goal-pill ${score >= level.targetScore ? 'met' : ''}`}>
+            Skor {score}/{level.targetScore}
+          </span>
+          <span className={`goal-pill ${linesTotal >= level.targetLines ? 'met' : ''}`}>
+            Hat {linesTotal}/{level.targetLines}
+          </span>
+          {level.targetIceBreak > 0 && (
+            <span className={`goal-pill ${iceBrokenTotal >= level.targetIceBreak ? 'met' : ''}`}>
+              Buz {iceBrokenTotal}/{level.targetIceBreak}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Arcade 1v1 VS HUD */}
+      {mode === 'vs' && vsOpponent && (
+        <div className="vs-hud">
+          <div className="vs-top-row">
+            <span className="vs-fair-pill">
+              <ShieldCheck size={13} /> {vsConfig?.roomCode ? `ODA ${vsConfig.roomCode}` : 'ADİL SEED'}
+            </span>
+            <span className={`vs-rescue-pill ${vsEliminated ? 'ko' : vsRescuesLeft > 0 ? 'ready' : 'used'}`}>
+              {vsEliminated ? 'NAKAVT' : vsRescuesLeft > 0 ? '1× Kurtarma' : 'Son Şans!'}
+            </span>
+            <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-mid)' }}>
+              {vsTargetScore.toLocaleString('tr-TR')}
+            </span>
+            <div className={`vs-timer-badge ${vsRemaining > 25 ? 'safe' : ''}`}>
+              <Timer size={14} />
+              {vsRemaining}sn
+            </div>
+          </div>
+
+          {vsRescueBanner && (
+            <div className="vs-rescue-banner">{vsRescueBanner}</div>
+          )}
+
+          {vsEliminated && vsStage === 'playing' && (
+            <div className="vs-knockout-banner">
+              <strong>Hamle Kalmadı (Nakavt!)</strong> — Skorun ({score.toLocaleString('tr-TR')}) kilitlendi. Rakibin süresi izleniyor...
+            </div>
+          )}
+
+          <div className="vs-bars">
+            <div className="vs-player-col">
+              <div className="vs-player-meta">
+                <span>Sen</span>
+                <span style={{ color: '#38bdf8' }}>{score}</span>
+              </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${Math.min(100, (score / vsTargetScore) * 100)}%`,
+                    background: 'linear-gradient(90deg, #38bdf8, #4ade80)',
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="mini-board" title={`${vsOpponent.name} canlı tahtası`}>
+              {oppGrid.flatMap((row, r) =>
+                row.map((cell, c) => (
+                  <div
+                    key={`${r}-${c}`}
+                    className="mini-cell"
+                    style={
+                      cell.filled
+                        ? { background: skin.palette[cell.colorIndex % skin.palette.length] }
+                        : undefined
+                    }
+                  />
+                ))
+              )}
+            </div>
+
+            <div className="vs-player-col">
+              <div className="vs-player-meta">
+                <span>{vsOpponent.name}</span>
+                <span style={{ color: '#fb7185' }}>
+                  {oppStuck ? 'ELENDİ' : oppScore}
+                </span>
+              </div>
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{
+                    width: `${Math.min(100, (oppScore / vsTargetScore) * 100)}%`,
+                    background: 'linear-gradient(90deg, #fb923c, #ef4444)',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Combo Charge & Phase Gauge ("kutucuk + 3 hamlelik seri kalkanı") */}
+      {streak >= 1 && (
+        <div className={`streak-meter-strip phase-${activePhase.tier}`}>
+          <div className="streak-meter-left">
+            <span className="streak-phase-pill" style={{ background: activePhase.primary }}>
+              {activePhase.tier >= 2 ? `FAZ ${activePhase.tier}` : 'SERİ'}
+            </span>
+            <span className="streak-phase-name">{activePhase.phaseName}</span>
+          </div>
+
+          <div className="streak-gauge-track">
+            <div
+              className="streak-gauge-fill"
+              style={{
+                width: `${Math.max(14, phaseProgress)}%`,
+                background: `linear-gradient(90deg, ${activePhase.primary}, ${activePhase.secondary})`,
+              }}
+            />
+          </div>
+
+          <div className="streak-grace-pips" title="Seri bozulmadan önce kalan hamle hakkı">
+            {[0, 1, 2].map((idx) => (
+              <span
+                key={idx}
+                className={`grace-pip ${idx < graceRemaining ? 'on' : 'off'} ${graceRemaining === 1 && idx === 0 ? 'warn' : ''}`}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Active ability guidance */}
+      {activeAbility && (
+        <div className="ability-hint">
+          <span>
+            {activeAbility === 'rotate' && 'Döndürmek istediğin parçaya dokun'}
+            {activeAbility === 'hold' && 'Yedeğe almak istediğin parçaya dokun'}
+            {activeAbility === 'bomb' && 'Tahtada patlatılacak 3×3 merkeze dokun'}
+          </span>
+          <button
+            className="btn-game btn-slate"
+            style={{ padding: '4px 10px', fontSize: 11 }}
+            onClick={() => setActiveAbility(null)}
+          >
+            İptal
+          </button>
+        </div>
+      )}
+
+      {/* 8x8 Canvas Board */}
+      <div className="board-wrap">
+        <BoardCanvas
+          grid={grid}
+          theme={theme}
+          skin={skin}
+          hoverPiece={drag?.piece ?? null}
+          hoverCoord={hoverCoord}
+          clearPreview={clearPreview}
+          bombTargetMode={activeAbility === 'bomb'}
+          bombHoverCoord={bombHoverCoord}
+          effectEvent={effectEvent}
+          activeStreak={streak}
+          boardRef={boardRef}
+          onBombCellClick={handleBombCellClick}
+          onBombHoverChange={setBombHoverCoord}
+        />
+      </div>
+
+      {/* 3-Piece Tray + Hold Slot */}
+      <div className="tray-section">
+        <div className="tray-slots">
+          {tray.map((piece, idx) => {
+            const isBeingDragged = drag?.source === 'tray' && drag.trayIndex === idx;
+            const selectable = (activeAbility === 'rotate' || activeAbility === 'hold') && Boolean(piece);
+            return (
+              <div
+                key={`${trayBatchSeq}-${piece?.id ?? `empty-${idx}`}`}
+                className={`tray-slot ${!piece ? 'empty' : 'tray-piece-enter'} ${selectable ? 'selectable' : ''}`}
+                style={{ animationDelay: `${idx * 60}ms` }}
+                onPointerDown={(e) => handleTrayPointerDown(e, idx)}
+              >
+                {piece && !isBeingDragged && (
+                  <div className="tray-piece-idle">
+                    <PieceMini piece={piece} skin={skin} cellSize={19} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {mode !== 'vs' && (
+          <div className="hold-slot" onPointerDown={handleHoldPointerDown} title="Yedek Yuva">
+            <span className="hold-label">YEDEK</span>
+            {holdPiece && drag?.source !== 'hold' ? (
+              <div className="tray-piece-idle">
+                <PieceMini piece={holdPiece} skin={skin} cellSize={14} />
+              </div>
+            ) : (
+              <AbilityIconArt type="hold" size={24} />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Sculpted Vector Ability Bar (Classic & Adventure) */}
+      {mode !== 'vs' && (
+        <div className="ability-bar">
+          {(
+            [
+              { id: 'rotate', label: 'Döndür' },
+              { id: 'hold', label: 'Yedekle' },
+              { id: 'reroll', label: 'Yenile' },
+              { id: 'bomb', label: 'Bomba' },
+            ] as const
+          ).map((ab) => (
+            <button
+              key={ab.id}
+              className={`ability-btn ${activeAbility === ab.id ? 'active' : ''}`}
+              disabled={profile.abilities[ab.id] <= 0}
+              onClick={() => handleAbilityClick(ab.id)}
+            >
+              <span className="ability-count">{profile.abilities[ab.id]}</span>
+              <AbilityIconArt type={ab.id} size={24} />
+              <span style={{ fontSize: 11, fontWeight: 800 }}>{ab.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Floating Dragged Piece (Scaled up + Touch Finger Lift Offset) */}
+      {drag && (
+        <div
+          className="drag-overlay lifted"
+          style={{
+            left: drag.pointerX,
+            top: drag.pointerY - (drag.isTouch ? SPACING_TOKENS.touchLiftOffsetPx : 0),
+            transform: `translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
+          }}
+        >
+          <PieceMini piece={drag.piece} skin={skin} cellSize={boardCellEstimate} />
+        </div>
+      )}
+
+      {/* Pause & Settings Modal (Classic / Adventure / Trial) */}
+      {pauseOpen && mode !== 'vs' && !endState && (
+        <div className="modal-backdrop" onClick={() => setPauseOpen(false)}>
+          <div className="modal-card modal-enter" onClick={(e) => e.stopPropagation()}>
+            <StudioModalHeader
+              title={
+                <>
+                  <Pause size={18} /> Oyun Duraklatıldı
+                </>
+              }
+              onClose={() => setPauseOpen(false)}
+            />
+
+            <div className="modal-stats">
+              <div className="modal-stat-box">
+                <div className="score-label">MEVCUT SKOR</div>
+                <div className="font-display" style={{ fontSize: 22, marginTop: 2, color: '#1d4ed8' }}>
+                  {score.toLocaleString('tr-TR')}
+                </div>
+              </div>
+              <div className="modal-stat-box">
+                <div className="score-label">{mode === 'adventure' ? `BÖLÜM ${level?.id}` : 'REKOR'}</div>
+                <div className="font-display" style={{ fontSize: 22, marginTop: 2, color: '#b45309' }}>
+                  {mode === 'adventure'
+                    ? `${linesTotal}/${level?.targetLines ?? 0} Hat`
+                    : Math.max(profile.bestClassicScore, score).toLocaleString('tr-TR')}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+              {onToggleSound && (
+                <GameButton
+                  variant="slate"
+                  style={{ flex: 1, fontSize: 13 }}
+                  onClick={onToggleSound}
+                >
+                  {profile.soundEnabled ? <Volume2 size={16} color="#15803d" /> : <VolumeX size={16} color="#b91c1c" />}
+                  Ses: {profile.soundEnabled ? 'Açık' : 'Kapalı'}
+                </GameButton>
+              )}
+              {onToggleMusic && (
+                <GameButton
+                  variant="slate"
+                  style={{ flex: 1, fontSize: 13 }}
+                  onClick={onToggleMusic}
+                >
+                  <Music size={16} color={profile.musicEnabled ?? true ? '#1d4ed8' : '#64748b'} />
+                  Müzik: {profile.musicEnabled ?? true ? 'Açık' : 'Kapalı'}
+                </GameButton>
+              )}
+            </div>
+
+            <GameButton
+              variant="green"
+              style={{ width: '100%', padding: '13px 18px', fontSize: 16 }}
+              onClick={() => {
+                sound.playClick();
+                setPauseOpen(false);
+              }}
+            >
+              <Play size={18} /> Oyuna Devam Et
+            </GameButton>
+
+            <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+              <GameButton
+                variant="blue"
+                style={{ flex: 1, fontSize: 14 }}
+                onClick={() => {
+                  sound.playClick();
+                  initSession(false);
+                }}
+              >
+                <RotateCcw size={15} /> Yeniden Başlat
+              </GameButton>
+              <GameButton
+                variant="slate"
+                style={{ flex: 1, fontSize: 14 }}
+                onClick={() => {
+                  sound.playClick();
+                  setPauseOpen(false);
+                  onBack();
+                }}
+              >
+                Ana Menü
+              </GameButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VS Continue or Leave Confirmation Modal */}
+      {mode === 'vs' && vsLeaveConfirmOpen && vsStage === 'playing' && (
+        <div className="modal-backdrop">
+          <div className="modal-card modal-enter">
+            <SwordsArt size={44} />
+            <h2 className="font-display" style={{ margin: 0, fontSize: 24 }}>
+              Düello Devam Ediyor!
+            </h2>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 600, lineHeight: 1.45 }}>
+              Maçtan ayrılırsan bu düellodan çekilmiş sayılırsın ve kupa ödülü kazanamazsın. Devam etmek ister misin?
+            </p>
+            <div style={{ display: 'flex', gap: 10, width: '100%', marginTop: 4 }}>
+              <GameButton
+                variant="danger"
+                style={{ flex: 1, fontSize: 14 }}
+                onClick={() => {
+                  if (isLiveHumanRef.current) {
+                    multiplayer.sendForfeit();
+                  }
+                  setVsLeaveConfirmOpen(false);
+                  onBack();
+                }}
+              >
+                Maçtan Ayrıl
+              </GameButton>
+              <GameButton
+                variant="green"
+                style={{ flex: 1.3, padding: '12px 14px', fontSize: 15 }}
+                onClick={() => {
+                  sound.playClick();
+                  setVsLeaveConfirmOpen(false);
+                }}
+              >
+                Devam Et
+              </GameButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VS Matchmaking Overlay */}
+      {mode === 'vs' && vsStage === 'matching' && vsOpponent && (
+        <div className="modal-backdrop">
+          <div className="modal-card modal-enter">
+            <SwordsArt size={44} />
+            <h2 className="font-display" style={{ margin: 0, fontSize: 26 }}>
+              Rakip Bulundu!
+            </h2>
+            <p style={{ margin: 0, color: 'var(--ink-mid)', fontWeight: 700, fontSize: 13 }}>
+              Aynı parça sırası • {vsTotalSeconds} sn • İlk {vsTargetScore.toLocaleString('tr-TR')} puana ulaşan kazanır
+            </p>
+            <div className="modal-stats">
+              <div className="modal-stat-box">
+                <div className="score-label">SEN</div>
+                <div className="font-display" style={{ fontSize: 17, marginTop: 4 }}>
+                  {profile.username}
+                </div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#1d4ed8', fontWeight: 800, marginTop: 2 }}>
+                  <LeagueShieldArt size={14} color={getLeagueForRating(profile.vsRating).color} />
+                  {profile.vsRating} MMR
+                </div>
+              </div>
+              <div className="modal-stat-box">
+                <div className="score-label">RAKİP</div>
+                <div className="font-display" style={{ fontSize: 17, marginTop: 4 }}>
+                  {vsOpponent.name}
+                </div>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#be123c', fontWeight: 800, marginTop: 2 }}>
+                  <LeagueShieldArt size={14} color={getLeagueForRating(vsOpponent.rating).color} />
+                  {vsOpponent.rating} MMR
+                </div>
+              </div>
+            </div>
+            <div className="font-display" style={{ fontSize: 14, color: '#b45309' }}>
+              Düello başlıyor...
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VS Match Result Modal */}
+      {mode === 'vs' && vsStage === 'finished' && vsResult && vsOpponent && (
+        <div className="modal-backdrop">
+          <div className="modal-card modal-enter">
+            {vsResult.won ? <CrownArt size={52} color="#FACC15" /> : <SwordsArt size={46} />}
+            <h2 className="font-display" style={{ margin: 0, fontSize: 26 }}>
+              {vsResult.label.replace(/[^\w\sğüşöçıİĞÜŞÖÇ]/g, '').trim()}
+            </h2>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700 }}>
+              {vsResult.won
+                ? `${vsRemaining} saniye kala bitirdin • Hız Çarpanı ×${vsResult.multiplier}`
+                : `${score} puanına karşılık teselli kupası kazandın`}
+            </p>
+
+            <div className="modal-stats">
+              <div className="modal-stat-box">
+                <div className="score-label">KUPA ÖDÜLÜ</div>
+                <div
+                  className="font-display"
+                  style={{
+                    fontSize: 26,
+                    color: '#b45309',
+                    marginTop: 4,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  +{vsResult.trophies} <TrophyArt size={22} />
+                </div>
+                {vsResult.won && (
+                  <div style={{ fontSize: 11, color: '#15803d', fontWeight: 800 }}>
+                    Hız Çarpanı ×{vsResult.multiplier}
+                  </div>
+                )}
+              </div>
+              <div className="modal-stat-box">
+                <div className="score-label">VS LİG PUANI</div>
+                <div
+                  className="font-display"
+                  style={{
+                    fontSize: 26,
+                    color: vsResult.mmrDelta >= 0 ? '#15803d' : '#dc2626',
+                    marginTop: 4,
+                  }}
+                >
+                  {vsResult.mmrDelta >= 0 ? `+${vsResult.mmrDelta}` : vsResult.mmrDelta}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                  Sen {score} — {oppScore} {vsOpponent.name}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+              <button
+                className="btn-game btn-slate"
+                style={{ flex: 1 }}
+                onClick={onBack}
+              >
+                Ayrıl
+              </button>
+              <button
+                className="btn-game btn-battle"
+                style={{ flex: 1.35, padding: '12px 14px', fontSize: 16 }}
+                onClick={() => initSession(true)}
+              >
+                <SwordsArt size={18} /> Devam Et
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Classic / Adventure End Modal */}
+      {endState && (
+        <div className="modal-backdrop">
+          <div className="modal-card modal-enter">
+            {endState.kind === 'classic_over' && endState.isNewRecord && (
+              <div className="new-record-ribbon">
+                <CrownArt size={15} color="#451a03" /> YENİ REKOR!
+              </div>
+            )}
+            {endState.kind === 'adventure_win' || (endState.kind === 'classic_over' && endState.isNewRecord) ? (
+              <CrownArt size={50} color="#FACC15" />
+            ) : (
+              <TrophyArt size={46} />
+            )}
+            <h2 className="font-display" style={{ margin: 0, fontSize: 25 }}>
+              {endState.kind === 'adventure_win'
+                ? `Bölüm ${level?.id} Tamamlandı!`
+                : endState.kind === 'classic_over' && endState.isNewRecord
+                  ? 'Harika Performans!'
+                  : 'Hamle Kalmadı!'}
+            </h2>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 600 }}>
+              {endState.kind === 'classic_over'
+                ? 'Skorun Haftalık ve Global sıralamalarına işlendi.'
+                : endState.kind === 'adventure_win'
+                  ? 'Kupa ödülün cüzdanına eklendi.'
+                  : 'Yeteneklerini kullanarak tekrar deneyebilirsin.'}
+            </p>
+
+            <div className="modal-stats">
+              <div className="modal-stat-box">
+                <div className="score-label">SKOR</div>
+                <div className="font-display" style={{ fontSize: 24, marginTop: 4, color: '#1d4ed8' }}>
+                  {score.toLocaleString('tr-TR')}
+                </div>
+              </div>
+              <div className="modal-stat-box">
+                <div className="score-label">KUPA</div>
+                <div
+                  className="font-display"
+                  style={{
+                    fontSize: 24,
+                    color: '#b45309',
+                    marginTop: 4,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  +{endState.kind === 'adventure_lose' ? 0 : endState.earnedTrophies} <TrophyArt size={20} />
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+              <button className="btn-game btn-slate" style={{ flex: 1 }} onClick={onBack}>
+                Ana Sayfa
+              </button>
+              {endState.kind === 'adventure_win' && level && level.id < 8 && onNextLevel ? (
+                <button
+                  className="btn-game btn-green"
+                  style={{ flex: 1.3, padding: '12px 14px', fontSize: 15 }}
+                  onClick={() => onNextLevel(level.id + 1)}
+                >
+                  Sonraki Bölüm →
+                </button>
+              ) : (
+                <button
+                  className="btn-game btn-blue"
+                  style={{ flex: 1.3 }}
+                  onClick={() => initSession(false)}
+                >
+                  Tekrar Oyna
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

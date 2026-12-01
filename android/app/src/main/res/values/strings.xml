@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KuboClash</string>
+    <string name="title_activity_main">KuboClash</string>
+    <string name="package_name">com.kuboclash.game</string>
+    <string name="custom_url_scheme">com.kuboclash.game</string>
+</resources>

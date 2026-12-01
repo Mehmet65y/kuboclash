@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="galBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="48%" stop-color="#090724"/>
+      <stop offset="100%" stop-color="#03020d"/>
+    </linearGradient>
+    <radialGradient id="galNeb" cx="0.5" cy="0.22" r="0.45">
+      <stop offset="0%" stop-color="#f472b6" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#090724" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#galBg)"/>
+  <rect width="1080" height="1920" fill="url(#galNeb)"/>
+  <!-- Grand Ringed Saturn Planet + Explorer Rocket in Upper Scene -->
+  <g transform="translate(540, 345)">
+    <circle cx="0" cy="0" r="128" fill="#6366f1" stroke="#c7d2fe" stroke-width="5"/>
+    <path d="M-118 -30 Q0 25 118 -30" stroke="#38bdf8" stroke-width="12" fill="none" opacity="0.5"/>
+    <path d="M-108 35 Q0 85 108 35" stroke="#e879f9" stroke-width="10" fill="none" opacity="0.45"/>
+    <ellipse cx="0" cy="6" rx="265" ry="52" transform="rotate(-14)" fill="none" stroke="#fde047" stroke-width="14" opacity="0.82"/>
+    <ellipse cx="0" cy="6" rx="220" ry="38" transform="rotate(-14)" fill="none" stroke="#67e8f9" stroke-width="8" opacity="0.8"/>
+  </g>
+  <!-- Moon Crescent & Stylized Rocket Ship flying past -->
+  <g transform="translate(825, 220) rotate(24)">
+    <path d="M0 -55 Q34 0 28 62 L-28 62 Q-34 0 0 -55 Z" fill="#f8fafc" stroke="#38bdf8" stroke-width="5"/>
+    <circle cx="0" cy="4" r="14" fill="#38bdf8" stroke="#0f172a" stroke-width="4"/>
+    <polygon points="-28,36 -48,68 -24,62" fill="#f43f5e"/>
+    <polygon points="28,36 48,68 24,62" fill="#f43f5e"/>
+    <polygon points="-14,62 14,62 0,104" fill="#fde047"/>
+  </g>
+  <!-- Metallic Space Observatory Arch Frame Left/Right/Bottom -->
+  <path d="M0 0 H1080 V180 L880 95 H200 L0 180 Z" fill="#0f172a" stroke="#6366f1" stroke-width="5"/>
+  <rect x="0" y="0" width="68" height="1920" fill="#0f172a"/>
+  <rect x="1012" y="0" width="68" height="1920" fill="#0f172a"/>
+  <!-- Floating Asteroid Crystal Clusters Bottom -->
+  <polygon points="90,1740 185,1675 265,1765 210,1850 105,1835" fill="#312e81" stroke="#818cf8" stroke-width="5"/>
+  <polygon points="815,1765 915,1680 995,1750 960,1845 845,1840" fill="#312e81" stroke="#38bdf8" stroke-width="5"/>
+  <path d="M0 1800 L160 1735 H920 L1080 1800 V1920 H0 Z" fill="#090c1c" stroke="#38bdf8" stroke-width="4"/>
+</svg>

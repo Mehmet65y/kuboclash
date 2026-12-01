@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sakSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4c1d57"/>
+      <stop offset="42%" stop-color="#2a1338"/>
+      <stop offset="100%" stop-color="#140921"/>
+    </linearGradient>
+    <radialGradient id="sakMoon" cx="0.5" cy="0.22" r="0.34">
+      <stop offset="0%" stop-color="#fdf2f8"/>
+      <stop offset="45%" stop-color="#f472b6" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#2a1338" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="toriiRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="45%" stop-color="#e11d48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </linearGradient>
+    <linearGradient id="lanternGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="65%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#sakSky)"/>
+  <rect width="1080" height="1920" fill="url(#sakMoon)"/>
+  <circle cx="540" cy="360" r="145" fill="#fdf2f8" opacity="0.9"/>
+  <!-- Layered Distant Mt. Fuji & Pagoda Silhouette (upper third, clearly visible in shop card!) -->
+  <path d="M180 620 L485 330 L595 330 L900 620 Z" fill="#1e1030" opacity="0.72"/>
+  <path d="M445 368 L485 330 L595 330 L635 368 Q590 388 540 365 Q490 390 445 368 Z" fill="#f8fafc" opacity="0.78"/>
+  <!-- Ornate Curved Pagoda Tower on right ridge -->
+  <g fill="#190b28">
+    <rect x="760" y="340" width="90" height="280"/>
+    <path d="M710 340 Q805 310 900 340 L875 310 L735 310 Z"/>
+    <path d="M720 270 Q805 245 890 270 L865 242 L745 242 Z"/>
+    <path d="M735 205 Q805 182 875 205 L850 180 L760 180 Z"/>
+    <rect x="800" y="135" width="10" height="50" fill="#fbbf24"/>
+  </g>
+  <!-- Grand Vermilion Torii Gate framing upper & outer scene -->
+  <rect x="130" y="290" width="54" height="1450" rx="8" fill="url(#toriiRed)"/>
+  <rect x="896" y="290" width="54" height="1450" rx="8" fill="url(#toriiRed)"/>
+  <path d="M20 230 Q540 310 1060 230 L1080 170 Q540 245 0 170 Z" fill="#180a24"/>
+  <path d="M35 242 Q540 318 1045 242 L1035 280 Q540 350 45 280 Z" fill="url(#toriiRed)"/>
+  <rect x="75" y="365" width="930" height="36" rx="6" fill="url(#toriiRed)"/>
+  <rect x="516" y="275" width="48" height="95" rx="6" fill="#180a24" stroke="#fbbf24" stroke-width="5"/>
+  <!-- Glowing hanging Cho-chin paper lanterns -->
+  <g>
+    <line x1="255" y1="400" x2="255" y2="440" stroke="#180a24" stroke-width="6"/>
+    <ellipse cx="255" cy="495" rx="44" ry="58" fill="url(#lanternGlow)" stroke="#9f1239" stroke-width="5"/>
+    <rect x="233" y="435" width="44" height="14" rx="4" fill="#180a24"/>
+    <rect x="233" y="548" width="44" height="14" rx="4" fill="#180a24"/>
+    <line x1="825" y1="400" x2="825" y2="440" stroke="#180a24" stroke-width="6"/>
+    <ellipse cx="825" cy="495" rx="44" ry="58" fill="url(#lanternGlow)" stroke="#9f1239" stroke-width="5"/>
+    <rect x="803" y="435" width="44" height="14" rx="4" fill="#180a24"/>
+    <rect x="803" y="548" width="44" height="14" rx="4" fill="#180a24"/>
+  </g>
+  <!-- Gnarled Cherry Blossom Tree branches & lush flower clusters -->
+  <path d="M0 440 Q150 410 265 320 Q340 265 410 275" stroke="#2d1229" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <path d="M1080 420 Q920 395 815 310 Q740 250 675 265" stroke="#2d1229" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <g fill="#f472b6">
+    <circle cx="95" cy="360" r="68"/><circle cx="210" cy="325" r="54"/><circle cx="345" cy="270" r="48"/>
+    <circle cx="985" cy="350" r="68"/><circle cx="870" cy="310" r="54"/><circle cx="745" cy="255" r="46"/>
+  </g>
+  <g fill="#fbcfe8" opacity="0.92">
+    <circle cx="65" cy="335" r="42"/><circle cx="170" cy="300" r="38"/><circle cx="285" cy="285" r="32"/>
+    <circle cx="1015" cy="325" r="40"/><circle cx="905" cy="288" r="36"/><circle cx="795" cy="272" r="30"/>
+  </g>
+  <!-- Stone shrine steps, glowing pond & arched bridge bottom -->
+  <path d="M0 1655 Q540 1560 1080 1655 L1080 1920 L0 1920 Z" fill="#1e1b4b"/>
+  <path d="M230 1730 Q540 1620 850 1730 L850 1775 Q540 1665 230 1775 Z" fill="#be123c" stroke="#fda4af" stroke-width="5"/>
+  <ellipse cx="320" cy="1825" rx="75" ry="20" fill="#34d399" opacity="0.65"/>
+  <ellipse cx="775" cy="1840" rx="68" ry="18" fill="#34d399" opacity="0.6"/>
+  <g fill="#f9a8d4" opacity="0.82">
+    <ellipse cx="145" cy="840" rx="14" ry="7" transform="rotate(28 145 840)"/>
+    <ellipse cx="930" cy="960" rx="14" ry="7" transform="rotate(-35 930 960)"/>
+    <ellipse cx="120" cy="1380" rx="12" ry="6" transform="rotate(15 120 1380)"/>
+    <ellipse cx="950" cy="1430" rx="15" ry="7" transform="rotate(-24 950 1430)"/>
+  </g>
+</svg>

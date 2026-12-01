@@ -1,0 +1,428 @@
+import { BlockSkinStyle } from '../systems/themes';
+
+export type MusicMode = 'off' | 'calm' | 'versus';
+
+export interface SkinSfxProfile {
+  label: string;
+  primaryWave: OscillatorType;
+  primaryStartHz: number;
+  primaryEndHz: number;
+  primaryDuration: number;
+  primaryGain: number;
+  overtoneWave: OscillatorType;
+  overtoneStartHz: number;
+  overtoneEndHz: number;
+  overtoneDelay: number;
+  overtoneGain: number;
+}
+
+export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
+  classic: {
+    label: 'Toy Thud',
+    primaryWave: 'triangle',
+    primaryStartHz: 240,
+    primaryEndHz: 145,
+    primaryDuration: 0.08,
+    primaryGain: 0.13,
+    overtoneWave: 'sine',
+    overtoneStartHz: 540,
+    overtoneEndHz: 460,
+    overtoneDelay: 0.01,
+    overtoneGain: 0.06,
+  },
+  crystal: {
+    label: 'Crystal Chime',
+    primaryWave: 'sine',
+    primaryStartHz: 1180,
+    primaryEndHz: 1460,
+    primaryDuration: 0.12,
+    primaryGain: 0.11,
+    overtoneWave: 'sine',
+    overtoneStartHz: 1760,
+    overtoneEndHz: 1920,
+    overtoneDelay: 0.014,
+    overtoneGain: 0.07,
+  },
+  pixel: {
+    label: '8-Bit Arcade',
+    primaryWave: 'square',
+    primaryStartHz: 330,
+    primaryEndHz: 660,
+    primaryDuration: 0.055,
+    primaryGain: 0.07,
+    overtoneWave: 'square',
+    overtoneStartHz: 660,
+    overtoneEndHz: 880,
+    overtoneDelay: 0.032,
+    overtoneGain: 0.05,
+  },
+  emerald: {
+    label: 'Emerald Clink',
+    primaryWave: 'sine',
+    primaryStartHz: 880,
+    primaryEndHz: 1046,
+    primaryDuration: 0.11,
+    primaryGain: 0.1,
+    overtoneWave: 'triangle',
+    overtoneStartHz: 440,
+    overtoneEndHz: 330,
+    overtoneDelay: 0.012,
+    overtoneGain: 0.08,
+  },
+  magma: {
+    label: 'Obsidian Slam',
+    primaryWave: 'sawtooth',
+    primaryStartHz: 120,
+    primaryEndHz: 48,
+    primaryDuration: 0.13,
+    primaryGain: 0.11,
+    overtoneWave: 'triangle',
+    overtoneStartHz: 190,
+    overtoneEndHz: 85,
+    overtoneDelay: 0.015,
+    overtoneGain: 0.09,
+  },
+  gold: {
+    label: 'Gold Clink',
+    primaryWave: 'triangle',
+    primaryStartHz: 987,
+    primaryEndHz: 1174,
+    primaryDuration: 0.12,
+    primaryGain: 0.11,
+    overtoneWave: 'sine',
+    overtoneStartHz: 1975,
+    overtoneEndHz: 1850,
+    overtoneDelay: 0.01,
+    overtoneGain: 0.07,
+  },
+  galaxy: {
+    label: 'Nebula Shimmer',
+    primaryWave: 'sine',
+    primaryStartHz: 480,
+    primaryEndHz: 920,
+    primaryDuration: 0.13,
+    primaryGain: 0.1,
+    overtoneWave: 'sine',
+    overtoneStartHz: 1320,
+    overtoneEndHz: 880,
+    overtoneDelay: 0.02,
+    overtoneGain: 0.06,
+  },
+  candy: {
+    label: 'Jelly Boing',
+    primaryWave: 'sine',
+    primaryStartHz: 290,
+    primaryEndHz: 540,
+    primaryDuration: 0.11,
+    primaryGain: 0.13,
+    overtoneWave: 'triangle',
+    overtoneStartHz: 520,
+    overtoneEndHz: 410,
+    overtoneDelay: 0.025,
+    overtoneGain: 0.08,
+  },
+  wood: {
+    label: 'Woodblock Tap',
+    primaryWave: 'triangle',
+    primaryStartHz: 375,
+    primaryEndHz: 265,
+    primaryDuration: 0.075,
+    primaryGain: 0.15,
+    overtoneWave: 'sine',
+    overtoneStartHz: 750,
+    overtoneEndHz: 610,
+    overtoneDelay: 0.008,
+    overtoneGain: 0.08,
+  },
+  cyber: {
+    label: 'Circuit Snap',
+    primaryWave: 'square',
+    primaryStartHz: 880,
+    primaryEndHz: 440,
+    primaryDuration: 0.05,
+    primaryGain: 0.065,
+    overtoneWave: 'sine',
+    overtoneStartHz: 1480,
+    overtoneEndHz: 1780,
+    overtoneDelay: 0.018,
+    overtoneGain: 0.075,
+  },
+  sakura: {
+    label: 'Porcelain Ting',
+    primaryWave: 'sine',
+    primaryStartHz: 1320,
+    primaryEndHz: 1240,
+    primaryDuration: 0.12,
+    primaryGain: 0.095,
+    overtoneWave: 'triangle',
+    overtoneStartHz: 523,
+    overtoneEndHz: 460,
+    overtoneDelay: 0.015,
+    overtoneGain: 0.065,
+  },
+  pearl: {
+    label: 'Pearl Drop',
+    primaryWave: 'sine',
+    primaryStartHz: 660,
+    primaryEndHz: 880,
+    primaryDuration: 0.12,
+    primaryGain: 0.1,
+    overtoneWave: 'sine',
+    overtoneStartHz: 990,
+    overtoneEndHz: 1180,
+    overtoneDelay: 0.02,
+    overtoneGain: 0.065,
+  },
+  amber: {
+    label: 'Resin Click',
+    primaryWave: 'triangle',
+    primaryStartHz: 485,
+    primaryEndHz: 385,
+    primaryDuration: 0.09,
+    primaryGain: 0.13,
+    overtoneWave: 'sine',
+    overtoneStartHz: 960,
+    overtoneEndHz: 1080,
+    overtoneDelay: 0.01,
+    overtoneGain: 0.06,
+  },
+  obsidian: {
+    label: 'Runic Basalt',
+    primaryWave: 'sawtooth',
+    primaryStartHz: 110,
+    primaryEndHz: 55,
+    primaryDuration: 0.14,
+    primaryGain: 0.1,
+    overtoneWave: 'sine',
+    overtoneStartHz: 330,
+    overtoneEndHz: 247,
+    overtoneDelay: 0.02,
+    overtoneGain: 0.085,
+  },
+};
+
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  public enabled = true;
+  public musicEnabled = true;
+
+  private musicMode: MusicMode = 'off';
+  private musicTimer: number | null = null;
+  private musicStep = 0;
+
+  private ensureContext(requireMusic = false): AudioContext | null {
+    if (requireMusic ? !this.musicEnabled : !this.enabled) return null;
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  public setMusicMode(mode: MusicMode) {
+    if (this.musicMode === mode && (mode === 'off' || this.musicTimer !== null)) return;
+    this.musicMode = mode;
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (mode === 'off' || !this.musicEnabled || typeof window === 'undefined') return;
+
+    this.musicStep = 0;
+    const intervalMs = mode === 'versus' ? 240 : 460;
+    this.musicTimer = window.setInterval(() => {
+      this.tickMusic();
+    }, intervalMs);
+  }
+
+  public setMusicEnabled(enabled: boolean) {
+    this.musicEnabled = enabled;
+    if (!enabled) {
+      if (this.musicTimer !== null) {
+        window.clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
+    } else if (this.musicMode !== 'off') {
+      const mode = this.musicMode;
+      this.musicMode = 'off';
+      this.setMusicMode(mode);
+    }
+  }
+
+  private tickMusic() {
+    if (!this.musicEnabled || this.musicMode === 'off') return;
+    const ctx = this.ensureContext(true);
+    if (!ctx || ctx.state !== 'running') return;
+
+    const step = this.musicStep++;
+    if (this.musicMode === 'calm') {
+      // Soft ambient pentatonic arpeggio over Cmaj7 -> Am7 -> Fmaj7 -> G6
+      const chords = [
+        [261.63, 329.63, 392.0, 493.88],
+        [220.0, 261.63, 329.63, 392.0],
+        [174.61, 220.0, 261.63, 329.63],
+        [196.0, 246.94, 293.66, 392.0],
+      ];
+      const chord = chords[Math.floor(step / 8) % chords.length];
+      const freq = chord[step % chord.length];
+      this.playMusicNote(ctx, freq, 0.42, 'sine', 0.026);
+      if (step % 4 === 0) {
+        this.playMusicNote(ctx, chord[0] * 0.5, 0.85, 'triangle', 0.022);
+      }
+    } else if (this.musicMode === 'versus') {
+      // Energetic 1v1 battle pulse
+      const bassPattern = [130.81, 130.81, 155.56, 174.61, 130.81, 130.81, 196.0, 174.61];
+      const leadPattern = [523.25, 0, 622.25, 587.33, 523.25, 698.46, 622.25, 783.99];
+      const bass = bassPattern[step % bassPattern.length];
+      const lead = leadPattern[step % leadPattern.length];
+      this.playMusicNote(ctx, bass, 0.19, 'triangle', 0.032);
+      if (lead > 0) {
+        this.playMusicNote(ctx, lead, 0.16, 'sine', 0.024);
+      }
+    }
+  }
+
+  private playMusicNote(
+    ctx: AudioContext,
+    freq: number,
+    duration: number,
+    type: OscillatorType,
+    gainPeak: number
+  ) {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  private playTone(
+    freq: number,
+    duration: number,
+    type: OscillatorType = 'sine',
+    gainPeak = 0.14,
+    delay = 0,
+    endFreq?: number
+  ) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    }
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  public playPick(skinId: BlockSkinStyle = 'classic') {
+    const profile = SKIN_PLACEMENT_SFX[skinId] ?? SKIN_PLACEMENT_SFX.classic;
+    const base = Math.max(240, Math.min(920, profile.primaryStartHz * 1.15));
+    this.playTone(base, 0.055, profile.overtoneWave, 0.075, 0, base * 1.28);
+  }
+
+  public playPlace(skinId: BlockSkinStyle = 'classic') {
+    const p = SKIN_PLACEMENT_SFX[skinId] ?? SKIN_PLACEMENT_SFX.classic;
+    this.playTone(p.primaryStartHz, p.primaryDuration, p.primaryWave, p.primaryGain, 0, p.primaryEndHz);
+    this.playTone(
+      p.overtoneStartHz,
+      p.primaryDuration * 0.78,
+      p.overtoneWave,
+      p.overtoneGain,
+      p.overtoneDelay,
+      p.overtoneEndHz
+    );
+  }
+
+  public playClear(linesCleared: number, streak: number) {
+    const baseScale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+    const startIdx = Math.min(baseScale.length - 1, Math.max(0, streak - 1));
+    const notes = Math.min(5, linesCleared + (streak >= 3 ? 2 : 1));
+    for (let i = 0; i < notes; i++) {
+      const f = baseScale[Math.min(baseScale.length - 1, startIdx + i)];
+      this.playTone(f, 0.2, 'triangle', 0.14, i * 0.048, f * 1.07);
+      // Crystalline high sparkle overtone on consecutive streaks
+      if (streak >= 2 && i >= notes - 2) {
+        this.playTone(f * 2, 0.24, 'sine', Math.min(0.11, 0.045 + streak * 0.012), i * 0.048 + 0.02, f * 2.12);
+      }
+    }
+    if (streak >= 4) {
+      // Shimmering fifth/octave peak chime for high streak tiers
+      const topFreq = baseScale[Math.min(baseScale.length - 1, startIdx + 2)] * 2;
+      this.playTone(topFreq, 0.3, 'sine', 0.09, 0.12, topFreq * 1.25);
+    }
+  }
+
+  public playPhaseShift(phaseTier: number) {
+    const chords = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    const count = Math.min(chords.length, 2 + phaseTier);
+    for (let i = 0; i < count; i++) {
+      this.playTone(chords[i], 0.28, 'triangle', 0.11, i * 0.045, chords[i] * 1.04);
+      this.playTone(chords[i] * 2, 0.24, 'sine', 0.055, i * 0.045 + 0.02);
+    }
+  }
+
+  public playBomb() {
+    this.playTone(150, 0.28, 'sawtooth', 0.18, 0, 38);
+    this.playTone(95, 0.32, 'square', 0.12, 0.02, 32);
+  }
+
+  public playPrism() {
+    this.playTone(740, 0.12, 'sine', 0.11, 0, 1320);
+    this.playTone(987, 0.14, 'triangle', 0.1, 0.06, 1568);
+  }
+
+  public playWin() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((f, i) => this.playTone(f, 0.24, 'triangle', 0.15, i * 0.08));
+  }
+
+  public playLose() {
+    const notes = [392, 349.23, 293.66, 220];
+    notes.forEach((f, i) => this.playTone(f, 0.22, 'sawtooth', 0.08, i * 0.1));
+  }
+
+  public playClick() {
+    this.playTone(620, 0.045, 'sine', 0.07, 0, 720);
+  }
+
+  public playUnlock() {
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((f, i) => this.playTone(f, 0.2, 'sine', 0.14, i * 0.065));
+  }
+
+  public vibrate(pattern: number | number[]) {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore on unsupported devices
+      }
+    }
+  }
+}
+
+export const sound = new SoundEngine();

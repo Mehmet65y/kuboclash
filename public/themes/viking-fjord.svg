@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="vikSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#082f49"/>
+      <stop offset="46%" stop-color="#0c2239"/>
+      <stop offset="100%" stop-color="#05101c"/>
+    </linearGradient>
+    <linearGradient id="vikAurora" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.58"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.25"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#vikSky)"/>
+  <!-- Vivid Northern Lights Ribbons -->
+  <path d="M0 110 Q320 280 650 130 T1080 220 L1080 410 Q700 320 350 430 T0 320 Z" fill="url(#vikAurora)"/>
+  <!-- Snow-Capped Fjord Mountains Framing Upper Sea -->
+  <polygon points="80,620 290,260 510,620" fill="#0f2f4a"/>
+  <polygon points="225,375 290,260 355,375 315,355 290,385 265,355" fill="#e0f2fe"/>
+  <polygon points="560,620 810,220 1040,620" fill="#0d263d"/>
+  <polygon points="730,348 810,220 890,348 845,325 810,358 775,325" fill="#f0f9ff"/>
+  <!-- Viking Dragon Longship Sailing Across Fjord (Upper Third) -->
+  <g>
+    <rect x="528" y="245" width="14" height="235" fill="#78350f"/>
+    <!-- Iconic Red & Cream Striped Viking Sail -->
+    <path d="M405 275 Q535 245 665 275 L648 430 Q535 452 422 430 Z" fill="#fef3c7" stroke="#991b1b" stroke-width="5"/>
+    <rect x="468" y="265" width="42" height="170" fill="#dc2626" opacity="0.88"/>
+    <rect x="562" y="265" width="42" height="170" fill="#dc2626" opacity="0.88"/>
+    <!-- Curved Dragon Prow Hull + Shields -->
+    <path d="M310 475 L760 475 L705 550 L370 550 Z" fill="#78350f" stroke="#fbbf24" stroke-width="4"/>
+    <path d="M310 475 Q275 415 312 375 Q332 392 315 418 Q340 435 335 475 Z" fill="#92400e" stroke="#fbbf24" stroke-width="4"/>
+    <circle cx="435" cy="495" r="18" fill="#ef4444" stroke="#fef08a" stroke-width="4"/>
+    <circle cx="495" cy="495" r="18" fill="#38bdf8" stroke="#fef08a" stroke-width="4"/>
+    <circle cx="555" cy="495" r="18" fill="#ef4444" stroke="#fef08a" stroke-width="4"/>
+    <circle cx="615" cy="495" r="18" fill="#38bdf8" stroke="#fef08a" stroke-width="4"/>
+  </g>
+  <!-- Jagged Rocky Cliff Edges & Carved Rune Stones Bottom -->
+  <polygon points="0,340 135,760 80,1780 0,1880" fill="#061626"/>
+  <polygon points="1080,320 945,760 1000,1780 1080,1880" fill="#061626"/>
+  <path d="M0 1700 Q540 1630 1080 1700 L1080 1920 L0 1920 Z" fill="#0c4a6e"/>
+  <g stroke="#34d399" stroke-width="5" fill="#1e293b">
+    <polygon points="130,1840 150,1670 215,1670 235,1840"/>
+    <path d="M182 1705 V1800 M162 1730 L182 1715 L202 1745" fill="none"/>
+    <polygon points="845,1840 865,1670 930,1670 950,1840"/>
+    <path d="M897 1705 V1800 M877 1745 L897 1715 L917 1735" fill="none"/>
+  </g>
+</svg>

@@ -1,0 +1,190 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { WebSocketServer } from 'ws';
+import { LeaderboardTab } from '../src/systems/leaderboard';
+import { TL_STORE_BUNDLES } from '../src/systems/storeBundles';
+import { isCloudKvConfigured } from './cloudKv';
+import { LeaderboardStore } from './leaderboardStore';
+import { Matchmaker } from './matchmaker';
+
+const IS_PROD = process.argv.includes('--prod') || process.env.NODE_ENV === 'production';
+const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.HOST || (IS_PROD ? '0.0.0.0' : '127.0.0.1');
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const SERVE_STATIC = (process.env.SERVE_STATIC !== 'false') && (IS_PROD || process.env.SERVE_STATIC === '1') && fs.existsSync(path.join(DIST_DIR, 'index.html'));
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+const leaderboard = new LeaderboardStore();
+const matchmaker = new Matchmaker(leaderboard);
+
+function sendJson(res: http.ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  });
+  res.end(JSON.stringify(body));
+}
+
+function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 64_000) {
+        reject(new Error('Body too large'));
+      }
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    sendJson(res, 204, {});
+    return;
+  }
+
+  const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    const presence = matchmaker.getPresenceSnapshot();
+    sendJson(res, 200, {
+      ok: true,
+      cloudPersistence: isCloudKvConfigured(),
+      ...presence,
+    });
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/vs/presence') {
+    sendJson(res, 200, matchmaker.getPresenceSnapshot());
+    return;
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/leaderboard') {
+    const tabParam = url.searchParams.get('tab');
+    const tab: LeaderboardTab =
+      tabParam === 'global' || tabParam === 'vs' ? tabParam : 'weekly';
+    const playerId = url.searchParams.get('playerId') || undefined;
+    sendJson(res, 200, leaderboard.getLeaderboard(tab, playerId));
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/leaderboard/submit') {
+    try {
+      const body = await readJsonBody(req);
+      const result = leaderboard.submitClassicScore({
+        playerId: String(body.playerId || 'local_player'),
+        username: String(body.username || 'Oyuncu'),
+        country: String(body.country || 'TR'),
+        score: Number(body.score || 0),
+      });
+      sendJson(res, result.ok ? 200 : 400, result);
+    } catch {
+      sendJson(res, 400, { ok: false, error: 'Invalid JSON payload' });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/billing/verify') {
+    try {
+      const body = await readJsonBody(req);
+      const receipt = (body.receipt ?? {}) as Record<string, unknown>;
+      const productId = String(receipt.playProductId || '');
+      const orderId = String(receipt.orderId || '');
+      const mode = String(receipt.mode || 'sandbox');
+      const matched = TL_STORE_BUNDLES.find((b) => b.playProductId === productId);
+      if (!matched || !orderId) {
+        sendJson(res, 400, { ok: false, verified: false, error: 'Unknown product SKU or orderId' });
+        return;
+      }
+      // Production hook: verify purchaseToken via Google Play Developer API (androidpublisher v3)
+      // using GOOGLE_PLAY_SERVICE_ACCOUNT_JSON when mode === 'google_play'.
+      sendJson(res, 200, {
+        ok: true,
+        verified: true,
+        mode,
+        bundleId: matched.id,
+        playProductId: matched.playProductId,
+        orderId,
+      });
+    } catch {
+      sendJson(res, 400, { ok: false, verified: false, error: 'Invalid JSON payload' });
+    }
+    return;
+  }
+
+  if (SERVE_STATIC && (req.method === 'GET' || req.method === 'HEAD')) {
+    const cleanRel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    const candidate = path.resolve(DIST_DIR, cleanRel || 'index.html');
+    const inDist = candidate === DIST_DIR || candidate.startsWith(DIST_DIR + path.sep);
+    const fileToServe =
+      inDist && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
+        ? candidate
+        : path.join(DIST_DIR, 'index.html');
+    const ext = path.extname(fileToServe).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+    } else {
+      fs.createReadStream(fileToServe).pipe(res);
+    }
+    return;
+  }
+
+  sendJson(res, 404, { ok: false, error: 'Not found' });
+});
+
+const wss = new WebSocketServer({ server, path: '/ws' });
+
+wss.on('connection', (ws) => {
+  const session = matchmaker.registerSocket(ws);
+  ws.on('message', (data) => {
+    matchmaker.handleMessage(session, data.toString());
+  });
+  ws.on('close', () => {
+    matchmaker.handleDisconnect(session.sessionId);
+  });
+});
+
+async function boot() {
+  const [lbSynced, playersSynced] = await Promise.all([
+    leaderboard.syncFromCloud(),
+    matchmaker.syncFromCloud(),
+  ]);
+  if (isCloudKvConfigured()) {
+    console.log(
+      `[KuboClash Cloud KV] Persistent storage active (leaderboard=${lbSynced}, players=${playersSynced})`
+    );
+  }
+  server.listen(PORT, HOST, () => {
+    console.log(`[KuboClash Server] HTTP & WebSocket listening on http://${HOST}:${PORT}`);
+  });
+}
+
+void boot();

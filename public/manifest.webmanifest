@@ -1,0 +1,18 @@
+{
+  "name": "KuboClash — Block Puzzle & 1v1 VS",
+  "short_name": "KuboClash",
+  "description": "Rekabetçi 8x8 blok bulmaca, 1v1 canlı VS düellolar, haftalık kupa ligleri ve özel temalar.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b132b",
+  "theme_color": "#0f1b3d",
+  "icons": [
+    {
+      "src": "/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

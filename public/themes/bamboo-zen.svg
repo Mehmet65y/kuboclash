@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bamSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="45%" stop-color="#0a3b37"/>
+      <stop offset="100%" stop-color="#041917"/>
+    </linearGradient>
+    <radialGradient id="bamLight" cx="0.3" cy="0.2" r="0.45">
+      <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#0a3b37" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#bamSky)"/>
+  <rect width="1080" height="1920" fill="url(#bamLight)"/>
+  <!-- Misty jade mountains & tiered zen pavilion in upper scene -->
+  <path d="M0 540 L260 320 L540 480 L840 280 L1080 460 L1080 680 L0 680 Z" fill="#062e2a" opacity="0.82"/>
+  <g fill="#04221f">
+    <rect x="445" y="295" width="190" height="185"/>
+    <path d="M380 300 Q540 250 700 300 L660 260 L420 260 Z"/>
+    <path d="M405 235 Q540 190 675 235 L635 198 L445 198 Z"/>
+    <rect x="505" y="340" width="70" height="80" rx="35" fill="#fde047" opacity="0.72"/>
+  </g>
+  <!-- Segmented Bamboo Stalks with nodes & crisp highlights on both flanks -->
+  <g>
+    <rect x="40" y="0" width="38" height="1920" fill="#15803d"/>
+    <rect x="46" y="0" width="10" height="1920" fill="#4ade80" opacity="0.45"/>
+    <rect x="108" y="0" width="26" height="1920" fill="#166534"/>
+    <rect x="1002" y="0" width="38" height="1920" fill="#15803d"/>
+    <rect x="1008" y="0" width="10" height="1920" fill="#4ade80" opacity="0.45"/>
+    <rect x="946" y="0" width="26" height="1920" fill="#166534"/>
+  </g>
+  <g fill="#22c55e" opacity="0.78">
+    <ellipse cx="185" cy="240" rx="72" ry="14" transform="rotate(-22 185 240)"/>
+    <ellipse cx="215" cy="290" rx="64" ry="13" transform="rotate(14 215 290)"/>
+    <ellipse cx="895" cy="245" rx="72" ry="14" transform="rotate(22 895 245)"/>
+    <ellipse cx="865" cy="295" rx="64" ry="13" transform="rotate(-14 865 295)"/>
+  </g>
+  <!-- Carved Stone Garden Lanterns (Toro) on lower sides + waterfall cascade -->
+  <g fill="#1f2937" stroke="#6ee7b7" stroke-width="3">
+    <rect x="132" y="1520" width="72" height="145" rx="10"/>
+    <rect x="148" y="1552" width="40" height="44" rx="6" fill="#fde047"/>
+    <polygon points="105,1525 168,1470 231,1525"/>
+    <rect x="876" y="1520" width="72" height="145" rx="10"/>
+    <rect x="892" y="1552" width="40" height="44" rx="6" fill="#fde047"/>
+    <polygon points="849,1525 912,1470 975,1525"/>
+  </g>
+  <!-- Jade Pond & Stepping Stones bottom -->
+  <path d="M0 1680 Q540 1600 1080 1680 L1080 1920 L0 1920 Z" fill="#0d9488" opacity="0.82"/>
+  <ellipse cx="540" cy="1800" rx="220" ry="34" fill="#99f6e4" opacity="0.35"/>
+</svg>

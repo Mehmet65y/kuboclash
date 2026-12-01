@@ -1,0 +1,270 @@
+{
+  "periodId": "2026-12-06",
+  "vsSeasonId": "2026-12",
+  "weekly": [
+    {
+      "id": "w1",
+      "username": "KaanBlok",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 6840
+    },
+    {
+      "id": "w2",
+      "username": "NeonZeynep",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 5920
+    },
+    {
+      "id": "test_player_1",
+      "username": "TestKubo",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 5200
+    },
+    {
+      "id": "w3",
+      "username": "MertVortex",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 4850
+    },
+    {
+      "id": "w4",
+      "username": "AylinGrid",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 3910
+    },
+    {
+      "id": "w5",
+      "username": "EmreKubo",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 3240
+    },
+    {
+      "id": "w6",
+      "username": "SelinRush",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 2560
+    },
+    {
+      "id": "w7",
+      "username": "BurakPulse",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 1840
+    },
+    {
+      "id": "w8",
+      "username": "DenizSpark",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 1210
+    },
+    {
+      "id": "w9",
+      "username": "ArdaNova",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 740
+    }
+  ],
+  "global": [
+    {
+      "id": "g1",
+      "username": "SoraMatrix",
+      "country": "JP",
+      "flag": "🇯🇵",
+      "score": 42900
+    },
+    {
+      "id": "g2",
+      "username": "MinhoBlocks",
+      "country": "KR",
+      "flag": "🇰🇷",
+      "score": 38450
+    },
+    {
+      "id": "g3",
+      "username": "NovaClara",
+      "country": "DE",
+      "flag": "🇩🇪",
+      "score": 33120
+    },
+    {
+      "id": "g4",
+      "username": "AnadoluKral",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 24850
+    },
+    {
+      "id": "g5",
+      "username": "PixelMateo",
+      "country": "BR",
+      "flag": "🇧🇷",
+      "score": 22600
+    },
+    {
+      "id": "g6",
+      "username": "VexHunter",
+      "country": "US",
+      "flag": "🇺🇸",
+      "score": 19300
+    },
+    {
+      "id": "g7",
+      "username": "LunaTile",
+      "country": "FR",
+      "flag": "🇫🇷",
+      "score": 14780
+    },
+    {
+      "id": "g8",
+      "username": "KaanBlok",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 11200
+    },
+    {
+      "id": "g9",
+      "username": "EchoGrid",
+      "country": "GB",
+      "flag": "🇬🇧",
+      "score": 6300
+    },
+    {
+      "id": "test_player_1",
+      "username": "TestKubo",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 5200
+    }
+  ],
+  "vs": [
+    {
+      "id": "test_vs_1",
+      "username": "DuelMaster",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 1350,
+      "wins": 40
+    },
+    {
+      "id": "v1",
+      "username": "YildirimKaan",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 1060,
+      "wins": 0
+    },
+    {
+      "id": "v2",
+      "username": "SoraMatrix",
+      "country": "JP",
+      "flag": "🇯🇵",
+      "score": 1013,
+      "wins": 0
+    },
+    {
+      "id": "v3",
+      "username": "FirtinaEce",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 833,
+      "wins": 0
+    },
+    {
+      "id": "v4",
+      "username": "KuboTitan",
+      "country": "DE",
+      "flag": "🇩🇪",
+      "score": 742,
+      "wins": 0
+    },
+    {
+      "id": "v5",
+      "username": "HizliMert",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 522,
+      "wins": 0
+    },
+    {
+      "id": "v6",
+      "username": "BlitzYaren",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 345,
+      "wins": 0
+    },
+    {
+      "id": "KC-5XESBY",
+      "username": "OyuncuTR",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 285,
+      "wins": 1
+    },
+    {
+      "id": "v7",
+      "username": "CemDuel",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 278,
+      "wins": 0
+    },
+    {
+      "id": "local_player",
+      "username": "OyuncuTR",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 150,
+      "wins": 0
+    },
+    {
+      "id": "KC-FVGG8D",
+      "username": "OyuncuTR",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 150,
+      "wins": 0
+    },
+    {
+      "id": "v8",
+      "username": "KuzeyGrid",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 150,
+      "wins": 0
+    },
+    {
+      "id": "KC-K6L945",
+      "username": "OyuncuTR",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 150,
+      "wins": 0
+    },
+    {
+      "id": "KC-MQ6CM2",
+      "username": "Oyuncu_6CM2",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 150,
+      "wins": 0
+    },
+    {
+      "id": "v9",
+      "username": "TunaBlok",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 110,
+      "wins": 0
+    }
+  ]
+}

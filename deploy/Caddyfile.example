@@ -1,0 +1,5 @@
+# Domain almadan ucretsiz HTTPS + WSS almak icin:
+# SUNUCU_IP yerine Oracle VM Public IP adresini yaz (orn: 129.151.123.45.sslip.io)
+SUNUCU_IP.sslip.io {
+  reverse_proxy 127.0.0.1:8787
+}

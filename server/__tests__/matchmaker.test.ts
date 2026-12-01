@@ -1,0 +1,93 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { WebSocket } from 'ws';
+import { describe, expect, it } from 'vitest';
+import { generatePlayerId, normalizePlayerId } from '../../src/systems/economy';
+import { LeaderboardStore } from '../leaderboardStore';
+import { Matchmaker } from '../matchmaker';
+
+class MockSocket {
+  public readyState = 1;
+  public OPEN = 1;
+  public sent: Array<Record<string, unknown>> = [];
+
+  send(raw: string) {
+    this.sent.push(JSON.parse(raw) as Record<string, unknown>);
+  }
+}
+
+describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () => {
+  it('generates distinct KC-XXXXXX player IDs and normalizes user input', () => {
+    const ids = new Set(Array.from({ length: 20 }, () => generatePlayerId()));
+    expect(ids.size).toBe(20);
+    for (const id of ids) {
+      expect(/^KC-[A-Z2-9]{6}$/.test(id)).toBe(true);
+    }
+    expect(normalizePlayerId('7f4a29')).toBe('KC-7F4A29');
+    expect(normalizePlayerId('kc-7f4a29')).toBe('KC-7F4A29');
+    expect(normalizePlayerId('  KC7F4A29 ')).toBe('KC-7F4A29');
+  });
+
+  it('hides private rooms from public list, supports friend add by ID, and delivers room invites', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-match-'));
+    const lb = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+    const mm = new Matchmaker(lb, path.join(tmpDir, 'players.json'));
+
+    const wsA = new MockSocket();
+    const wsB = new MockSocket();
+    const sessA = mm.registerSocket(wsA as unknown as WebSocket);
+    const sessB = mm.registerSocket(wsB as unknown as WebSocket);
+
+    mm.handleMessage(sessA, JSON.stringify({ type: 'hello', playerId: 'KC-AAA111', username: 'Taha', vsRating: 400 }));
+    mm.handleMessage(sessB, JSON.stringify({ type: 'hello', playerId: 'KC-BBB222', username: 'Ece', vsRating: 420 }));
+
+    // A adds B by unique ID
+    mm.handleMessage(sessA, JSON.stringify({ type: 'friends:add', targetId: 'KC-BBB222' }));
+    expect(wsA.sent.some((m) => m.type === 'friends:added' && (m.player as { id: string }).id === 'KC-BBB222')).toBe(true);
+    expect(wsB.sent.some((m) => m.type === 'friends:added_you' && (m.from as { id: string }).id === 'KC-AAA111')).toBe(true);
+
+    // A creates a PRIVATE room -> must NOT appear in open rooms snapshot
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:room_create', tierId: 'standard_1500', isPrivate: true }));
+    const created = wsA.sent.find((m) => m.type === 'vs:room_created') as { room: { code: string; isFriend: boolean } };
+    expect(created).toBeTruthy();
+    expect(created.room.isFriend).toBe(true);
+    expect(mm.getPresenceSnapshot().rooms.length).toBe(0);
+
+    // A invites B to the private room -> B receives live vs:room_invite
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:invite_friend', targetPlayerId: 'KC-BBB222', roomCode: created.room.code }));
+    const invite = wsB.sent.find((m) => m.type === 'vs:room_invite') as { roomCode: string; isPrivate: boolean };
+    expect(invite?.roomCode).toBe(created.room.code);
+    expect(invite?.isPrivate).toBe(true);
+
+    // B joins the private room by code -> both receive vs:match_found with identical seed
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:room_join', code: created.room.code }));
+    const matchA = wsA.sent.find((m) => m.type === 'vs:match_found') as { seed: number };
+    const matchB = wsB.sent.find((m) => m.type === 'vs:match_found') as { seed: number };
+    expect(matchA?.seed).toBeTruthy();
+    expect(matchA.seed).toBe(matchB.seed);
+
+    // A scores 500, uses 1x rescue (-100 -> 400); B scores 600; then A is knocked out -> B wins immediately!
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 500, eliminated: false }));
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 400, eliminated: false, rescue: true }));
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:progress', score: 600, eliminated: false }));
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 400, eliminated: true }));
+
+    const resultA = wsA.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean } } | undefined;
+    const resultB = wsB.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean } } | undefined;
+    expect(resultA?.reward.won).toBe(false);
+    expect(resultB?.reward.won).toBe(true);
+
+    // Server-side VS season rollover soft-resets MMR & seasonal wins
+    lb.submitVsRating({ playerId: 'KC-AAA111', username: 'Taha', country: 'TR', vsRating: 1600, vsWins: 30 });
+    lb.rolloverVsSeason('2099-01');
+    const afterRollover = lb.getLeaderboard('vs', 'KC-AAA111');
+    const tahaEntry = afterRollover.entries.find((e) => e.id === 'KC-AAA111');
+    expect(afterRollover.vsSeasonId).toBe('2099-01');
+    expect(tahaEntry?.score).toBeLessThan(1600);
+    expect(tahaEntry?.score).toBeGreaterThanOrEqual(700);
+    expect(tahaEntry?.wins).toBe(0);
+
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+});

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="phaBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#452707"/>
+      <stop offset="48%" stop-color="#241504"/>
+      <stop offset="100%" stop-color="#110902"/>
+    </linearGradient>
+    <linearGradient id="lapisGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#phaBg)"/>
+  <!-- Golden Winged Sun Disc (Horus) + Sacred Eye Arch in Upper Scene -->
+  <g transform="translate(540, 255)">
+    <path d="M-320 -10 Q-160 -75 -45 -10 Q-180 45 -320 -10 Z" fill="url(#lapisGold)"/>
+    <path d="M320 -10 Q160 -75 45 -10 Q180 45 320 -10 Z" fill="url(#lapisGold)"/>
+    <circle cx="0" cy="-10" r="52" fill="#facc15" stroke="#fef9c3" stroke-width="5"/>
+    <ellipse cx="0" cy="-10" rx="28" ry="15" fill="#1d4ed8" stroke="#fef08a" stroke-width="3"/>
+    <circle cx="0" cy="-10" r="7" fill="#fef9c3"/>
+  </g>
+  <!-- Carved Pharaoh Sarcophagus & Anubis Guardian Statues upper corners -->
+  <g fill="#78350f" stroke="#facc15" stroke-width="4">
+    <path d="M135 550 L165 320 L245 320 L275 550 Z" fill="#1e3a8a"/>
+    <circle cx="205" cy="305" r="36" fill="#facc15"/>
+    <path d="M805 550 L835 320 L915 320 L945 550 Z" fill="#1e3a8a"/>
+    <circle cx="875" cy="305" r="36" fill="#facc15"/>
+    <!-- Central Obelisk Silhouette -->
+    <polygon points="495,560 515,350 540,315 565,350 585,560" fill="#451a03"/>
+  </g>
+  <!-- Lapis & Gold Fluted Temple Pillars Left & Right -->
+  <rect x="0" y="0" width="96" height="1920" fill="#451a03"/>
+  <rect x="86" y="0" width="14" height="1920" fill="url(#lapisGold)"/>
+  <rect x="984" y="0" width="96" height="1920" fill="#451a03"/>
+  <rect x="980" y="0" width="14" height="1920" fill="url(#lapisGold)"/>
+  <rect x="0" y="210" width="86" height="65" fill="#1d4ed8"/>
+  <rect x="994" y="210" width="86" height="65" fill="#1d4ed8"/>
+  <!-- Blazing Fire Braziers Bottom Corners -->
+  <g>
+    <polygon points="120,1750 220,1750 198,1815 142,1815" fill="#78350f" stroke="#facc15" stroke-width="4"/>
+    <path d="M135 1748 Q170 1640 205 1748 Z" fill="#f97316"/><path d="M150 1748 Q170 1675 190 1748 Z" fill="#fef08a"/>
+    <polygon points="860,1750 960,1750 938,1815 882,1815" fill="#78350f" stroke="#facc15" stroke-width="4"/>
+    <path d="M875 1748 Q910 1640 945 1748 Z" fill="#f97316"/><path d="M890 1748 Q910 1675 930 1748 Z" fill="#fef08a"/>
+  </g>
+  <!-- Golden Scarab Medallion on Carved Temple Steps -->
+  <rect x="0" y="1760" width="1080" height="160" fill="#271403"/>
+  <ellipse cx="540" cy="1825" rx="68" ry="42" fill="#1d4ed8" stroke="#facc15" stroke-width="6"/>
+  <ellipse cx="540" cy="1825" rx="26" ry="30" fill="#fde047"/>
+</svg>

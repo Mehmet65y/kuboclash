@@ -1,0 +1,183 @@
+import { Capacitor } from '@capacitor/core';
+import { AbilityType } from '../engine/types';
+
+export type RewardedAdPlacement = 'daily_trophies' | 'free_ability';
+
+export interface RewardedAdConfig {
+  placement: RewardedAdPlacement;
+  title: string;
+  subtitle: string;
+  trophies?: number;
+  randomAbility?: boolean;
+}
+
+export interface RewardedAdState {
+  dateKey: string;
+  watchedToday: number;
+  dailyLimit: number;
+  lastWatchedAt: number;
+}
+
+export interface RewardedAdOutcome {
+  granted: boolean;
+  mode: 'admob' | 'sandbox';
+  trophiesAwarded: number;
+  abilityAwarded: AbilityType | null;
+  remainingToday: number;
+  message: string;
+}
+
+interface NativeAdMobPlugin {
+  prepareRewardVideoAd?: (opts: { adId: string; isTesting?: boolean }) => Promise<void>;
+  showRewardVideoAd?: () => Promise<{ type?: string; amount?: number }>;
+}
+
+const STORAGE_KEY = 'kuboclash_rewarded_ads_v1';
+const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
+export const DAILY_REWARDED_AD_LIMIT = 3;
+
+/** Official Google AdMob Android Rewarded Test Unit ID (override via VITE_ADMOB_REWARDED_ID for production) */
+export const DEFAULT_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
+
+export const REWARDED_AD_OFFERS: Record<RewardedAdPlacement, RewardedAdConfig> = {
+  daily_trophies: {
+    placement: 'daily_trophies',
+    title: 'İsteğe Bağlı Video Ödülü',
+    subtitle: 'Kısa video izle, anında +10 Kupa kazan (zorunlu reklam yok)',
+    trophies: 10,
+  },
+  free_ability: {
+    placement: 'free_ability',
+    title: 'Ücretsiz Yetenek Desteği',
+    subtitle: 'Kısa video izle, +1 rastgele bölüm yeteneği kazan',
+    randomAbility: true,
+  },
+};
+
+const ABILITY_POOL: readonly AbilityType[] = ['rotate', 'hold', 'reroll', 'bomb'];
+
+export function getTurkeyDateKey(now = new Date()): string {
+  const tr = new Date(now.getTime() + TR_OFFSET_MS);
+  const y = tr.getUTCFullYear();
+  const m = String(tr.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(tr.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function loadRewardedAdState(now = new Date()): RewardedAdState {
+  const today = getTurkeyDateKey(now);
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return { dateKey: today, watchedToday: 0, dailyLimit: DAILY_REWARDED_AD_LIMIT, lastWatchedAt: 0 };
+    }
+    const parsed = JSON.parse(raw) as Partial<RewardedAdState>;
+    if (parsed.dateKey !== today) {
+      return { dateKey: today, watchedToday: 0, dailyLimit: DAILY_REWARDED_AD_LIMIT, lastWatchedAt: 0 };
+    }
+    return {
+      dateKey: today,
+      watchedToday: Math.max(0, Number(parsed.watchedToday) || 0),
+      dailyLimit: DAILY_REWARDED_AD_LIMIT,
+      lastWatchedAt: Number(parsed.lastWatchedAt) || 0,
+    };
+  } catch {
+    return { dateKey: today, watchedToday: 0, dailyLimit: DAILY_REWARDED_AD_LIMIT, lastWatchedAt: 0 };
+  }
+}
+
+export function saveRewardedAdState(state: RewardedAdState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getNativeAdMobPlugin(): NativeAdMobPlugin | null {
+  if (typeof window === 'undefined') return null;
+  if (!Capacitor.isNativePlatform()) return null;
+  const plugins = (window as unknown as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor?.Plugins;
+  const candidate = plugins?.AdMob as NativeAdMobPlugin | undefined;
+  return candidate && typeof candidate.showRewardVideoAd === 'function' ? candidate : null;
+}
+
+export function getRemainingRewardedAds(now = new Date()): number {
+  const state = loadRewardedAdState(now);
+  return Math.max(0, state.dailyLimit - state.watchedToday);
+}
+
+export async function claimRewardedAd(
+  placement: RewardedAdPlacement,
+  now = new Date(),
+  rngValue = Math.random()
+): Promise<RewardedAdOutcome> {
+  const state = loadRewardedAdState(now);
+  if (state.watchedToday >= state.dailyLimit) {
+    return {
+      granted: false,
+      mode: getNativeAdMobPlugin() ? 'admob' : 'sandbox',
+      trophiesAwarded: 0,
+      abilityAwarded: null,
+      remainingToday: 0,
+      message: 'Bugünkü ödüllü video limitine ulaştın. Yarın tekrar deneyebilirsin!',
+    };
+  }
+
+  const nativeAdMob = getNativeAdMobPlugin();
+  let mode: 'admob' | 'sandbox' = 'sandbox';
+
+  if (nativeAdMob?.showRewardVideoAd) {
+    mode = 'admob';
+    try {
+      const adId =
+        (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_ADMOB_REWARDED_ID ||
+        DEFAULT_ADMOB_REWARDED_UNIT_ID;
+      if (nativeAdMob.prepareRewardVideoAd) {
+        await nativeAdMob.prepareRewardVideoAd({
+          adId,
+          isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
+        });
+      }
+      await nativeAdMob.showRewardVideoAd();
+    } catch {
+      return {
+        granted: false,
+        mode: 'admob',
+        trophiesAwarded: 0,
+        abilityAwarded: null,
+        remainingToday: state.dailyLimit - state.watchedToday,
+        message: 'Video tamamlanmadan kapatıldı; ödül verilmedi.',
+      };
+    }
+  }
+
+  const offer = REWARDED_AD_OFFERS[placement];
+  const trophiesAwarded = offer.trophies ?? 0;
+  const abilityAwarded: AbilityType | null = offer.randomAbility
+    ? ABILITY_POOL[Math.min(ABILITY_POOL.length - 1, Math.floor(Math.max(0, Math.min(0.999, rngValue)) * ABILITY_POOL.length))]
+    : null;
+
+  const nextState: RewardedAdState = {
+    dateKey: state.dateKey,
+    watchedToday: state.watchedToday + 1,
+    dailyLimit: state.dailyLimit,
+    lastWatchedAt: now.getTime(),
+  };
+  saveRewardedAdState(nextState);
+
+  const remainingToday = Math.max(0, nextState.dailyLimit - nextState.watchedToday);
+  const message =
+    trophiesAwarded > 0
+      ? `Video ödülü: +${trophiesAwarded} Kupa hesabına eklendi!`
+      : `Video ödülü: +1 bölüm yeteneği hesabına eklendi!`;
+
+  return {
+    granted: true,
+    mode,
+    trophiesAwarded,
+    abilityAwarded,
+    remainingToday,
+    message,
+  };
+}

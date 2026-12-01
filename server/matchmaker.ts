@@ -1,0 +1,775 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { WebSocket } from 'ws';
+import { calculateVsReward } from '../src/engine/scoring';
+import {
+  getMmrOptionById,
+  getVsTierById,
+  MmrFilterMode,
+  VS_ARENA_TIERS,
+  VsArenaTier,
+  VsOpenRoom,
+} from '../src/systems/vsModes';
+import { CloudKvConfig, cloudKvGet, cloudKvSet, isCloudKvConfigured } from './cloudKv';
+import { LeaderboardStore } from './leaderboardStore';
+
+interface DirectoryPlayer {
+  id: string;
+  username: string;
+  country: string;
+  vsRating: number;
+  lastSeenAt: number;
+}
+
+export interface ClientSession {
+  sessionId: string;
+  ws: WebSocket;
+  playerId: string;
+  username: string;
+  country: string;
+  vsRating: number;
+  vsWins: number;
+  vsLossStreak: number;
+  queueTierId: VsArenaTier['id'] | null;
+  mmrFilter: MmrFilterMode;
+  roomCode: string | null;
+  matchId: string | null;
+}
+
+interface RoomRecord {
+  code: string;
+  hostSessionId: string;
+  hostPlayerId: string;
+  hostName: string;
+  hostRating: number;
+  tierId: VsArenaTier['id'];
+  isPrivate: boolean;
+  createdAt: number;
+}
+
+interface MatchParticipant {
+  sessionId: string;
+  playerId: string;
+  username: string;
+  country: string;
+  vsRating: number;
+  vsWins: number;
+  vsLossStreak: number;
+  score: number;
+  rescuesUsed: number;
+  finished: boolean;
+  eliminated: boolean;
+  mmrFilter: MmrFilterMode;
+}
+
+interface ActiveMatch {
+  matchId: string;
+  seed: number;
+  tier: VsArenaTier;
+  roomCode?: string;
+  isPrivateRoom: boolean;
+  startedAt: number;
+  ended: boolean;
+  players: [MatchParticipant, MatchParticipant];
+}
+
+export class Matchmaker {
+  private sessions = new Map<string, ClientSession>();
+  private rooms = new Map<string, RoomRecord>();
+  private matches = new Map<string, ActiveMatch>();
+  private directory = new Map<string, DirectoryPlayer>();
+  private directoryFile: string;
+  private playersCloudKey = 'kuboclash:players:v1';
+  private cloudConfig?: Partial<CloudKvConfig>;
+
+  constructor(
+    private leaderboard: LeaderboardStore,
+    directoryFile?: string,
+    cloudConfig?: Partial<CloudKvConfig>
+  ) {
+    this.directoryFile = directoryFile ?? path.resolve(process.cwd(), 'server', 'data', 'players.json');
+    this.cloudConfig = cloudConfig;
+    this.loadDirectory();
+  }
+
+  public async syncFromCloud(): Promise<boolean> {
+    if (!isCloudKvConfigured(this.cloudConfig)) return false;
+    const remote = await cloudKvGet<DirectoryPlayer[]>(this.playersCloudKey, this.cloudConfig);
+    if (Array.isArray(remote)) {
+      for (const item of remote) {
+        if (item && typeof item.id === 'string') {
+          this.directory.set(item.id.toUpperCase(), item);
+        }
+      }
+      this.writeDirectoryFile();
+      return true;
+    }
+    await cloudKvSet(this.playersCloudKey, Array.from(this.directory.values()), this.cloudConfig);
+    return true;
+  }
+
+  private loadDirectory() {
+    try {
+      if (fs.existsSync(this.directoryFile)) {
+        const raw = fs.readFileSync(this.directoryFile, 'utf-8');
+        const parsed = JSON.parse(raw) as DirectoryPlayer[];
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item && typeof item.id === 'string') {
+              this.directory.set(item.id.toUpperCase(), item);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt directory file
+    }
+  }
+
+  private writeDirectoryFile() {
+    try {
+      fs.mkdirSync(path.dirname(this.directoryFile), { recursive: true });
+      fs.writeFileSync(
+        this.directoryFile,
+        JSON.stringify(Array.from(this.directory.values()), null, 2),
+        'utf-8'
+      );
+    } catch {
+      // Ignore write errors
+    }
+  }
+
+  private saveDirectory() {
+    this.writeDirectoryFile();
+    if (isCloudKvConfigured(this.cloudConfig)) {
+      void cloudKvSet(
+        this.playersCloudKey,
+        Array.from(this.directory.values()),
+        this.cloudConfig
+      );
+    }
+  }
+
+  private upsertDirectory(session: ClientSession) {
+    const key = session.playerId.trim().toUpperCase();
+    if (!key) return;
+    this.directory.set(key, {
+      id: key,
+      username: session.username,
+      country: session.country,
+      vsRating: session.vsRating,
+      lastSeenAt: Date.now(),
+    });
+    this.saveDirectory();
+  }
+
+  private findSessionByPlayerId(playerId: string): ClientSession | null {
+    const key = playerId.trim().toUpperCase();
+    for (const s of this.sessions.values()) {
+      if (s.playerId.trim().toUpperCase() === key) return s;
+    }
+    return null;
+  }
+
+  private getPlayerStatus(playerId: string): 'online' | 'in_match' | 'offline' {
+    const sess = this.findSessionByPlayerId(playerId);
+    if (!sess) return 'offline';
+    return sess.matchId ? 'in_match' : 'online';
+  }
+
+  public registerSocket(ws: WebSocket): ClientSession {
+    const sessionId = crypto.randomUUID();
+    const session: ClientSession = {
+      sessionId,
+      ws,
+      playerId: `guest_${sessionId.slice(0, 8)}`,
+      username: 'Oyuncu',
+      country: 'TR',
+      vsRating: 150,
+      vsWins: 0,
+      vsLossStreak: 0,
+      queueTierId: null,
+      mmrFilter: 'same_league',
+      roomCode: null,
+      matchId: null,
+    };
+    this.sessions.set(sessionId, session);
+    return session;
+  }
+
+  public handleDisconnect(sessionId: string) {
+    const session = this.sessions.get(sessionId);
+    if (!session) return;
+
+    if (session.roomCode) {
+      this.rooms.delete(session.roomCode);
+      session.roomCode = null;
+    }
+
+    if (session.matchId) {
+      this.forfeitMatch(session, 'Rakip bağlantısı koptu');
+    }
+
+    this.sessions.delete(sessionId);
+    this.broadcastPresence();
+  }
+
+  public handleMessage(session: ClientSession, raw: string) {
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+
+    const type = String(msg.type || '');
+    switch (type) {
+      case 'hello': {
+        session.playerId = String(msg.playerId || session.playerId).trim().toUpperCase();
+        session.username = String(msg.username || session.username).slice(0, 20);
+        session.country = String(msg.country || session.country);
+        session.vsRating = Math.max(0, Math.floor(Number(msg.vsRating) || session.vsRating));
+        session.vsWins = Math.max(0, Math.floor(Number(msg.vsWins) || 0));
+        session.vsLossStreak = Math.max(0, Math.floor(Number(msg.vsLossStreak) || 0));
+        this.upsertDirectory(session);
+        this.leaderboard.submitVsRating({
+          playerId: session.playerId,
+          username: session.username,
+          country: session.country,
+          vsRating: session.vsRating,
+          vsWins: session.vsWins,
+        });
+        this.send(session, { type: 'welcome', sessionId: session.sessionId, presence: this.getPresenceSnapshot() });
+        this.broadcastProfileUpdate(session);
+        this.broadcastPresence();
+        break;
+      }
+
+      case 'friends:add': {
+        const targetId = String(msg.targetId || '').trim().toUpperCase();
+        if (!targetId) {
+          this.send(session, { type: 'friends:error', message: 'Geçerli bir Oyuncu ID gir (ör. KC-7F4A29).' });
+          return;
+        }
+        if (targetId === session.playerId.toUpperCase()) {
+          this.send(session, { type: 'friends:error', message: 'Kendi oyuncu ID\'ni arkadaş olarak ekleyemezsin.' });
+          return;
+        }
+        const liveTarget = this.findSessionByPlayerId(targetId);
+        const dirEntry = this.directory.get(targetId);
+        if (!liveTarget && !dirEntry) {
+          this.send(session, {
+            type: 'friends:error',
+            message: `${targetId} ID'li oyuncu bulunamadı. Arkadaşının oyuna en az bir kez bağlanmış olması gerekir.`,
+          });
+          return;
+        }
+
+        const resolved = {
+          id: targetId,
+          username: liveTarget?.username ?? dirEntry!.username,
+          country: liveTarget?.country ?? dirEntry!.country,
+          vsRating: liveTarget?.vsRating ?? dirEntry!.vsRating,
+          status: this.getPlayerStatus(targetId),
+        };
+        this.send(session, { type: 'friends:added', player: resolved });
+
+        if (liveTarget) {
+          this.send(liveTarget, {
+            type: 'friends:added_you',
+            from: {
+              id: session.playerId,
+              username: session.username,
+              country: session.country,
+              vsRating: session.vsRating,
+              status: this.getPlayerStatus(session.playerId),
+            },
+          });
+        }
+        break;
+      }
+
+      case 'friends:sync': {
+        const ids = Array.isArray(msg.friendIds) ? msg.friendIds.map((x) => String(x).trim().toUpperCase()) : [];
+        const updates = ids
+          .map((id) => {
+            const live = this.findSessionByPlayerId(id);
+            const dir = this.directory.get(id);
+            if (!live && !dir) return null;
+            return {
+              id,
+              username: live?.username ?? dir!.username,
+              country: live?.country ?? dir!.country,
+              vsRating: live?.vsRating ?? dir!.vsRating,
+              status: this.getPlayerStatus(id),
+            };
+          })
+          .filter(Boolean);
+        this.send(session, { type: 'friends:statuses', friends: updates });
+        break;
+      }
+
+      case 'vs:invite_friend': {
+        const targetPlayerId = String(msg.targetPlayerId || '').trim().toUpperCase();
+        const code = String(msg.roomCode || session.roomCode || '').trim().toUpperCase();
+        const room = this.rooms.get(code);
+        if (!room || room.hostSessionId !== session.sessionId) {
+          this.send(session, { type: 'vs:error', message: 'Önce aktif bir oda oluşturmalısın.' });
+          return;
+        }
+        const target = this.findSessionByPlayerId(targetPlayerId);
+        if (!target) {
+          this.send(session, { type: 'vs:error', message: 'Arkadaşın şu an çevrimdışı.' });
+          return;
+        }
+        if (target.matchId) {
+          this.send(session, { type: 'vs:error', message: `${target.username} şu an başka bir maçta.` });
+          return;
+        }
+        this.send(target, {
+          type: 'vs:room_invite',
+          roomCode: room.code,
+          tierId: room.tierId,
+          isPrivate: room.isPrivate,
+          from: {
+            id: session.playerId,
+            username: session.username,
+            vsRating: session.vsRating,
+          },
+        });
+        this.send(session, {
+          type: 'vs:invite_sent',
+          targetUsername: target.username,
+          roomCode: room.code,
+        });
+        break;
+      }
+
+      case 'vs:queue_join': {
+        const tierId = (msg.tierId as VsArenaTier['id']) || 'standard_1500';
+        const mmrFilter = (msg.mmrFilter as MmrFilterMode) || 'same_league';
+        this.leaveRoomAndQueue(session);
+        session.queueTierId = tierId;
+        session.mmrFilter = mmrFilter;
+        this.tryPairQueue(session);
+        this.broadcastPresence();
+        break;
+      }
+
+      case 'vs:queue_leave': {
+        session.queueTierId = null;
+        this.broadcastPresence();
+        break;
+      }
+
+      case 'vs:room_create': {
+        const tierId = (msg.tierId as VsArenaTier['id']) || 'standard_1500';
+        const isPrivate = Boolean(msg.isPrivate);
+        this.leaveRoomAndQueue(session);
+        const code = this.generateUniqueRoomCode();
+        const room: RoomRecord = {
+          code,
+          hostSessionId: session.sessionId,
+          hostPlayerId: session.playerId,
+          hostName: session.username,
+          hostRating: session.vsRating,
+          tierId,
+          isPrivate,
+          createdAt: Date.now(),
+        };
+        this.rooms.set(code, room);
+        session.roomCode = code;
+        this.send(session, {
+          type: 'vs:room_created',
+          room: this.toPublicRoom(room),
+        });
+        this.broadcastPresence();
+        break;
+      }
+
+      case 'vs:room_join': {
+        const code = String(msg.code || '').trim().toUpperCase();
+        const room = this.rooms.get(code);
+        if (!room) {
+          this.send(session, { type: 'vs:error', message: `Oda ${code} bulunamadı veya doldu.` });
+          return;
+        }
+        const host = this.sessions.get(room.hostSessionId);
+        if (!host || host.sessionId === session.sessionId) {
+          this.send(session, { type: 'vs:error', message: 'Kendi odana katılamazsın.' });
+          return;
+        }
+        this.rooms.delete(code);
+        host.roomCode = null;
+        this.leaveRoomAndQueue(session);
+        this.startMatch(host, session, room.tierId, code, room.isPrivate);
+        this.broadcastPresence();
+        break;
+      }
+
+      case 'vs:room_leave': {
+        if (session.roomCode) {
+          this.rooms.delete(session.roomCode);
+          session.roomCode = null;
+          this.broadcastPresence();
+        }
+        break;
+      }
+
+      case 'vs:progress': {
+        if (!session.matchId) return;
+        const match = this.matches.get(session.matchId);
+        if (!match || match.ended) return;
+
+        const me = match.players.find((p) => p.sessionId === session.sessionId);
+        const opp = match.players.find((p) => p.sessionId !== session.sessionId);
+        if (!me || !opp) return;
+
+        const incomingScore = Math.max(0, Math.floor(Number(msg.score) || 0));
+        const usedRescue = Boolean(msg.rescue) && me.rescuesUsed === 0;
+        if (usedRescue) {
+          me.rescuesUsed = 1;
+          me.score = incomingScore;
+        } else {
+          me.score = Math.max(me.score, incomingScore);
+        }
+        me.eliminated = Boolean(msg.eliminated);
+
+        const oppSession = this.sessions.get(opp.sessionId);
+        if (oppSession) {
+          this.send(oppSession, {
+            type: 'vs:opponent_progress',
+            matchId: match.matchId,
+            score: me.score,
+            eliminated: me.eliminated,
+          });
+        }
+
+        if (me.score >= match.tier.targetScore) {
+          this.finalizeMatch(match, me.sessionId, 'Hedef puana ilk ulaşan kazandı!');
+        } else if (me.eliminated && opp.eliminated) {
+          this.resolveByScore(match, 'Her iki oyuncunun da hamlesi kalmadı.');
+        } else if (me.eliminated && opp.score > me.score) {
+          this.finalizeMatch(match, opp.sessionId, 'Rakibin hamlesi kalmadı — önde olan kazandı!');
+        } else if (opp.eliminated && me.score > opp.score) {
+          this.finalizeMatch(match, me.sessionId, 'Rakibin hamlesi kalmadı — skoru geçerek kazandın!');
+        }
+        break;
+      }
+
+      case 'vs:finish': {
+        if (!session.matchId) return;
+        const match = this.matches.get(session.matchId);
+        if (!match || match.ended) return;
+
+        const me = match.players.find((p) => p.sessionId === session.sessionId);
+        const opp = match.players.find((p) => p.sessionId !== session.sessionId);
+        if (!me || !opp) return;
+
+        me.score = Math.max(me.score, Math.floor(Number(msg.score) || 0));
+        me.finished = true;
+        me.eliminated = Boolean(msg.eliminated);
+
+        if (me.score >= match.tier.targetScore) {
+          this.finalizeMatch(match, me.sessionId, 'Hedef puana ilk ulaşan kazandı!');
+        } else if (me.eliminated && opp.score > me.score) {
+          this.finalizeMatch(match, opp.sessionId, 'Rakibin hamlesi kalmadı — önde olan kazandı!');
+        } else if (opp.eliminated && me.score > opp.score) {
+          this.finalizeMatch(match, me.sessionId, 'Rakibin hamlesi kalmadı — skoru geçerek kazandın!');
+        } else if (opp.finished || (me.eliminated && opp.eliminated)) {
+          this.resolveByScore(match, me.eliminated && opp.eliminated ? 'Her iki oyuncunun da hamlesi kalmadı.' : 'Süre doldu!');
+        }
+        break;
+      }
+
+      case 'vs:forfeit': {
+        this.forfeitMatch(session, 'Rakip maçtan ayrıldı.');
+        break;
+      }
+    }
+  }
+
+  private leaveRoomAndQueue(session: ClientSession) {
+    session.queueTierId = null;
+    if (session.roomCode) {
+      this.rooms.delete(session.roomCode);
+      session.roomCode = null;
+    }
+  }
+
+  private tryPairQueue(joiner: ClientSession) {
+    if (!joiner.queueTierId) return;
+    for (const candidate of this.sessions.values()) {
+      if (candidate.sessionId === joiner.sessionId) continue;
+      if (candidate.queueTierId !== joiner.queueTierId) continue;
+      if (candidate.matchId) continue;
+
+      if (this.isMmrCompatible(joiner, candidate) && this.isMmrCompatible(candidate, joiner)) {
+        const tierId = joiner.queueTierId;
+        joiner.queueTierId = null;
+        candidate.queueTierId = null;
+        this.startMatch(candidate, joiner, tierId);
+        return;
+      }
+    }
+  }
+
+  private isMmrCompatible(a: ClientSession, b: ClientSession): boolean {
+    if (a.mmrFilter === 'any') return true;
+    const diff = Math.abs(a.vsRating - b.vsRating);
+    if (a.mmrFilter === 'same_league') return diff <= 260;
+    return true;
+  }
+
+  private startMatch(
+    p1: ClientSession,
+    p2: ClientSession,
+    tierId: VsArenaTier['id'],
+    roomCode?: string,
+    isPrivateRoom = false
+  ) {
+    const tier = getVsTierById(tierId);
+    const matchId = crypto.randomUUID();
+    const seed = crypto.randomInt(100_000, 999_999_999);
+
+    const match: ActiveMatch = {
+      matchId,
+      seed,
+      tier,
+      roomCode,
+      isPrivateRoom,
+      startedAt: Date.now(),
+      ended: false,
+      players: [
+        {
+          sessionId: p1.sessionId,
+          playerId: p1.playerId,
+          username: p1.username,
+          country: p1.country,
+          vsRating: p1.vsRating,
+          vsWins: p1.vsWins,
+          vsLossStreak: p1.vsLossStreak,
+          score: 0,
+          rescuesUsed: 0,
+          finished: false,
+          eliminated: false,
+          mmrFilter: p1.mmrFilter,
+        },
+        {
+          sessionId: p2.sessionId,
+          playerId: p2.playerId,
+          username: p2.username,
+          country: p2.country,
+          vsRating: p2.vsRating,
+          vsWins: p2.vsWins,
+          vsLossStreak: p2.vsLossStreak,
+          score: 0,
+          rescuesUsed: 0,
+          finished: false,
+          eliminated: false,
+          mmrFilter: p2.mmrFilter,
+        },
+      ],
+    };
+
+    this.matches.set(matchId, match);
+    p1.matchId = matchId;
+    p2.matchId = matchId;
+
+    this.send(p1, {
+      type: 'vs:match_found',
+      matchId,
+      seed,
+      tierId: tier.id,
+      roomCode,
+      opponent: {
+        playerId: p2.playerId,
+        username: p2.username,
+        country: p2.country,
+        vsRating: p2.vsRating,
+      },
+    });
+
+    this.send(p2, {
+      type: 'vs:match_found',
+      matchId,
+      seed,
+      tierId: tier.id,
+      roomCode,
+      opponent: {
+        playerId: p1.playerId,
+        username: p1.username,
+        country: p1.country,
+        vsRating: p1.vsRating,
+      },
+    });
+  }
+
+  private forfeitMatch(leaver: ClientSession, reason: string) {
+    if (!leaver.matchId) return;
+    const match = this.matches.get(leaver.matchId);
+    if (!match || match.ended) {
+      leaver.matchId = null;
+      return;
+    }
+    const winner = match.players.find((p) => p.sessionId !== leaver.sessionId);
+    this.finalizeMatch(match, winner ? winner.sessionId : null, reason);
+  }
+
+  private resolveByScore(match: ActiveMatch, reason: string) {
+    const [p1, p2] = match.players;
+    let winnerId: string | null = null;
+    if (p1.score > p2.score) winnerId = p1.sessionId;
+    else if (p2.score > p1.score) winnerId = p2.sessionId;
+    this.finalizeMatch(match, winnerId, reason);
+  }
+
+  private finalizeMatch(match: ActiveMatch, winnerSessionId: string | null, reason: string) {
+    if (match.ended) return;
+    match.ended = true;
+
+    const elapsedSec = Math.floor((Date.now() - match.startedAt) / 1000);
+    const remainingSeconds = Math.max(0, match.tier.durationSeconds - elapsedSec);
+
+    for (const p of match.players) {
+      const draw = winnerSessionId === null;
+      const won = !draw && p.sessionId === winnerSessionId;
+      const mmrOpt = getMmrOptionById(p.mmrFilter);
+      const reward = calculateVsReward({
+        won,
+        draw,
+        playerScore: p.score,
+        targetScore: match.tier.targetScore,
+        remainingSeconds,
+        totalSeconds: match.tier.durationSeconds,
+        baseWinTrophies: match.tier.baseWinTrophies,
+        maxConsolationTrophies: match.tier.maxConsolationTrophies,
+        maxSpeedMultiplier: match.tier.maxSpeedMultiplier,
+        challengeBonusMultiplier: mmrOpt.bonusMultiplier,
+        mmrWinBase: match.tier.mmrWinBase,
+        mmrLoss: match.tier.mmrLoss,
+        currentRating: p.vsRating,
+        lossStreak: p.vsLossStreak,
+        isPrivateRoom: match.isPrivateRoom,
+      });
+
+      const nextRating = Math.max(0, p.vsRating + reward.mmrDelta);
+      const nextWins = won ? p.vsWins + 1 : p.vsWins;
+      const nextLossStreak = !won && !draw ? p.vsLossStreak + 1 : 0;
+      this.leaderboard.submitVsRating({
+        playerId: p.playerId,
+        username: p.username,
+        country: p.country,
+        vsRating: nextRating,
+        vsWins: nextWins,
+      });
+
+      const sess = this.sessions.get(p.sessionId);
+      if (sess) {
+        sess.matchId = null;
+        sess.vsRating = nextRating;
+        sess.vsWins = nextWins;
+        sess.vsLossStreak = nextLossStreak;
+        this.send(sess, {
+          type: 'vs:result',
+          matchId: match.matchId,
+          reward,
+          reason,
+          opponentScore: match.players.find((o) => o.sessionId !== p.sessionId)?.score ?? 0,
+        });
+      }
+    }
+
+    this.matches.delete(match.matchId);
+    this.broadcastPresence();
+  }
+
+  private generateUniqueRoomCode(): string {
+    for (let i = 0; i < 20; i++) {
+      const code = `KC-${crypto.randomInt(1000, 9999)}`;
+      if (!this.rooms.has(code)) return code;
+    }
+    return `KC-${Date.now().toString().slice(-4)}`;
+  }
+
+  private toPublicRoom(room: RoomRecord): VsOpenRoom {
+    return {
+      code: room.code,
+      hostName: room.hostName,
+      hostRating: room.hostRating,
+      tierId: room.tierId,
+      players: 1,
+      maxPlayers: 2,
+      isFriend: room.isPrivate,
+    };
+  }
+
+  public getPresenceSnapshot() {
+    const onlineByTier: Record<string, number> = {};
+    for (const tier of VS_ARENA_TIERS) {
+      onlineByTier[tier.id] = 0;
+    }
+    for (const s of this.sessions.values()) {
+      if (s.queueTierId && onlineByTier[s.queueTierId] !== undefined) {
+        onlineByTier[s.queueTierId] += 1;
+      }
+    }
+    const openRooms = Array.from(this.rooms.values())
+      .filter((r) => !r.isPrivate)
+      .map((r) => this.toPublicRoom(r));
+
+    const onlinePlayerIds = Array.from(
+      new Set(Array.from(this.sessions.values()).map((s) => s.playerId.trim().toUpperCase()))
+    );
+    const inMatchPlayerIds = Array.from(
+      new Set(
+        Array.from(this.sessions.values())
+          .filter((s) => Boolean(s.matchId))
+          .map((s) => s.playerId.trim().toUpperCase())
+      )
+    );
+
+    return {
+      totalOnline: this.sessions.size,
+      activeMatches: this.matches.size,
+      onlineByTier,
+      rooms: openRooms,
+      onlinePlayerIds,
+      inMatchPlayerIds,
+    };
+  }
+
+  private broadcastProfileUpdate(updated: ClientSession) {
+    const payload = {
+      type: 'friends:statuses',
+      friends: [
+        {
+          id: updated.playerId,
+          username: updated.username,
+          country: updated.country,
+          vsRating: updated.vsRating,
+          status: this.getPlayerStatus(updated.playerId),
+        },
+      ],
+    };
+    for (const s of this.sessions.values()) {
+      if (s.sessionId !== updated.sessionId) {
+        this.send(s, payload);
+      }
+    }
+  }
+
+  private broadcastPresence() {
+    const snapshot = this.getPresenceSnapshot();
+    for (const s of this.sessions.values()) {
+      this.send(s, { type: 'presence', presence: snapshot });
+    }
+  }
+
+  private send(session: ClientSession, payload: unknown) {
+    if (session.ws.readyState === session.ws.OPEN) {
+      session.ws.send(JSON.stringify(payload));
+    }
+  }
+}

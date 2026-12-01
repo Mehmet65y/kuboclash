@@ -1,0 +1,332 @@
+import { VsRewardResult } from '../engine/types';
+import { PlayerProfile } from './economy';
+import { LeaderboardEntry, LeaderboardTab } from './leaderboard';
+import { MmrFilterMode, VsArenaTier, VsOpenRoom } from './vsModes';
+
+export interface PresenceSnapshot {
+  totalOnline: number;
+  activeMatches: number;
+  onlineByTier: Record<string, number>;
+  rooms: VsOpenRoom[];
+  onlinePlayerIds?: string[];
+  inMatchPlayerIds?: string[];
+}
+
+export interface LiveFriendInfo {
+  id: string;
+  username: string;
+  country: string;
+  vsRating: number;
+  status: 'online' | 'in_match' | 'offline';
+}
+
+export interface RoomInvitePayload {
+  roomCode: string;
+  tierId: VsArenaTier['id'];
+  isPrivate: boolean;
+  from: {
+    id: string;
+    username: string;
+    vsRating: number;
+  };
+}
+
+export interface LiveOpponentInfo {
+  playerId: string;
+  username: string;
+  country: string;
+  vsRating: number;
+}
+
+export interface MatchFoundPayload {
+  matchId: string;
+  seed: number;
+  tierId: VsArenaTier['id'];
+  roomCode?: string;
+  opponent: LiveOpponentInfo;
+}
+
+export type MultiplayerEvent =
+  | { type: 'connection'; connected: boolean }
+  | { type: 'presence'; presence: PresenceSnapshot }
+  | { type: 'vs:room_created'; room: VsOpenRoom }
+  | ({ type: 'vs:match_found' } & MatchFoundPayload)
+  | { type: 'vs:opponent_progress'; matchId: string; score: number; eliminated: boolean }
+  | { type: 'vs:result'; matchId: string; reward: VsRewardResult; reason: string; opponentScore: number }
+  | { type: 'vs:error'; message: string }
+  | { type: 'friends:added'; player: LiveFriendInfo }
+  | { type: 'friends:added_you'; from: LiveFriendInfo }
+  | { type: 'friends:statuses'; friends: LiveFriendInfo[] }
+  | { type: 'friends:error'; message: string }
+  | ({ type: 'vs:room_invite' } & RoomInvitePayload)
+  | { type: 'vs:invite_sent'; targetUsername: string; roomCode: string };
+
+type Listener = (ev: MultiplayerEvent) => void;
+
+function getApiBase(): string {
+  const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL;
+  return envUrl ? envUrl.replace(/\/$/, '') : '';
+}
+
+function getWsUrl(): string {
+  const envWs = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_WS_URL;
+  if (envWs) return envWs;
+  if (typeof window === 'undefined') return 'ws://127.0.0.1:8787/ws';
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/ws`;
+}
+
+class MultiplayerClient {
+  private ws: WebSocket | null = null;
+  private listeners = new Set<Listener>();
+  private reconnectTimer: number | null = null;
+  private lastProfile: PlayerProfile | null = null;
+
+  public connected = false;
+  public presence: PresenceSnapshot | null = null;
+
+  public subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private emit(ev: MultiplayerEvent) {
+    for (const fn of this.listeners) {
+      fn(ev);
+    }
+  }
+
+  public connect(profile: PlayerProfile) {
+    this.lastProfile = profile;
+    if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
+
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.sendHello(profile);
+      return;
+    }
+    if (this.ws && this.ws.readyState === WebSocket.CONNECTING) return;
+
+    try {
+      const ws = new WebSocket(getWsUrl());
+      this.ws = ws;
+
+      ws.onopen = () => {
+        this.connected = true;
+        this.emit({ type: 'connection', connected: true });
+        if (this.lastProfile) {
+          this.sendHello(this.lastProfile);
+        }
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(String(event.data)) as Record<string, unknown>;
+          this.handleIncoming(data);
+        } catch {
+          // Ignore malformed frames
+        }
+      };
+
+      ws.onclose = () => {
+        this.connected = false;
+        this.ws = null;
+        this.emit({ type: 'connection', connected: false });
+        this.scheduleReconnect();
+      };
+
+      ws.onerror = () => {
+        // onclose will handle cleanup and reconnect
+      };
+    } catch {
+      this.scheduleReconnect();
+    }
+  }
+
+  private scheduleReconnect() {
+    if (typeof window === 'undefined' || this.reconnectTimer !== null) return;
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.lastProfile) {
+        this.connect(this.lastProfile);
+      }
+    }, 5000);
+  }
+
+  private handleIncoming(data: Record<string, unknown>) {
+    const type = String(data.type || '');
+    if (type === 'welcome' || type === 'presence') {
+      const presence = data.presence as PresenceSnapshot | undefined;
+      if (presence) {
+        this.presence = presence;
+        this.emit({ type: 'presence', presence });
+      }
+      return;
+    }
+    if (type === 'vs:room_created') {
+      this.emit({ type: 'vs:room_created', room: data.room as VsOpenRoom });
+      return;
+    }
+    if (type === 'vs:match_found') {
+      this.emit({
+        type: 'vs:match_found',
+        matchId: String(data.matchId),
+        seed: Number(data.seed),
+        tierId: data.tierId as VsArenaTier['id'],
+        roomCode: data.roomCode ? String(data.roomCode) : undefined,
+        opponent: data.opponent as LiveOpponentInfo,
+      });
+      return;
+    }
+    if (type === 'vs:opponent_progress') {
+      this.emit({
+        type: 'vs:opponent_progress',
+        matchId: String(data.matchId),
+        score: Number(data.score),
+        eliminated: Boolean(data.eliminated),
+      });
+      return;
+    }
+    if (type === 'vs:result') {
+      this.emit({
+        type: 'vs:result',
+        matchId: String(data.matchId),
+        reward: data.reward as VsRewardResult,
+        reason: String(data.reason || ''),
+        opponentScore: Number(data.opponentScore || 0),
+      });
+      return;
+    }
+    if (type === 'vs:error') {
+      this.emit({ type: 'vs:error', message: String(data.message || 'Sunucu hatası') });
+      return;
+    }
+    if (type === 'friends:added' && data.player) {
+      this.emit({ type: 'friends:added', player: data.player as LiveFriendInfo });
+      return;
+    }
+    if (type === 'friends:added_you' && data.from) {
+      this.emit({ type: 'friends:added_you', from: data.from as LiveFriendInfo });
+      return;
+    }
+    if (type === 'friends:statuses' && Array.isArray(data.friends)) {
+      this.emit({ type: 'friends:statuses', friends: data.friends as LiveFriendInfo[] });
+      return;
+    }
+    if (type === 'friends:error') {
+      this.emit({ type: 'friends:error', message: String(data.message || 'Arkadaş eklenemedi') });
+      return;
+    }
+    if (type === 'vs:room_invite' && data.from) {
+      this.emit({
+        type: 'vs:room_invite',
+        roomCode: String(data.roomCode || ''),
+        tierId: data.tierId as VsArenaTier['id'],
+        isPrivate: Boolean(data.isPrivate),
+        from: data.from as RoomInvitePayload['from'],
+      });
+      return;
+    }
+    if (type === 'vs:invite_sent') {
+      this.emit({
+        type: 'vs:invite_sent',
+        targetUsername: String(data.targetUsername || 'Arkadaş'),
+        roomCode: String(data.roomCode || ''),
+      });
+    }
+  }
+
+  private send(payload: unknown) {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(payload));
+    }
+  }
+
+  private sendHello(profile: PlayerProfile) {
+    this.send({
+      type: 'hello',
+      playerId: profile.id,
+      username: profile.username,
+      country: profile.country,
+      vsRating: profile.vsRating,
+      vsWins: profile.vsWins,
+      vsLossStreak: profile.vsLossStreak ?? 0,
+    });
+  }
+
+  public joinQueue(tierId: VsArenaTier['id'], mmrFilter: MmrFilterMode) {
+    this.send({ type: 'vs:queue_join', tierId, mmrFilter });
+  }
+
+  public leaveQueue() {
+    this.send({ type: 'vs:queue_leave' });
+  }
+
+  public createRoom(tierId: VsArenaTier['id'], isPrivate = false) {
+    this.send({ type: 'vs:room_create', tierId, isPrivate });
+  }
+
+  public joinRoom(code: string) {
+    this.send({ type: 'vs:room_join', code });
+  }
+
+  public leaveRoom() {
+    this.send({ type: 'vs:room_leave' });
+  }
+
+  public sendProgress(score: number, eliminated = false, rescue = false) {
+    this.send({ type: 'vs:progress', score, eliminated, ...(rescue ? { rescue: true } : {}) });
+  }
+
+  public sendFinish(score: number, eliminated = false) {
+    this.send({ type: 'vs:finish', score, eliminated });
+  }
+
+  public sendForfeit() {
+    this.send({ type: 'vs:forfeit' });
+  }
+
+  public addFriend(targetId: string) {
+    this.send({ type: 'friends:add', targetId });
+  }
+
+  public syncFriends(friendIds: string[]) {
+    if (friendIds.length === 0) return;
+    this.send({ type: 'friends:sync', friendIds });
+  }
+
+  public inviteFriendToRoom(targetPlayerId: string, roomCode: string) {
+    this.send({ type: 'vs:invite_friend', targetPlayerId, roomCode });
+  }
+
+  public async fetchLeaderboard(tab: LeaderboardTab, playerId: string): Promise<LeaderboardEntry[] | null> {
+    try {
+      const res = await fetch(
+        `${getApiBase()}/api/leaderboard?tab=${encodeURIComponent(tab)}&playerId=${encodeURIComponent(playerId)}`
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as { entries?: LeaderboardEntry[] };
+      return Array.isArray(data.entries) ? data.entries : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public async submitClassicScore(profile: PlayerProfile, score: number): Promise<void> {
+    try {
+      await fetch(`${getApiBase()}/api/leaderboard/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: profile.id,
+          username: profile.username,
+          country: profile.country,
+          score,
+        }),
+      });
+    } catch {
+      // Offline fallback: score is already persisted locally
+    }
+  }
+}
+
+export const multiplayer = new MultiplayerClient();
