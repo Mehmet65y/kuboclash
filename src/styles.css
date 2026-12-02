@@ -3167,23 +3167,145 @@ button,
 
 .vs-bars {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .vs-player-col {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
+}
+
+.vs-player-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+
+.vs-player-rank-row.is-right {
+  justify-content: flex-end;
 }
 
 .vs-player-meta {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
   font-weight: 800;
   color: var(--ink-dark);
+}
+
+.vs-player-name-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vs-duel-matchup-strip {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--ink-mid);
+  font-weight: 800;
+}
+
+/* Prestige Rank Tag Plates (Bronze -> Emperor) */
+.rank-tag-pill {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--kc-radius-chip, 8px);
+  border: 1.5px solid #93c5fd;
+  font-family: var(--kc-font-display, 'Fredoka', 'Nunito', sans-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(248, 250, 252, 0.35), 0 2px 0 rgba(9, 16, 42, 0.42);
+}
+
+.rank-tag-pill.is-compact {
+  padding: 2px 6px;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+.rank-tag-bronze {
+  background: linear-gradient(135deg, #7c2d12 0%, #431407 100%);
+  border-color: #d97706;
+  color: #fed7aa;
+}
+
+.rank-tag-silver {
+  background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+  border-color: #cbd5e1;
+  color: #f1f5f9;
+}
+
+.rank-tag-gold {
+  background: linear-gradient(135deg, #b45309 0%, #78350f 100%);
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.rank-tag-diamond {
+  background: linear-gradient(135deg, #0284c7 0%, #0c4a6e 100%);
+  border-color: #7dd3fc;
+  color: #e0f2fe;
+}
+
+.rank-tag-master {
+  background: linear-gradient(135deg, #059669 0%, #064e3b 100%);
+  border-color: #6ee7b7;
+  color: #ecfdf5;
+}
+
+.rank-tag-grandmaster {
+  background: linear-gradient(135deg, #be123c 0%, #7f1d1d 100%);
+  border-color: #fbbf24;
+  color: #fef2f2;
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.45), 0 2px 0 #450a0a;
+}
+
+.rank-tag-legend {
+  background: linear-gradient(135deg, #f59e0b 0%, #b45309 55%, #78350f 100%);
+  border-color: #fef08a;
+  color: #fffbeb;
+  box-shadow: inset 0 1.5px 0 rgba(254, 249, 195, 0.72), 0 2px 0 #78350f;
+}
+
+.rank-tag-emperor {
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f172a 55%, #1e3a8a 100%);
+  border-color: #fde047;
+  color: #fef9c3;
+  box-shadow: inset 0 1.5px 0 rgba(254, 249, 195, 0.8), 0 2px 0 #09102a;
+}
+
+.rank-tag-legend::after,
+.rank-tag-emperor::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -25%;
+  width: 34%;
+  background: linear-gradient(90deg, rgba(254, 249, 195, 0) 0%, rgba(254, 249, 195, 0.42) 50%, rgba(254, 249, 195, 0) 100%);
+  transform: translate3d(-140%, 0, 0) skewX(-20deg);
+  pointer-events: none;
+  animation: btnHeroSweep 3.8s cubic-bezier(0.22, 1.25, 0.36, 1) infinite;
 }
 
 .progress-track {
@@ -3976,7 +4098,9 @@ button,
   .home-float-cube,
   .ambient-dot,
   .room-radar-dot::after,
-  .btn-shine-sweep::after {
+  .btn-shine-sweep::after,
+  .rank-tag-legend::after,
+  .rank-tag-emperor::after {
     animation: none !important;
   }
 

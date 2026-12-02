@@ -9,6 +9,7 @@ import {
 import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { LiveFriendInfo } from '../systems/multiplayer';
+import { RankTagPill } from './components/StudioUI';
 import {
   AwardMedalIcon,
   CheckTickIcon,
@@ -101,14 +102,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         <div className="profile-hero-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="profile-crest-badge">
-              <LeagueShieldArt size={44} color={league.color} />
+              <LeagueShieldArt size={44} color={league.color} tierId={league.id} />
             </div>
             <div style={{ textAlign: 'left', flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span className="font-display" style={{ fontSize: 21, fontWeight: 700 }}>
                   {profile.username}
                 </span>
-                {equippedCrown && <CrownArt size={20} color={equippedCrown.color} />}
+                <RankTagPill league={league} crownId={profile.equippedCrown} />
               </div>
               <div style={{ fontSize: 12, fontWeight: 700, color: league.color }}>
                 {league.name} • {profile.vsRating} MMR

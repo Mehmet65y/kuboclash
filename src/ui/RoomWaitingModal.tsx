@@ -4,6 +4,7 @@ import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { LiveOpponentInfo } from '../systems/multiplayer';
 import { getVsTierById, VsOpenRoom } from '../systems/vsModes';
+import { RankTagPill } from './components/StudioUI';
 import {
   CheckTickIcon,
   CloseCrossIcon,
@@ -104,9 +105,16 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                 </div>
                 <div className="room-player-versus">
                   <div className="room-player-pill">
-                    <LeagueShieldArt size={24} color={getLeagueForRating(profile.vsRating).color} />
+                    <LeagueShieldArt
+                      size={24}
+                      color={getLeagueForRating(profile.vsRating).color}
+                      tierId={getLeagueForRating(profile.vsRating).id}
+                    />
                     <div style={{ textAlign: 'left', minWidth: 0 }}>
-                      <div className="room-player-name">{profile.username}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                        <span className="room-player-name">{profile.username}</span>
+                        <RankTagPill league={getLeagueForRating(profile.vsRating)} crownId={profile.equippedCrown} compact />
+                      </div>
                       <div className="room-player-sub">Kurucu • {profile.vsRating} MMR</div>
                     </div>
                   </div>
@@ -114,9 +122,12 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                     VS
                   </span>
                   <div className="room-player-pill guest">
-                    <LeagueShieldArt size={24} color={guestLeague.color} />
+                    <LeagueShieldArt size={24} color={guestLeague.color} tierId={guestLeague.id} />
                     <div style={{ textAlign: 'left', minWidth: 0 }}>
-                      <div className="room-player-name">{guest.username}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                        <span className="room-player-name">{guest.username}</span>
+                        <RankTagPill league={guestLeague} crownId={guest.equippedCrown} compact />
+                      </div>
                       <div className="room-player-sub">{guestLeague.name} • {guest.vsRating} MMR</div>
                     </div>
                   </div>
@@ -153,9 +164,12 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
               </span>
             </div>
             <div className="room-player-pill" style={{ width: '100%', justifyContent: 'center' }}>
-              <LeagueShieldArt size={24} color={hostLeague.color} />
+              <LeagueShieldArt size={24} color={hostLeague.color} tierId={hostLeague.id} />
               <div style={{ textAlign: 'left' }}>
-                <div className="room-player-name">{room.hostName}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                  <span className="room-player-name">{room.hostName}</span>
+                  <RankTagPill league={hostLeague} compact />
+                </div>
                 <div className="room-player-sub">Oda Kurucusu • {room.hostRating} MMR</div>
               </div>
             </div>

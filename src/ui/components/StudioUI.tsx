@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CloseCrossIcon } from '../GameIcons';
+import { LeagueTier } from '../../engine/types';
+import { getCrownById } from '../../systems/achievements';
+import { CloseCrossIcon, CrownArt } from '../GameIcons';
 
 export type GameButtonVariant = 'gold' | 'green' | 'battle' | 'blue' | 'slate' | 'danger';
 
@@ -89,5 +91,44 @@ export const AnimatedScore: React.FC<AnimatedScoreProps> = ({ value, className, 
     <div className={className} style={style}>
       {display.toLocaleString('tr-TR')}
     </div>
+  );
+};
+
+interface RankTagPillProps {
+  league: LeagueTier;
+  crownId?: string | null;
+  compact?: boolean;
+  className?: string;
+}
+
+const RANK_TAG_LABELS: Record<LeagueTier['id'], { full: string; compact: string }> = {
+  bronze: { full: 'BRONZ', compact: 'BRONZ' },
+  silver: { full: 'GÜMÜŞ', compact: 'GÜMÜŞ' },
+  gold: { full: 'ALTIN', compact: 'ALTIN' },
+  diamond: { full: 'ELMAS', compact: 'ELMAS' },
+  master: { full: 'USTA', compact: 'USTA' },
+  grandmaster: { full: 'BÜYÜK USTA', compact: 'B. USTA' },
+  legend: { full: 'EFSANE', compact: 'EFSANE' },
+  emperor: { full: 'İMPARATOR', compact: 'İMPARATOR' },
+};
+
+/** Prestige rank tag plate + optional collection crown badge */
+export const RankTagPill: React.FC<RankTagPillProps> = ({
+  league,
+  crownId,
+  compact = false,
+  className = '',
+}) => {
+  const crown = getCrownById(crownId ?? null);
+  const label = compact ? RANK_TAG_LABELS[league.id].compact : RANK_TAG_LABELS[league.id].full;
+
+  return (
+    <span
+      className={`rank-tag-pill rank-tag-${league.id} ${compact ? 'is-compact' : ''} ${className}`.trim()}
+      title={crown ? `${league.name} • ${crown.name}` : league.name}
+    >
+      <span className="rank-tag-text">{label}</span>
+      {crown && <CrownArt size={compact ? 11 : 13} color={crown.color} />}
+    </span>
   );
 };

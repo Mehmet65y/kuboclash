@@ -33,7 +33,7 @@ import { multiplayer } from '../systems/multiplayer';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
 import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
-import { GameButton, StudioModalHeader } from './components/StudioUI';
+import { GameButton, RankTagPill, StudioModalHeader } from './components/StudioUI';
 import {
   AbilityIconArt,
   ArrowBackIcon,
@@ -296,6 +296,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             countryFlag: live.opponentCountry === 'TR' ? '🇹🇷' : '🌍',
             rating: live.opponentRating,
             leagueBadge: getLeagueForRating(live.opponentRating).badge,
+            equippedCrown: live.opponentCrown,
             moveIntervalMs: 0,
           }
         : matchOpponentForRating(vsRatingRef.current, {
@@ -1384,57 +1385,73 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             </div>
           )}
 
-          <div className="vs-bars">
-            <div className="vs-player-col">
-              <div className="vs-player-meta">
-                <span>Sen</span>
-                <span style={{ color: '#38bdf8' }}>{score}</span>
-              </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${Math.min(100, (score / vsTargetScore) * 100)}%`,
-                    background: 'linear-gradient(90deg, #38bdf8, #4ade80)',
-                  }}
-                />
-              </div>
-            </div>
+          {(() => {
+            const selfLeague = getLeagueForRating(profile.vsRating);
+            const oppLeague = getLeagueForRating(vsOpponent.rating);
+            return (
+              <div className="vs-bars">
+                <div className="vs-player-col">
+                  <div className="vs-player-rank-row">
+                    <LeagueShieldArt size={15} color={selfLeague.color} tierId={selfLeague.id} />
+                    <RankTagPill league={selfLeague} crownId={profile.equippedCrown} compact />
+                  </div>
+                  <div className="vs-player-meta">
+                    <span className="vs-player-name-ellipsis">{profile.username}</span>
+                    <span className="tabular-nums" style={{ color: '#0369a1', flexShrink: 0 }}>
+                      {displayScore.toLocaleString('tr-TR')}
+                    </span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${Math.min(100, (score / vsTargetScore) * 100)}%`,
+                        background: 'linear-gradient(90deg, #38bdf8, #4ade80)',
+                      }}
+                    />
+                  </div>
+                </div>
 
-            <div className="mini-board" title={`${vsOpponent.name} canlı tahtası`}>
-              {oppGrid.flatMap((row, r) =>
-                row.map((cell, c) => (
-                  <div
-                    key={`${r}-${c}`}
-                    className="mini-cell"
-                    style={
-                      cell.filled
-                        ? { background: skin.palette[cell.colorIndex % skin.palette.length] }
-                        : undefined
-                    }
-                  />
-                ))
-              )}
-            </div>
+                <div className="mini-board" title={`${vsOpponent.name} canlı tahtası`}>
+                  {oppGrid.flatMap((row, r) =>
+                    row.map((cell, c) => (
+                      <div
+                        key={`${r}-${c}`}
+                        className="mini-cell"
+                        style={
+                          cell.filled
+                            ? { background: skin.palette[cell.colorIndex % skin.palette.length] }
+                            : undefined
+                        }
+                      />
+                    ))
+                  )}
+                </div>
 
-            <div className="vs-player-col">
-              <div className="vs-player-meta">
-                <span>{vsOpponent.name}</span>
-                <span style={{ color: '#fb7185' }}>
-                  {oppStuck ? 'ELENDİ' : oppScore}
-                </span>
+                <div className="vs-player-col">
+                  <div className="vs-player-rank-row is-right">
+                    <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                    <LeagueShieldArt size={15} color={oppLeague.color} tierId={oppLeague.id} />
+                  </div>
+                  <div className="vs-player-meta">
+                    <span className="vs-player-name-ellipsis">{vsOpponent.name}</span>
+                    <span className="tabular-nums" style={{ color: '#be123c', flexShrink: 0 }}>
+                      {oppStuck ? 'ELENDİ' : oppScore.toLocaleString('tr-TR')}
+                    </span>
+                  </div>
+                  <div className="progress-track">
+                    <div
+                      className="progress-fill"
+                      style={{
+                        width: `${Math.min(100, (oppScore / vsTargetScore) * 100)}%`,
+                        background: 'linear-gradient(90deg, #fb923c, #ef4444)',
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill"
-                  style={{
-                    width: `${Math.min(100, (oppScore / vsTargetScore) * 100)}%`,
-                    background: 'linear-gradient(90deg, #fb923c, #ef4444)',
-                  }}
-                />
-              </div>
-            </div>
-          </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1774,28 +1791,43 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <p style={{ margin: 0, color: 'var(--ink-mid)', fontWeight: 700, fontSize: 13 }}>
               Aynı parça sırası • {vsTotalSeconds} sn • İlk {vsTargetScore.toLocaleString('tr-TR')} puana ulaşan kazanır
             </p>
-            <div className="modal-stats">
-              <div className="modal-stat-box">
-                <div className="score-label">SEN</div>
-                <div className="font-display" style={{ fontSize: 17, marginTop: 4 }}>
-                  {profile.username}
+            {(() => {
+              const selfLeague = getLeagueForRating(profile.vsRating);
+              const oppLeague = getLeagueForRating(vsOpponent.rating);
+              const oppKnown = isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected;
+              return (
+                <div className="modal-stats">
+                  <div className="modal-stat-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                    <div className="score-label">SEN</div>
+                    <RankTagPill league={selfLeague} crownId={profile.equippedCrown} />
+                    <div className="font-display" style={{ fontSize: 16 }}>
+                      {profile.username}
+                    </div>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: '#1d4ed8', fontWeight: 800 }}>
+                      <LeagueShieldArt size={16} color={selfLeague.color} tierId={selfLeague.id} />
+                      <span className="tabular-nums">{profile.vsRating.toLocaleString('tr-TR')} MMR</span>
+                    </div>
+                  </div>
+                  <div className="modal-stat-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
+                    <div className="score-label">RAKİP</div>
+                    {oppKnown ? (
+                      <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} />
+                    ) : (
+                      <span className="rank-tag-pill rank-tag-bronze">ARANIYOR</span>
+                    )}
+                    <div className="font-display" style={{ fontSize: 16 }}>
+                      {oppKnown ? vsOpponent.name : 'Eşleşiliyor...'}
+                    </div>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: '#be123c', fontWeight: 800 }}>
+                      <LeagueShieldArt size={16} color={oppLeague.color} tierId={oppLeague.id} />
+                      <span className="tabular-nums">
+                        {oppKnown ? `${vsOpponent.rating.toLocaleString('tr-TR')} MMR` : 'Canlı Havuz'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#1d4ed8', fontWeight: 800, marginTop: 2 }}>
-                  <LeagueShieldArt size={14} color={getLeagueForRating(profile.vsRating).color} />
-                  {profile.vsRating} MMR
-                </div>
-              </div>
-              <div className="modal-stat-box">
-                <div className="score-label">RAKİP</div>
-                <div className="font-display" style={{ fontSize: 17, marginTop: 4 }}>
-                  {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected ? vsOpponent.name : 'Eşleşiliyor...'}
-                </div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#be123c', fontWeight: 800, marginTop: 2 }}>
-                  <LeagueShieldArt size={14} color={getLeagueForRating(vsOpponent.rating).color} />
-                  {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected ? `${vsOpponent.rating} MMR` : 'Canlı Havuz'}
-                </div>
-              </div>
-            </div>
+              );
+            })()}
             <div className="font-display" style={{ fontSize: 14, color: '#b45309' }}>
               {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected
                 ? 'Düello başlıyor...'
@@ -1853,8 +1885,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 >
                   {vsResult.mmrDelta >= 0 ? `+${vsResult.mmrDelta}` : vsResult.mmrDelta}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700 }}>
-                  Sen {score} — {oppScore} {vsOpponent.name}
+                <div className="vs-duel-matchup-strip">
+                  <RankTagPill league={getLeagueForRating(profile.vsRating)} crownId={profile.equippedCrown} compact />
+                  <span className="tabular-nums">
+                    {score.toLocaleString('tr-TR')} — {oppScore.toLocaleString('tr-TR')}
+                  </span>
+                  <RankTagPill league={getLeagueForRating(vsOpponent.rating)} crownId={vsOpponent.equippedCrown} compact />
                 </div>
               </div>
             </div>

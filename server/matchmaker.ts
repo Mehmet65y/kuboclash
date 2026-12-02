@@ -32,6 +32,7 @@ export interface ClientSession {
   vsRating: number;
   vsWins: number;
   vsLossStreak: number;
+  equippedCrown?: string;
   queueTierId: VsArenaTier['id'] | null;
   mmrFilter: MmrFilterMode;
   roomCode: string | null;
@@ -236,6 +237,8 @@ export class Matchmaker {
         session.vsRating = Math.max(0, Math.floor(Number(msg.vsRating) || session.vsRating));
         session.vsWins = Math.max(0, Math.floor(Number(msg.vsWins) || 0));
         session.vsLossStreak = Math.max(0, Math.floor(Number(msg.vsLossStreak) || 0));
+        const rawCrown = String(msg.equippedCrown || '').trim();
+        session.equippedCrown = rawCrown || undefined;
         this.upsertDirectory(session);
         this.leaderboard.submitVsRating({
           playerId: session.playerId,
@@ -424,6 +427,7 @@ export class Matchmaker {
             username: session.username,
             country: session.country,
             vsRating: session.vsRating,
+            equippedCrown: session.equippedCrown,
           },
         });
         this.send(session, {
@@ -691,6 +695,7 @@ export class Matchmaker {
         username: p2.username,
         country: p2.country,
         vsRating: p2.vsRating,
+        equippedCrown: p2.equippedCrown,
       },
     });
 
@@ -706,6 +711,7 @@ export class Matchmaker {
         username: p1.username,
         country: p1.country,
         vsRating: p1.vsRating,
+        equippedCrown: p1.equippedCrown,
       },
     });
   }

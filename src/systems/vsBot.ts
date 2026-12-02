@@ -10,6 +10,7 @@ export interface VsOpponentProfile {
   countryFlag: string;
   rating: number;
   leagueBadge: string;
+  equippedCrown?: string;
   moveIntervalMs: number;
 }
 
@@ -44,11 +45,18 @@ export function matchOpponentForRating(
   else if (rating >= 650) moveIntervalMs = 1920;
   else if (rating >= 300) moveIntervalMs = 2220;
 
+  let equippedCrown: string | undefined;
+  if (rating >= 4200) equippedCrown = 'crown_dynasty_diamond';
+  else if (rating >= 3300) equippedCrown = 'crown_double_emperor';
+  else if (rating >= 1800) equippedCrown = 'crown_weekly_champ';
+  else if (rating >= 1200) equippedCrown = 'crown_arena_gladiator';
+
   return {
     name: options?.forcedName ?? pick.name,
     countryFlag: pick.flag,
     rating,
     leagueBadge: league.badge,
+    equippedCrown,
     moveIntervalMs,
   };
 }

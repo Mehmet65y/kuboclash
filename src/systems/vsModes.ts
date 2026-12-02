@@ -137,6 +137,7 @@ export interface LiveVsMatchMeta {
   opponentName: string;
   opponentRating: number;
   opponentCountry: string;
+  opponentCrown?: string;
 }
 
 export interface VsMatchConfig {

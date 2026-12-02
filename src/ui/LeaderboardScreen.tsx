@@ -13,6 +13,7 @@ import { buildLeaderboard, LeaderboardEntry, LeaderboardTab, WEEKLY_PRIZE_TIERS 
 import { multiplayer, PublicLeaderboardProfile } from '../systems/multiplayer';
 import { sound } from '../render/audio';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
+import { RankTagPill } from './components/StudioUI';
 import {
   CheckTickIcon,
   CloseCrossIcon,
@@ -436,6 +437,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             >
               <div className="podium-avatar second">{initials(top2.username)}</div>
               <div className="podium-name">{top2.username}</div>
+              {tab === 'vs' && <RankTagPill league={getLeagueForRating(top2.score)} compact />}
               {isLeaderboardEntryFriend(top2) && (
                 <span className="podium-friend-pill">
                   <CheckTickIcon size={10} color="#86efac" /> Arkadaş
@@ -458,6 +460,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               <div className="podium-name" style={{ color: '#fef08a' }}>
                 {top1.username}
               </div>
+              {tab === 'vs' && <RankTagPill league={getLeagueForRating(top1.score)} compact />}
               {isLeaderboardEntryFriend(top1) && (
                 <span className="podium-friend-pill">
                   <CheckTickIcon size={10} color="#86efac" /> Arkadaş
@@ -477,6 +480,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             >
               <div className="podium-avatar third">{initials(top3.username)}</div>
               <div className="podium-name">{top3.username}</div>
+              {tab === 'vs' && <RankTagPill league={getLeagueForRating(top3.score)} compact />}
               {isLeaderboardEntryFriend(top3) && (
                 <span className="podium-friend-pill">
                   <CheckTickIcon size={10} color="#86efac" /> Arkadaş
@@ -505,8 +509,9 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   <div className="lb-rank-badge tabular-nums">{rank}</div>
                   {vsLeague && <LeagueShieldArt size={22} color={vsLeague.color} tierId={vsLeague.id} />}
                   <div className="lb-user">
-                    <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                       <span>{entry.username}</span>
+                      {vsLeague && <RankTagPill league={vsLeague} compact />}
                       {entry.isSelf && equippedCrown && <CrownArt size={14} color={equippedCrown.color} />}
                       {entry.isSelf && <span className="self-tag-pill">Sen</span>}
                       {isFriend && (
@@ -597,6 +602,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                     <span className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>
                       {resolvedSelectedSummary.username}
                     </span>
+                    <RankTagPill league={resolvedSelectedSummary.league} />
                     <span className="lb-country-pill">{resolvedSelectedSummary.country}</span>
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: resolvedSelectedSummary.league.color, marginTop: 2 }}>

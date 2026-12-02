@@ -154,6 +154,7 @@ const MainGameApp: React.FC = () => {
             opponentName: ev.opponent.username,
             opponentRating: ev.opponent.vsRating,
             opponentCountry: ev.opponent.country,
+            opponentCrown: ev.opponent.equippedCrown,
           },
         });
         setScreen('vs');

@@ -28,6 +28,7 @@ import {
   UsersDuoIcon,
 } from './GameIcons';
 import { ActiveRoomSession } from './RoomWaitingModal';
+import { RankTagPill } from './components/StudioUI';
 
 interface VsLobbyScreenProps {
   profile: PlayerProfile;
@@ -196,15 +197,18 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
         </div>
       </div>
 
-      {/* Interactive Rank Progress Bar -> Opens Full 5-League Roadmap */}
+      {/* Interactive Rank Progress Bar -> Opens Full 8-League Roadmap */}
       <button className="rank-strip-btn" onClick={onOpenRankRoadmap}>
-        <LeagueShieldArt size={32} color={currentLeague.color} />
+        <LeagueShieldArt size={32} color={currentLeague.color} tierId={currentLeague.id} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-            <span className="font-display" style={{ fontSize: 14, fontWeight: 700 }}>
-              {currentLeague.name} • {profile.vsRating} MMR
-            </span>
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <RankTagPill league={currentLeague} crownId={profile.equippedCrown} compact />
+              <span className="font-display" style={{ fontSize: 14, fontWeight: 700 }}>
+                {profile.vsRating.toLocaleString('tr-TR')} MMR
+              </span>
+            </div>
+            <span style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', whiteSpace: 'nowrap' }}>
               Lig Yolu →
             </span>
           </div>
@@ -214,7 +218,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-mid)', marginTop: 3 }}>
             {nextLeague
               ? `${nextLeague.name} için +${Math.max(0, nextLeague.minRating - profile.vsRating)} MMR kaldı (${nextLeague.minRating} MMR)`
-              : 'En yüksek ligdesin — Efsane Ligi!'}
+              : `En yüksek ligdesin — ${currentLeague.name}!`}
           </div>
         </div>
       </button>
@@ -406,10 +410,11 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 const league = getLeagueForRating(room.hostRating);
                 return (
                   <div key={room.code} className="lb-row">
-                    <LeagueShieldArt size={26} color={league.color} />
+                    <LeagueShieldArt size={26} color={league.color} tierId={league.id} />
                     <div className="lb-user">
-                      <div className="lb-name" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div className="lb-name" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                         <span>{room.hostName}</span>
+                        <RankTagPill league={league} compact />
                         <span className="room-code-pill">{room.code}</span>
                       </div>
                       <div className="lb-sub" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>

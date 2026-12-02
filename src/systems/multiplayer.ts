@@ -36,6 +36,7 @@ export interface LiveOpponentInfo {
   username: string;
   country: string;
   vsRating: number;
+  equippedCrown?: string;
 }
 
 export interface MatchFoundPayload {
@@ -304,6 +305,7 @@ class MultiplayerClient {
       vsRating: profile.vsRating,
       vsWins: profile.vsWins,
       vsLossStreak: profile.vsLossStreak ?? 0,
+      equippedCrown: profile.equippedCrown ?? '',
     });
   }
 
