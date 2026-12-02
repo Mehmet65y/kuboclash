@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Film, Music, Pause, Play, RotateCcw, ShieldCheck, Sparkles, Timer, Volume2, VolumeX } from 'lucide-react';
-import { getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
+import { ANIMATION_TOKENS, getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
 import {
   applyAbilityBomb,
   applyRoyalShockRevive,
@@ -34,8 +33,27 @@ import { multiplayer } from '../systems/multiplayer';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
 import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
-import { AnimatedScore, GameButton, StudioModalHeader } from './components/StudioUI';
-import { AbilityIconArt, CrownArt, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+import { GameButton, StudioModalHeader } from './components/StudioUI';
+import {
+  AbilityIconArt,
+  ArrowBackIcon,
+  CrownArt,
+  CrownTierIcon,
+  FilmRewardIcon,
+  LeagueShieldArt,
+  MusicNoteIcon,
+  PauseBarsIcon,
+  PlayArrowIcon,
+  RefreshTrayIcon,
+  ShieldProtectIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+  SparkleMagicIcon,
+  SwordsArt,
+  TimerClockIcon,
+  TrophyArt,
+  VibrateIcon,
+} from './GameIcons';
 
 interface PlayArenaProps {
   mode: GameMode;
@@ -111,6 +129,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [tray, setTray] = useState<Array<Piece | null>>([null, null, null]);
   const [holdPiece, setHoldPiece] = useState<Piece | null>(null);
   const [score, setScore] = useState(0);
+  const [displayScore, setDisplayScore] = useState(0);
+  const displayScoreRef = useRef(0);
+  const [scoreTickActive, setScoreTickActive] = useState(false);
+  const scoreTickTimerRef = useRef<number | null>(null);
   const [streak, setStreak] = useState(0);
   const [streakGraceUsed, setStreakGraceUsed] = useState(0);
   const [phaseBanner, setPhaseBanner] = useState<{
@@ -157,6 +179,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [vsEliminated, setVsEliminated] = useState(false);
   const [vsRescueBanner, setVsRescueBanner] = useState<string | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [hapticsEnabled, setHapticsEnabled] = useState(() => haptics.enabled);
   const [trayBatchSeq, setTrayBatchSeq] = useState(1);
   const [classicRevivesLeft, setClassicRevivesLeft] = useState(1);
   const [classicRevivePrompt, setClassicRevivePrompt] = useState(false);
@@ -586,7 +609,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           color: nextVisual.primary,
         });
         phaseTimerRef.current = window.setTimeout(() => setPhaseBanner(null), 2400);
-        sound.playPhaseShift(nextVisual.tier);
+        sound.playStreakStep(nextVisual.tier);
       }
 
       if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear || breakdown.total >= 60) {
@@ -753,6 +776,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             sound.playLose();
             haptics.heavy();
             setVsEliminated(true);
+            effectSeqRef.current += 1;
+            setEffectEvent({
+              id: effectSeqRef.current,
+              clearedCoords: [],
+              bombExplosions: [],
+              prismChains: [],
+              shake: true,
+              gameOver: true,
+            });
             multiplayer.sendFinish(nextScore, true);
           }
           return true;
@@ -783,6 +815,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             setClassicRevivePrompt(true);
           } else {
             sound.playLose();
+            effectSeqRef.current += 1;
+            setEffectEvent({
+              id: effectSeqRef.current,
+              clearedCoords: [],
+              bombExplosions: [],
+              prismChains: [],
+              shake: true,
+              gameOver: true,
+            });
             const earnedTrophies = calculateClassicTrophies(nextScore);
             const isNewRecord = nextScore > previousBestRef.current && nextScore > 0;
             setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
@@ -790,6 +831,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           }
         } else {
           sound.playLose();
+          effectSeqRef.current += 1;
+          setEffectEvent({
+            id: effectSeqRef.current,
+            clearedCoords: [],
+            bombExplosions: [],
+            prismChains: [],
+            shake: true,
+            gameOver: true,
+          });
           setEndState({ kind: 'adventure_lose' });
         }
       }
@@ -1037,6 +1087,58 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     return () => window.removeEventListener('kuboclash:hardware-back', onHwBack);
   }, [handleHeaderBack]);
 
+  // Smooth easeOutCubic score roll-up (240-320ms) + scoreTick vertical pulse class trigger
+  useEffect(() => {
+    const startVal = displayScoreRef.current;
+    if (startVal === score) return;
+    if (score === 0) {
+      displayScoreRef.current = 0;
+      setDisplayScore(0);
+      setScoreTickActive(false);
+      return;
+    }
+
+    const delta = Math.abs(score - startVal);
+    const duration = delta >= 220 ? 320 : ANIMATION_TOKENS.scoreTick.durationMs;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    setScoreTickActive(false);
+    const tickPulseId = window.requestAnimationFrame(() => {
+      setScoreTickActive(true);
+    });
+    if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
+    scoreTickTimerRef.current = window.setTimeout(() => {
+      setScoreTickActive(false);
+    }, ANIMATION_TOKENS.scoreTick.durationMs);
+
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const nextVal = Math.round(startVal + (score - startVal) * eased);
+      displayScoreRef.current = nextVal;
+      setDisplayScore(nextVal);
+      if (t < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        displayScoreRef.current = score;
+        setDisplayScore(score);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.cancelAnimationFrame(tickPulseId);
+    };
+  }, [score]);
+
+  useEffect(() => {
+    return () => {
+      if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
+    };
+  }, []);
+
   const trialOwned = trialThemeId ? profile.unlockedThemes.includes(trialThemeId) : false;
   const activePhase = getStreakTierVisual(streak);
   const graceTotal = COMBO_GRACE_MOVES + 1;
@@ -1085,6 +1187,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     setClassicRevivePrompt(false);
     setClassicRevivesLeft(0);
     sound.playLose();
+    effectSeqRef.current += 1;
+    setEffectEvent({
+      id: effectSeqRef.current,
+      clearedCoords: [],
+      bombExplosions: [],
+      prismChains: [],
+      shake: true,
+      gameOver: true,
+    });
     const earnedTrophies = calculateClassicTrophies(score);
     const isNewRecord = score > previousBestRef.current && score > 0;
     setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
@@ -1154,7 +1265,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       {/* Game Header */}
       <div className="game-header">
         <button className="circle-btn" onClick={handleHeaderBack} aria-label="Geri">
-          <ArrowLeft size={18} />
+          <ArrowBackIcon size={20} />
         </button>
 
         <div className="score-stack">
@@ -1168,27 +1279,30 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     ? `BÖLÜM ${level?.id}`
                     : 'SKOR'}
             </div>
-            <AnimatedScore className="score-value" value={score} />
+            <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
+              {displayScore.toLocaleString('tr-TR')}
+            </div>
           </div>
 
           {mode === 'classic' && !isTrialMode && (
             <div className={`score-box ${recordLivePassed ? 'record-live-gold' : ''}`}>
               <div className="score-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                {recordLivePassed && <CrownArt size={11} color="#facc15" />}
+                {recordLivePassed && <CrownTierIcon size={12} color="#facc15" />}
                 {recordLivePassed ? 'YENİ REKOR' : 'REKOR'}
               </div>
-              <AnimatedScore
-                className="score-value"
+              <div
+                className={`score-value tabular-nums ${recordLivePassed && scoreTickActive ? 'is-ticking' : ''}`}
                 style={{ fontSize: 20, color: recordLivePassed ? '#fef08a' : '#fde047' }}
-                value={Math.max(profile.bestClassicScore, score)}
-              />
+              >
+                {Math.max(profile.bestClassicScore, displayScore).toLocaleString('tr-TR')}
+              </div>
             </div>
           )}
 
           {streak >= 2 && (
             <div key={streak} className={`combo-chip ${getStreakTierVisual(streak).hudClass}`}>
               <span>SERİ {streak}</span>
-              <span className="combo-mult-tag">×{getStreakMultiplier(streak)}</span>
+              <span className="combo-mult-tag tabular-nums">×{getStreakMultiplier(streak)}</span>
             </div>
           )}
 
@@ -1211,7 +1325,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               title="Duraklat &amp; Ayarlar"
               aria-label="Duraklat"
             >
-              <Pause size={18} />
+              <PauseBarsIcon size={18} />
             </button>
           )}
         </div>
@@ -1219,7 +1333,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       {/* Adventure Goals */}
       {mode === 'adventure' && level && (
-        <div className="goal-strip">
+        <div className="goal-strip tabular-nums">
           <span className={`goal-pill ${score >= level.targetScore ? 'met' : ''}`}>
             Skor {score}/{level.targetScore}
           </span>
@@ -1239,7 +1353,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         <div className="vs-hud">
           <div className="vs-top-row">
             <span className="vs-fair-pill">
-              <ShieldCheck size={13} />
+              <ShieldProtectIcon size={14} />
               {activeRoomMode === 'private_room'
                 ? 'Gizli Oda'
                 : activeRoomMode === 'public_room'
@@ -1255,7 +1369,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               </span>
             )}
             <div className={`vs-timer-badge ${vsRemaining > 25 ? 'safe' : ''}`}>
-              <Timer size={14} />
+              <TimerClockIcon size={14} />
               {vsRemaining}sn
             </div>
           </div>
@@ -1329,7 +1443,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         <div className={`streak-meter-strip phase-${activePhase.tier}`}>
           <div className="streak-meter-left">
             <span className="streak-phase-pill" style={{ background: activePhase.primary }}>
-              {activePhase.tier >= 2 ? `FAZ ${activePhase.tier}` : 'SERİ'}
+              {activePhase.tier >= 2 ? `ALEV ${activePhase.tier}` : 'SERİ'}
             </span>
             <span className="streak-phase-name">{activePhase.phaseName}</span>
           </div>
@@ -1461,19 +1575,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
-      {/* Floating Dragged Piece (Scaled up + Touch Finger Lift Offset) */}
-      {drag && (
-        <div
-          className="drag-overlay lifted"
-          style={{
-            left: drag.pointerX,
-            top: drag.pointerY - (drag.isTouch ? SPACING_TOKENS.touchLiftOffsetPx : 0),
-            transform: `translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
-          }}
-        >
-          <PieceMini piece={drag.piece} skin={skin} cellSize={boardCellEstimate} />
-        </div>
-      )}
+      {/* Floating Dragged Piece (Scaled up + Touch Finger Lift Offset, GPU translate3d) */}
+      {drag && (() => {
+        const dragX = drag.pointerX;
+        const dragY = drag.pointerY - (drag.isTouch ? SPACING_TOKENS.touchLiftOffsetPx : 0);
+        return (
+          <div
+            className="drag-overlay lifted"
+            style={{
+              left: 0,
+              top: 0,
+              transform: `translate3d(${dragX}px, ${dragY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
+            }}
+          >
+            <PieceMini piece={drag.piece} skin={skin} cellSize={boardCellEstimate} />
+          </div>
+        );
+      })()}
 
       {/* Pause & Settings Modal (Classic / Adventure / Trial) */}
       {pauseOpen && mode !== 'vs' && !endState && (
@@ -1482,7 +1600,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <StudioModalHeader
               title={
                 <>
-                  <Pause size={18} /> Oyun Duraklatıldı
+                  <PauseBarsIcon size={18} /> Oyun Duraklatıldı
                 </>
               }
               onClose={() => setPauseOpen(false)}
@@ -1491,13 +1609,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div className="modal-stats">
               <div className="modal-stat-box">
                 <div className="score-label">MEVCUT SKOR</div>
-                <div className="font-display" style={{ fontSize: 22, marginTop: 2, color: '#1d4ed8' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 22, marginTop: 2, color: '#1d4ed8' }}>
                   {score.toLocaleString('tr-TR')}
                 </div>
               </div>
               <div className="modal-stat-box">
                 <div className="score-label">{mode === 'adventure' ? `BÖLÜM ${level?.id}` : 'REKOR'}</div>
-                <div className="font-display" style={{ fontSize: 22, marginTop: 2, color: '#b45309' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 22, marginTop: 2, color: '#b45309' }}>
                   {mode === 'adventure'
                     ? `${linesTotal}/${level?.targetLines ?? 0} Hat`
                     : Math.max(profile.bestClassicScore, score).toLocaleString('tr-TR')}
@@ -1505,61 +1623,98 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, width: '100%' }}>
+            <div className="pause-settings-grid">
               {onToggleSound && (
-                <GameButton
-                  variant="slate"
-                  style={{ flex: 1, fontSize: 13 }}
-                  onClick={onToggleSound}
+                <button
+                  type="button"
+                  className={`pause-toggle-btn ${profile.soundEnabled ? 'on' : 'off'}`}
+                  onClick={() => {
+                    sound.playClick();
+                    onToggleSound();
+                  }}
                 >
-                  {profile.soundEnabled ? <Volume2 size={16} color="#15803d" /> : <VolumeX size={16} color="#b91c1c" />}
-                  Ses: {profile.soundEnabled ? 'Açık' : 'Kapalı'}
-                </GameButton>
+                  <span className="pause-toggle-left">
+                    {profile.soundEnabled ? <SoundOnIcon size={18} color="#1d4ed8" /> : <SoundOffIcon size={18} color="#94a3b8" />}
+                    <span>Ses Efektleri</span>
+                  </span>
+                  <span className={`pause-toggle-pill ${profile.soundEnabled ? 'on' : 'off'}`}>
+                    {profile.soundEnabled ? 'Açık' : 'Kapalı'}
+                  </span>
+                </button>
               )}
+
               {onToggleMusic && (
-                <GameButton
-                  variant="slate"
-                  style={{ flex: 1, fontSize: 13 }}
-                  onClick={onToggleMusic}
+                <button
+                  type="button"
+                  className={`pause-toggle-btn ${(profile.musicEnabled ?? true) ? 'on' : 'off'}`}
+                  onClick={() => {
+                    sound.playClick();
+                    onToggleMusic();
+                  }}
                 >
-                  <Music size={16} color={profile.musicEnabled ?? true ? '#1d4ed8' : '#64748b'} />
-                  Müzik: {profile.musicEnabled ?? true ? 'Açık' : 'Kapalı'}
-                </GameButton>
+                  <span className="pause-toggle-left">
+                    <MusicNoteIcon size={18} color={(profile.musicEnabled ?? true) ? '#f59e0b' : '#94a3b8'} />
+                    <span>Müzik</span>
+                  </span>
+                  <span className={`pause-toggle-pill ${(profile.musicEnabled ?? true) ? 'on' : 'off'}`}>
+                    {(profile.musicEnabled ?? true) ? 'Açık' : 'Kapalı'}
+                  </span>
+                </button>
               )}
+
+              <button
+                type="button"
+                className={`pause-toggle-btn ${hapticsEnabled ? 'on' : 'off'}`}
+                onClick={() => {
+                  const next = !hapticsEnabled;
+                  haptics.enabled = next;
+                  setHapticsEnabled(next);
+                  sound.playClick();
+                  if (next) void haptics.light();
+                }}
+              >
+                <span className="pause-toggle-left">
+                  <VibrateIcon size={18} color={hapticsEnabled ? '#2563eb' : '#94a3b8'} />
+                  <span>Titreşim</span>
+                </span>
+                <span className={`pause-toggle-pill ${hapticsEnabled ? 'on' : 'off'}`}>
+                  {hapticsEnabled ? 'Açık' : 'Kapalı'}
+                </span>
+              </button>
             </div>
 
             <GameButton
               variant="green"
-              style={{ width: '100%', padding: '13px 18px', fontSize: 16 }}
+              style={{ width: '100%', padding: '14px 18px', fontSize: 17 }}
               onClick={() => {
                 sound.playClick();
                 setPauseOpen(false);
               }}
             >
-              <Play size={18} /> Oyuna Devam Et
+              <PlayArrowIcon size={19} color="#f8fafc" /> Devam Et
             </GameButton>
 
             <div style={{ display: 'flex', gap: 10, width: '100%' }}>
               <GameButton
                 variant="blue"
-                style={{ flex: 1, fontSize: 14 }}
+                style={{ flex: 1, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
                   initSession(false);
                 }}
               >
-                <RotateCcw size={15} /> Yeniden Başlat
+                <RefreshTrayIcon size={16} /> Yeniden Başlat
               </GameButton>
               <GameButton
                 variant="slate"
-                style={{ flex: 1, fontSize: 14 }}
+                style={{ flex: 1, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
                   setPauseOpen(false);
                   onBack();
                 }}
               >
-                Ana Menü
+                Ana Menüye Dön
               </GameButton>
             </div>
           </div>
@@ -1756,7 +1911,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     }
                   }}
                 >
-                  <Film size={16} />
+                  <FilmRewardIcon size={17} />
                   {reviveBusy ? 'Hazırlanıyor...' : `Ücretsiz Kurtar (Video • ${remainingAds} Hak)`}
                 </GameButton>
               )}
@@ -1772,7 +1927,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     }
                   }}
                 >
-                  <Sparkles size={15} />
+                  <SparkleMagicIcon size={16} />
                   {CLASSIC_REVIVE_COST} <TrophyArt size={15} /> ile Kurtar
                 </GameButton>
               )}
@@ -1796,19 +1951,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           <div className="modal-card modal-enter">
             {endState.kind === 'classic_over' && endState.isNewRecord && (
               <div className="new-record-ribbon">
-                <CrownArt size={15} color="#451a03" /> YENİ REKOR!
+                <CrownTierIcon size={16} color="#451a03" /> YENİ REKOR!
               </div>
             )}
             {endState.kind === 'adventure_win' || (endState.kind === 'classic_over' && endState.isNewRecord) ? (
-              <CrownArt size={50} color="#FACC15" />
+              <div className="end-hero-crest gold">
+                <CrownTierIcon size={54} color="#FACC15" />
+              </div>
             ) : (
-              <TrophyArt size={46} />
+              <div className="end-hero-crest">
+                <TrophyArt size={48} />
+              </div>
             )}
             <h2 className="font-display" style={{ margin: 0, fontSize: 25 }}>
               {endState.kind === 'adventure_win'
                 ? `Bölüm ${level?.id} Tamamlandı!`
                 : endState.kind === 'classic_over' && endState.isNewRecord
-                  ? 'Harika Performans!'
+                  ? 'Yeni Rekor Kırdın!'
                   : 'Hamle Kalmadı!'}
             </h2>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 600 }}>
@@ -1822,48 +1981,62 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div className="modal-stats">
               <div className="modal-stat-box">
                 <div className="score-label">SKOR</div>
-                <div className="font-display" style={{ fontSize: 24, marginTop: 4, color: '#1d4ed8' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 24, marginTop: 4, color: '#1d4ed8' }}>
                   {score.toLocaleString('tr-TR')}
                 </div>
               </div>
               <div className="modal-stat-box">
-                <div className="score-label">KUPA</div>
-                <div
-                  className="font-display"
-                  style={{
-                    fontSize: 24,
-                    color: '#b45309',
-                    marginTop: 4,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                >
-                  +{endState.kind === 'adventure_lose' ? 0 : endState.earnedTrophies} <TrophyArt size={20} />
+                <div className="score-label">
+                  {endState.kind === 'classic_over' ? 'REKOR' : 'KUPA'}
                 </div>
+                {endState.kind === 'classic_over' ? (
+                  <div className="font-display tabular-nums" style={{ fontSize: 24, marginTop: 4, color: '#b45309' }}>
+                    {Math.max(profile.bestClassicScore, score).toLocaleString('tr-TR')}
+                  </div>
+                ) : (
+                  <div
+                    className="font-display tabular-nums"
+                    style={{
+                      fontSize: 24,
+                      color: '#b45309',
+                      marginTop: 4,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    +{endState.kind === 'adventure_lose' ? 0 : endState.earnedTrophies} <TrophyArt size={20} />
+                  </div>
+                )}
               </div>
             </div>
 
+            {endState.kind === 'classic_over' && endState.earnedTrophies > 0 && (
+              <div className="end-trophy-chip tabular-nums">
+                <TrophyArt size={15} /> +{endState.earnedTrophies} Kupa Kazanıldı
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 10, width: '100%' }}>
-              <button className="btn-game btn-slate" style={{ flex: 1 }} onClick={onBack}>
-                Ana Sayfa
-              </button>
+              <GameButton variant="slate" style={{ flex: 1 }} onClick={onBack}>
+                Ana Menü
+              </GameButton>
               {endState.kind === 'adventure_win' && level && level.id < 8 && onNextLevel ? (
-                <button
-                  className="btn-game btn-green"
-                  style={{ flex: 1.3, padding: '12px 14px', fontSize: 15 }}
+                <GameButton
+                  variant="green"
+                  style={{ flex: 1.35, padding: '12px 14px', fontSize: 15 }}
                   onClick={() => onNextLevel(level.id + 1)}
                 >
-                  Sonraki Bölüm →
-                </button>
+                  <PlayArrowIcon size={16} color="#f8fafc" /> Sonraki Bölüm
+                </GameButton>
               ) : (
-                <button
-                  className="btn-game btn-blue"
-                  style={{ flex: 1.3 }}
+                <GameButton
+                  variant={endState.kind === 'classic_over' && endState.isNewRecord ? 'gold' : 'green'}
+                  style={{ flex: 1.35, padding: '12px 14px', fontSize: 16 }}
                   onClick={() => initSession(false)}
                 >
-                  Tekrar Oyna
-                </button>
+                  <RefreshTrayIcon size={17} /> Tekrar Oyna
+                </GameButton>
               )}
             </div>
           </div>

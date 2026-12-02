@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Home, Maximize2, Music, Play, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
 import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
@@ -13,7 +12,20 @@ import { claimRewardedAd, getRemainingRewardedAds, RewardedAdPlacement } from '.
 import { StoreBundle, TL_STORE_BUNDLES } from '../systems/storeBundles';
 import { BLOCK_SKINS, BlockSkinStyle, GAME_THEMES, getThemeById } from '../systems/themes';
 import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
-import { CrownArt, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+import {
+  CloseCrossIcon,
+  CrownArt,
+  HomeGameIcon,
+  LeagueShieldArt,
+  MaximizeWindowIcon,
+  MusicNoteIcon,
+  PlayArrowIcon,
+  ShopBagGameIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+  SwordsArt,
+  TrophyArt,
+} from './GameIcons';
 import { HomeScreen } from './HomeScreen';
 import { LeaderboardScreen } from './LeaderboardScreen';
 import { PlayArena } from './PlayArena';
@@ -21,9 +33,16 @@ import { ProfileModal, ProfileTab } from './ProfileModal';
 import { RankRoadmapModal } from './RankRoadmapModal';
 import { ActiveRoomSession, RoomWaitingModal } from './RoomWaitingModal';
 import { ShopScreen, ShopTab } from './ShopScreen';
+import { StylePreviewScene } from './StylePreviewScene';
 import { VsLobbyScreen } from './VsLobbyScreen';
 
 type Screen = 'home' | 'vs_lobby' | 'leaderboard' | 'shop' | 'classic' | 'adventure' | 'vs' | 'theme_trial';
+
+const isStylePreviewRequested = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('preview') === 'style' || window.location.hash === '#style-preview';
+};
 
 const AMBIENT_SEEDS = Array.from({ length: 14 }, (_, i) => ({
   left: `${(i * 19 + 7) % 94}%`,
@@ -32,7 +51,7 @@ const AMBIENT_SEEDS = Array.from({ length: 14 }, (_, i) => ({
   delay: `${(i * 0.65).toFixed(2)}s`,
 }));
 
-export const App: React.FC = () => {
+const MainGameApp: React.FC = () => {
   const [initialLoad] = useState(() => loadProfile());
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     return evaluateAchievements(initialLoad.profile).nextProfile;
@@ -620,7 +639,7 @@ export const App: React.FC = () => {
                   <div style={{ fontSize: 10, fontWeight: 800, color: '#fde047', textTransform: 'uppercase' }}>
                     {incomingInvite.isPrivate ? 'Gizli Oda Daveti' : '1v1 VS Oda Daveti'} • {incomingInvite.roomCode}
                   </div>
-                  <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#ffffff' }}>
+                  <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)' }}>
                     {incomingInvite.from.username} seni düelloya çağırdı!
                   </div>
                   <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700 }}>
@@ -681,7 +700,7 @@ export const App: React.FC = () => {
                   aria-label="Müziği Aç/Kapat"
                   title={profile.musicEnabled ?? true ? 'Müzik Açık' : 'Müzik Kapalı'}
                 >
-                  <Music size={16} />
+                  <MusicNoteIcon size={18} color={profile.musicEnabled ?? true ? '#FDE047' : '#CBD5E1'} />
                 </button>
                 <button
                   className={`circle-btn ${profile.soundEnabled ? '' : 'muted'}`}
@@ -689,31 +708,24 @@ export const App: React.FC = () => {
                   aria-label="Sesi Aç/Kapat"
                   title={profile.soundEnabled ? 'Ses Açık' : 'Ses Kapalı'}
                 >
-                  {profile.soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+                  {profile.soundEnabled ? <SoundOnIcon size={18} /> : <SoundOffIcon size={18} />}
                 </button>
               </div>
             </header>
           )}
 
           {!isInGame && activeRoom && !roomModalOpen && (
-            <div
-              className={`room-waiting-bar ${activeRoom.guest ? 'ready' : ''}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                sound.playClick();
-                setRoomModalOpen(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
+            <div className={`room-waiting-bar ${activeRoom.guest ? 'ready' : ''}`}>
+              <button
+                type="button"
+                className="room-waiting-trigger"
+                onClick={() => {
+                  sound.playClick();
                   setRoomModalOpen(true);
-                }
-              }}
-            >
-              <div className="room-bar-main">
+                }}
+              >
                 <span className={`room-radar-dot ${activeRoom.guest ? 'ready' : ''}`} />
-                <div style={{ minWidth: 0 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="room-bar-title">
                     {activeRoom.role === 'host'
                       ? activeRoom.guest
@@ -727,18 +739,20 @@ export const App: React.FC = () => {
                     {activeRoom.guest ? 'Başlatmaya hazır' : 'Açmak için dokun'}
                   </div>
                 </div>
-              </div>
-              <div className="room-bar-actions" onClick={(e) => e.stopPropagation()}>
+              </button>
+              <div className="room-bar-actions">
                 {activeRoom.role === 'host' && activeRoom.guest ? (
                   <button
+                    type="button"
                     className="btn-game btn-gold"
                     style={{ padding: '6px 10px', fontSize: 11, borderRadius: 10 }}
                     onClick={handleStartLiveRoomMatch}
                   >
-                    <Play size={12} /> Başlat
+                    <PlayArrowIcon size={13} color="#451a03" /> Başlat
                   </button>
                 ) : (
                   <button
+                    type="button"
                     className="btn-game btn-slate"
                     style={{ padding: '6px 9px', fontSize: 11, borderRadius: 10 }}
                     onClick={() => {
@@ -746,113 +760,118 @@ export const App: React.FC = () => {
                       setRoomModalOpen(true);
                     }}
                   >
-                    <Maximize2 size={12} /> Aç
+                    <MaximizeWindowIcon size={13} color="#111e42" /> Aç
                   </button>
                 )}
                 <button
+                  type="button"
                   className="room-close-mini"
                   onClick={handleCancelActiveRoom}
                   title={activeRoom.role === 'host' ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
                   aria-label="Odayı Kapat"
                 >
-                  <X size={13} />
+                  <CloseCrossIcon size={14} />
                 </button>
               </div>
             </div>
           )}
 
-          {screen === 'home' && (
-            <HomeScreen
-              profile={profile}
-              onStartClassic={() => {
-                sound.playClick();
-                setScreen('classic');
-              }}
-              onStartVs={() => {
-                sound.playClick();
-                setScreen('vs_lobby');
-              }}
-              onStartLevel={(lvlId) => {
-                sound.playClick();
-                setAdventureLevelId(lvlId);
-                setScreen('adventure');
-              }}
-              onOpenLeaderboard={() => setScreen('leaderboard')}
-              onOpenRankRoadmap={() => {
-                sound.playClick();
-                setRankModalOpen(true);
-              }}
-              onOpenShop={() => {
-                setShopTab('themes');
-                setScreen('shop');
-              }}
-            />
-          )}
+          {!isInGame && (
+            <div key={screen} className="screen-stage">
+              {screen === 'home' && (
+                <HomeScreen
+                  profile={profile}
+                  onStartClassic={() => {
+                    sound.playClick();
+                    setScreen('classic');
+                  }}
+                  onStartVs={() => {
+                    sound.playClick();
+                    setScreen('vs_lobby');
+                  }}
+                  onStartLevel={(lvlId) => {
+                    sound.playClick();
+                    setAdventureLevelId(lvlId);
+                    setScreen('adventure');
+                  }}
+                  onOpenLeaderboard={() => setScreen('leaderboard')}
+                  onOpenRankRoadmap={() => {
+                    sound.playClick();
+                    setRankModalOpen(true);
+                  }}
+                  onOpenShop={() => {
+                    setShopTab('themes');
+                    setScreen('shop');
+                  }}
+                />
+              )}
 
-          {screen === 'vs_lobby' && (
-            <VsLobbyScreen
-              profile={profile}
-              activeRoom={activeRoom}
-              onOpenRoomModal={() => {
-                sound.playClick();
-                setRoomModalOpen(true);
-              }}
-              onCancelActiveRoom={handleCancelActiveRoom}
-              onStartMatch={(cfg) => {
-                sound.playClick();
-                setVsMatchConfig(cfg);
-                setScreen('vs');
-              }}
-              onOpenFriends={() => {
-                setProfileInitialTab('friends');
-                setProfileModalOpen(true);
-              }}
-              onOpenRankRoadmap={() => {
-                sound.playClick();
-                setRankModalOpen(true);
-              }}
-              onShowToast={showToast}
-            />
-          )}
+              {screen === 'vs_lobby' && (
+                <VsLobbyScreen
+                  profile={profile}
+                  activeRoom={activeRoom}
+                  onOpenRoomModal={() => {
+                    sound.playClick();
+                    setRoomModalOpen(true);
+                  }}
+                  onCancelActiveRoom={handleCancelActiveRoom}
+                  onStartMatch={(cfg) => {
+                    sound.playClick();
+                    setVsMatchConfig(cfg);
+                    setScreen('vs');
+                  }}
+                  onOpenFriends={() => {
+                    setProfileInitialTab('friends');
+                    setProfileModalOpen(true);
+                  }}
+                  onOpenRankRoadmap={() => {
+                    sound.playClick();
+                    setRankModalOpen(true);
+                  }}
+                  onShowToast={showToast}
+                />
+              )}
 
-          {screen === 'leaderboard' && (
-            <LeaderboardScreen
-              profile={profile}
-              onStartVs={() => {
-                sound.playClick();
-                setScreen('vs_lobby');
-              }}
-              onOpenRankRoadmap={() => {
-                sound.playClick();
-                setRankModalOpen(true);
-              }}
-              onOpenProfileCrowns={() => {
-                setProfileInitialTab('crowns');
-                setProfileModalOpen(true);
-              }}
-            />
-          )}
+              {screen === 'leaderboard' && (
+                <LeaderboardScreen
+                  profile={profile}
+                  onStartVs={() => {
+                    sound.playClick();
+                    setScreen('vs_lobby');
+                  }}
+                  onOpenRankRoadmap={() => {
+                    sound.playClick();
+                    setRankModalOpen(true);
+                  }}
+                  onOpenProfileCrowns={() => {
+                    setProfileInitialTab('crowns');
+                    setProfileModalOpen(true);
+                  }}
+                />
+              )}
 
-          {screen === 'shop' && (
-            <ShopScreen
-              profile={profile}
-              initialTab={shopTab}
-              onTabChange={setShopTab}
-              onBuyOrEquipTheme={handleBuyOrEquipTheme}
-              onBuyOrEquipSkin={handleBuyOrEquipSkin}
-              onBuyAbility={handleBuyAbility}
-              onPurchaseBundle={handlePurchaseBundle}
-              onRestorePurchases={handleRestorePurchases}
-              onClaimRewardedAd={handleClaimRewardedAd}
-              billingMode={billingMode}
-              billingBusy={billingBusy}
-              remainingAds={remainingAds}
-              onTryTheme={(tId) => {
-                sound.playClick();
-                setTrialThemeId(tId);
-                setScreen('theme_trial');
-              }}
-            />
+              {screen === 'shop' && (
+                <ShopScreen
+                  profile={profile}
+                  initialTab={shopTab}
+                  onTabChange={setShopTab}
+                  onBuyOrEquipTheme={handleBuyOrEquipTheme}
+                  onBuyOrEquipSkin={handleBuyOrEquipSkin}
+                  onBuyAbility={handleBuyAbility}
+                  onPurchaseBundle={handlePurchaseBundle}
+                  onRestorePurchases={handleRestorePurchases}
+                  onClaimRewardedAd={handleClaimRewardedAd}
+                  billingMode={billingMode}
+                  billingBusy={billingBusy}
+                  remainingAds={remainingAds}
+                  onTryTheme={(tId) => {
+                    sound.playClick();
+                    setTrialThemeId(tId);
+                    setScreen('theme_trial');
+                  }}
+                />
+              )}
+            </div>
           )}
 
           {isInGame && (
@@ -913,8 +932,10 @@ export const App: React.FC = () => {
                 setScreen('home');
               }}
             >
-              <Home size={20} />
-              Arena
+              <span className="nav-icon-wrap">
+                <HomeGameIcon size={22} color={screen === 'home' ? '#38BDF8' : '#93C5FD'} />
+              </span>
+              <span className="nav-label">Ana Menü</span>
             </button>
             <button
               className={`nav-item ${screen === 'vs_lobby' ? 'active' : ''}`}
@@ -923,8 +944,10 @@ export const App: React.FC = () => {
                 setScreen('vs_lobby');
               }}
             >
-              <SwordsArt size={20} />
-              1v1 VS
+              <span className="nav-icon-wrap">
+                <SwordsArt size={22} />
+              </span>
+              <span className="nav-label">1v1 VS</span>
             </button>
             <button
               className={`nav-item ${screen === 'leaderboard' ? 'active' : ''}`}
@@ -933,8 +956,10 @@ export const App: React.FC = () => {
                 setScreen('leaderboard');
               }}
             >
-              <TrophyArt size={20} />
-              Sıralama
+              <span className="nav-icon-wrap">
+                <TrophyArt size={22} />
+              </span>
+              <span className="nav-label">Sıralama</span>
             </button>
             <button
               className={`nav-item ${screen === 'shop' ? 'active' : ''}`}
@@ -944,8 +969,10 @@ export const App: React.FC = () => {
                 setScreen('shop');
               }}
             >
-              <ShoppingBag size={20} />
-              Mağaza
+              <span className="nav-icon-wrap">
+                <ShopBagGameIcon size={22} color={screen === 'shop' ? '#38BDF8' : '#93C5FD'} />
+              </span>
+              <span className="nav-label">Mağaza</span>
             </button>
           </nav>
         )}
@@ -1004,4 +1031,11 @@ export const App: React.FC = () => {
       </div>
     </div>
   );
+};
+
+export const App: React.FC = () => {
+  if (isStylePreviewRequested()) {
+    return <StylePreviewScene />;
+  }
+  return <MainGameApp />;
 };

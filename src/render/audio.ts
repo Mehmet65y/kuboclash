@@ -222,9 +222,9 @@ class SoundEngine {
       try {
         const comp = this.ctx.createDynamicsCompressor();
         comp.threshold.setValueAtTime(-12, this.ctx.currentTime);
-        comp.knee.setValueAtTime(10, this.ctx.currentTime);
-        comp.ratio.setValueAtTime(4, this.ctx.currentTime);
-        comp.attack.setValueAtTime(0.003, this.ctx.currentTime);
+        comp.knee.setValueAtTime(8, this.ctx.currentTime);
+        comp.ratio.setValueAtTime(6, this.ctx.currentTime);
+        comp.attack.setValueAtTime(0.002, this.ctx.currentTime);
         comp.release.setValueAtTime(0.14, this.ctx.currentTime);
         comp.connect(this.ctx.destination);
         this.masterLimiter = comp;
@@ -423,35 +423,87 @@ class SoundEngine {
     this.playTone(96, 0.065, 'sine', 0.085, 0, 48);
   }
 
-  public playClear(linesCleared: number, streak: number) {
-    // Percussive shatter burst + low punch + rising harmonic Block Blast chime
-    this.playNoiseTransient('highpass', 1650, 1.2, 0.055, 0.08);
-    this.playTone(125, 0.11, 'sine', 0.11, 0, 52);
+  public playLineWave(linesCleared = 1, combo = 1) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
 
+    // Sweeping filtered shimmer synced to the 90ms flash -> 19ms/cell directional wave
+    const startDelay = 0.068;
+    const sweepDuration = Math.min(0.22, 0.12 + linesCleared * 0.028);
+    const now = ctx.currentTime + startDelay;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const baseHz = Math.min(2600, 920 + combo * 140);
+    filter.frequency.setValueAtTime(baseHz, now);
+    filter.frequency.exponentialRampToValueAtTime(Math.min(4400, baseHz * 1.9), now + sweepDuration);
+    filter.Q.setValueAtTime(2.6, now);
+
+    const gain = ctx.createGain();
+    const peak = Math.min(0.075, 0.042 + linesCleared * 0.008);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.022);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + sweepDuration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.getOutputNode(ctx));
+    src.start(now);
+    src.stop(now + sweepDuration + 0.015);
+  }
+
+  public playClear(linesCleared: number, combo: number) {
+    const safeCombo = Math.max(1, combo);
+    const safeLines = Math.max(1, linesCleared);
+
+    // 1) Instant 0ms crack/crystal transient synced with cellFlash (90ms) + punchy low end
+    this.playNoiseTransient('highpass', 1750, 1.3, 0.052, 0.078, 0);
+    this.playTone(130, 0.115, 'sine', 0.115, 0, 50);
+
+    // 2) Directional wave shimmer sweep matching row/col break progression
+    this.playLineWave(safeLines, safeCombo);
+
+    // 3) Combo-scaled rising pentatonic harmonic bell & golden upper shimmer (3+ combo)
     const royalScale = [
       523.25, 587.33, 659.25, 783.99, 880.0,
       1046.5, 1174.66, 1318.51, 1567.98, 1760.0,
       2093.0, 2349.32,
     ];
-    const startIdx = Math.min(royalScale.length - 2, Math.max(0, streak - 1));
-    const notes = Math.min(5, linesCleared + (streak >= 3 ? 2 : 1));
+    const startIdx = Math.min(royalScale.length - 3, Math.max(0, safeCombo - 1));
+    const notes = Math.min(5, safeLines + (safeCombo >= 3 ? 2 : 1));
+    const stepDelay = 0.038;
+
     for (let i = 0; i < notes; i++) {
       const f = royalScale[Math.min(royalScale.length - 1, startIdx + i)];
-      this.playTone(f, 0.21, 'triangle', 0.135, i * 0.042, f * 1.06);
-      if (streak >= 2 && i >= notes - 2) {
+      const delay = 0.024 + i * stepDelay;
+      this.playTone(f, 0.21, 'triangle', 0.125, delay, f * 1.045);
+
+      if (safeCombo >= 2 && i >= notes - 2) {
         this.playTone(
           Math.min(3520, f * 1.5),
           0.24,
           'sine',
-          Math.min(0.1, 0.045 + streak * 0.008),
-          i * 0.042 + 0.016,
-          Math.min(3720, f * 1.58)
+          Math.min(0.095, 0.045 + safeCombo * 0.007),
+          delay + 0.014,
+          Math.min(3720, f * 1.56)
         );
       }
     }
-    if (streak >= 5) {
-      const topFreq = Math.min(2637, royalScale[Math.min(royalScale.length - 1, startIdx + 1)] * 1.5);
-      this.playTone(topFreq, 0.3, 'sine', 0.085, 0.11, topFreq * 1.2);
+
+    // Warm golden brass/bell upper harmonic bloom for 3+ combo or 3+ multi-line clears
+    if (safeCombo >= 3 || safeLines >= 3) {
+      const rootFreq = royalScale[Math.min(royalScale.length - 1, startIdx + 1)];
+      this.playTone(rootFreq * 0.5, 0.26, 'triangle', 0.075, 0.06, rootFreq * 0.505);
+      this.playTone(
+        Math.min(2637, rootFreq * 2),
+        0.28,
+        'sine',
+        Math.min(0.085, 0.05 + safeCombo * 0.006),
+        0.095,
+        Math.min(2793, rootFreq * 2.06)
+      );
     }
   }
 
@@ -470,13 +522,18 @@ class SoundEngine {
     });
   }
 
-  public playPhaseShift(phaseTier: number) {
+  public playStreakStep(tier: number) {
     const chords = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-    const count = Math.min(chords.length, 2 + phaseTier);
+    const count = Math.min(chords.length, 2 + Math.max(1, tier));
     for (let i = 0; i < count; i++) {
-      this.playTone(chords[i], 0.28, 'triangle', 0.11, i * 0.045, chords[i] * 1.04);
-      this.playTone(chords[i] * 2, 0.24, 'sine', 0.055, i * 0.045 + 0.02);
+      const delay = i * 0.044;
+      this.playTone(chords[i], 0.27, 'triangle', 0.105, delay, chords[i] * 1.035);
+      this.playTone(chords[i] * 2, 0.22, 'sine', 0.05, delay + 0.018);
     }
+  }
+
+  public playPhaseShift(phaseTier: number) {
+    this.playStreakStep(phaseTier);
   }
 
   public playBomb() {
@@ -496,8 +553,16 @@ class SoundEngine {
   }
 
   public playLose() {
-    const notes = [392, 349.23, 293.66, 220];
-    notes.forEach((f, i) => this.playTone(f, 0.22, 'sawtooth', 0.08, i * 0.1));
+    const notes = [392.0, 349.23, 293.66, 220.0];
+    notes.forEach((f, i) => {
+      const delay = i * 0.105;
+      this.playTone(f, 0.25, 'triangle', 0.095, delay, f * 0.96);
+      this.playTone(f * 0.5, 0.28, 'sine', 0.06, delay + 0.01, f * 0.48);
+    });
+  }
+
+  public playGameOver() {
+    this.playLose();
   }
 
   public playClick() {

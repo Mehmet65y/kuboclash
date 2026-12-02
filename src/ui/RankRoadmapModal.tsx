@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Check, Lock, Sparkles, Timer, TrendingUp, X } from 'lucide-react';
 import { calculateSeasonSoftResetMmr, getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import {
   formatCountdown,
@@ -7,7 +6,18 @@ import {
   getVsSeasonEndDate,
   PlayerProfile,
 } from '../systems/economy';
-import { LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+import {
+  AwardMedalIcon,
+  CheckTickIcon,
+  CloseCrossIcon,
+  LeagueShieldArt,
+  LockPadIcon,
+  SparkleMagicIcon,
+  SwordsArt,
+  TimerClockIcon,
+  TrendUpIcon,
+  TrophyArt,
+} from './GameIcons';
 
 interface RankRoadmapModalProps {
   profile: PlayerProfile;
@@ -64,10 +74,10 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
       <div className="modal-card profile-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <span className="font-display" style={{ fontSize: 18, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <TrendingUp size={18} /> Lig &amp; Rank Yolu
+            <TrendUpIcon size={19} color="#4ADE80" /> Lig &amp; Rank Yolu
           </span>
           <button className="modal-inline-close" onClick={onClose} aria-label="Kapat">
-            <X size={18} />
+            <CloseCrossIcon size={18} />
           </button>
         </div>
 
@@ -81,7 +91,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
               <div style={{ fontSize: 10, fontWeight: 800, color: '#fde047', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Mevcut Ligin
               </div>
-              <div className="font-display" style={{ fontSize: 22, fontWeight: 700, color: '#ffffff', lineHeight: 1.1 }}>
+              <div className="font-display" style={{ fontSize: 22, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)', lineHeight: 1.1 }}>
                 {currentLeague.name}
               </div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#dbeafe', marginTop: 2 }}>
@@ -121,7 +131,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
         <div className="modal-stat-box" style={{ width: '100%', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
             <span style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <Timer size={13} /> {formatVsSeasonLabel(profile.vsSeasonId)} Sezonu
+              <TimerClockIcon size={14} color="#F59E0B" /> {formatVsSeasonLabel(profile.vsSeasonId)} Sezonu
             </span>
             <span className="font-display" style={{ fontSize: 13, fontWeight: 700, color: '#b45309' }}>
               {seasonCountdown}
@@ -164,11 +174,11 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
                         'Buradasın'
                       ) : isPassed ? (
                         <>
-                          <Check size={11} /> Geçildi
+                          <CheckTickIcon size={12} color="#22C55E" /> Geçildi
                         </>
                       ) : (
                         <>
-                          <Lock size={10} /> +{remaining.toLocaleString('tr-TR')}
+                          <LockPadIcon size={11} color="#94A3B8" /> +{remaining.toLocaleString('tr-TR')}
                         </>
                       )}
                     </span>
@@ -194,7 +204,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 7 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', display: 'inline-flex', alignItems: 'center', gap: 4, textTransform: 'uppercase' }}>
-              <Award size={13} /> Geçmiş Sezon Rank Rozetlerin ({profile.pastSeasonBadges.length})
+              <AwardMedalIcon size={14} color="#FBBF24" /> Geçmiş Sezon Rank Rozetlerin ({profile.pastSeasonBadges.length})
             </span>
           </div>
           {profile.pastSeasonBadges.length === 0 ? (
@@ -222,7 +232,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
         {/* Concise MMR Rules Info */}
         <div className="modal-stat-box" style={{ width: '100%', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-            <Sparkles size={13} /> Dengeli MMR &amp; Lig Koruma Kuralları
+            <SparkleMagicIcon size={14} color="#34D399" /> Dengeli MMR &amp; Lig Koruma Kuralları
           </div>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.45 }}>
             • <strong>Galibiyet:</strong> +14 ile +40 MMR (üst liglerde yükselmek daha zorlu)

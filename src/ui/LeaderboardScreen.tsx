@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, Timer, X } from 'lucide-react';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
 import { getCrownById } from '../systems/achievements';
@@ -13,7 +12,15 @@ import {
 import { buildLeaderboard, LeaderboardEntry, LeaderboardTab, WEEKLY_PRIZE_TIERS } from '../systems/leaderboard';
 import { multiplayer } from '../systems/multiplayer';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
-import { CrownArt, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+import {
+  CloseCrossIcon,
+  CrownArt,
+  EyePreviewIcon,
+  LeagueShieldArt,
+  SwordsArt,
+  TimerClockIcon,
+  TrophyArt,
+} from './GameIcons';
 
 interface LeaderboardScreenProps {
   profile: PlayerProfile;
@@ -97,7 +104,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           <div
             className="champ-showcase-card"
             style={{
-              backgroundImage: `linear-gradient(110deg, rgba(24,10,2,0.88) 45%, rgba(24,10,2,0.38) 100%), url('${imperialTheme.imageUrl}')`,
+              backgroundImage: `linear-gradient(135deg, rgba(24,10,2,0.88) 45%, rgba(24,10,2,0.38) 100%), url('${imperialTheme.imageUrl}')`,
             }}
           >
             <div style={{ flex: 1 }}>
@@ -124,14 +131,14 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               <div style={{ display: 'flex', gap: 8, marginTop: 9 }}>
                 <button
                   className="btn-game btn-gold"
-                  style={{ padding: '6px 12px', fontSize: 12 }}
+                  style={{ padding: '7px 12px', fontSize: 12 }}
                   onClick={() => setPreviewImperial(true)}
                 >
-                  <Eye size={13} /> Temayı Önizle
+                  <EyePreviewIcon size={14} /> Temayı Önizle
                 </button>
                 <button
                   className="btn-game btn-slate"
-                  style={{ padding: '6px 10px', fontSize: 12 }}
+                  style={{ padding: '7px 12px', fontSize: 12 }}
                   onClick={onOpenProfileCrowns}
                 >
                   Taçlar &amp; Başarımlar
@@ -154,9 +161,9 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                     textTransform: 'uppercase',
                   }}
                 >
-                  <Timer size={13} /> Pazar 23:59 Sıfırlanır
+                  <TimerClockIcon size={14} /> Pazar 23:59 Sıfırlanır
                 </div>
-                <div className="font-display" style={{ fontSize: 20, fontWeight: 700, marginTop: 1 }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 20, fontWeight: 700, marginTop: 1 }}>
                   {countdown}
                 </div>
               </div>
@@ -164,7 +171,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
                   Seri 1.lik: {profile.consecutiveWeeklyFirsts}×
                 </div>
-                <div className="font-display" style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>
                   #{selfIndex + 1}
                 </div>
               </div>
@@ -207,29 +214,31 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 
       {tab === 'vs' && (
         <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-              <LeagueShieldArt size={28} color={getLeagueForRating(profile.vsRating).color} />
-              <div style={{ minWidth: 0 }}>
-                <div className="font-display" style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <LeagueShieldArt size={28} color={getLeagueForRating(profile.vsRating).color} />
+                <div className="font-display" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.15 }}>
                   MMR • {formatVsSeasonLabel(profile.vsSeasonId)}
                 </div>
-                <div style={{ fontSize: 11, color: '#1d4ed8', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-                  <Timer size={12} /> {seasonCountdown}
-                </div>
+              </div>
+              <div style={{ fontSize: 11, color: '#1d4ed8', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                <TimerClockIcon size={13} /> <span className="tabular-nums">{seasonCountdown}</span>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
               <button
+                type="button"
                 className="btn-game btn-slate"
-                style={{ padding: '8px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
+                style={{ flex: 1, padding: '8px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
                 onClick={onOpenRankRoadmap}
               >
                 Lig Yolu
               </button>
               <button
+                type="button"
                 className="btn-game btn-battle"
-                style={{ padding: '8px 12px', fontSize: 13, whiteSpace: 'nowrap' }}
+                style={{ flex: 1, padding: '8px 12px', fontSize: 13, whiteSpace: 'nowrap' }}
                 onClick={onStartVs}
               >
                 <SwordsArt size={15} /> Lobi
@@ -380,7 +389,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <button className="preview-close-btn" onClick={() => setPreviewImperial(false)} aria-label="Kapat">
-              <X size={18} />
+              <CloseCrossIcon size={18} />
             </button>
             <div className="preview-modal-inner">
               <div style={{ textAlign: 'center', marginTop: 4 }}>
@@ -392,7 +401,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 </h2>
               </div>
 
-              <div style={{ filter: 'drop-shadow(0 14px 26px rgba(0,0,0,0.65))' }}>
+              <div style={{ filter: 'drop-shadow(0 14px 26px rgba(9, 16, 42, 0.65))' }}>
                 <ThemePreviewBoard theme={imperialTheme} skin={activeSkin} size={220} />
               </div>
 

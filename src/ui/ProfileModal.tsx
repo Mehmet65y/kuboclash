@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Check, Copy, Lock, Pin, UserMinus, UserPlus, X } from 'lucide-react';
 import { getLeagueForRating } from '../engine/scoring';
 import {
   ACHIEVEMENTS,
@@ -10,7 +9,19 @@ import {
 import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { LiveFriendInfo } from '../systems/multiplayer';
-import { CrownArt, LeagueShieldArt, TrophyArt } from './GameIcons';
+import {
+  AwardMedalIcon,
+  CheckTickIcon,
+  CloseCrossIcon,
+  CopyScrollIcon,
+  CrownArt,
+  LeagueShieldArt,
+  LockPadIcon,
+  PinBadgeIcon,
+  TrophyArt,
+  UserAddIcon,
+  UserRemoveIcon,
+} from './GameIcons';
 
 export type ProfileTab = 'overview' | 'friends' | 'crowns' | 'achievements';
 
@@ -82,7 +93,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             Oyuncu Profili
           </span>
           <button className="modal-inline-close" onClick={onClose} aria-label="Kapat">
-            <X size={18} />
+            <CloseCrossIcon size={18} />
           </button>
         </div>
 
@@ -102,9 +113,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <div style={{ fontSize: 12, fontWeight: 700, color: league.color }}>
                 {league.name} • {profile.vsRating} MMR
               </div>
-              <button className="player-id-chip" onClick={handleCopyMyId} title="Oyuncu ID'ni kopyala">
+              <button type="button" className="player-id-chip" onClick={handleCopyMyId} title="Oyuncu ID'ni kopyala">
                 <span>ID: {profile.id}</span>
-                {copiedId ? <Check size={12} color="#86efac" /> : <Copy size={12} />}
+                {copiedId ? <CheckTickIcon size={13} color="#4ADE80" /> : <CopyScrollIcon size={13} />}
               </button>
               {equippedCrown && (
                 <div style={{ fontSize: 11, color: '#fde68a', fontWeight: 700, marginTop: 2 }}>
@@ -123,7 +134,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   className="showcase-badge-pill"
                   style={{ borderColor: ach.badgeColor, color: ach.badgeColor }}
                 >
-                  <Award size={12} /> {ach.badgeShort}
+                  <AwardMedalIcon size={13} color={ach.badgeColor} /> {ach.badgeShort}
                 </span>
               ))
             ) : (
@@ -161,7 +172,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </div>
               </div>
               <button className="btn-game btn-blue" style={{ padding: '8px 12px', fontSize: 12 }} onClick={handleCopyMyId}>
-                {copiedId ? <Check size={14} /> : <Copy size={14} />}
+                {copiedId ? <CheckTickIcon size={15} color="#4ADE80" /> : <CopyScrollIcon size={15} />}
                 {copiedId ? 'Kopyalandı' : 'ID Kopyala'}
               </button>
             </div>
@@ -183,7 +194,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 style={{ padding: '9px 13px', fontSize: 13, flexShrink: 0 }}
                 onClick={handleSubmitFriend}
               >
-                <UserPlus size={15} /> Ekle
+                <UserAddIcon size={16} /> Ekle
               </button>
             </div>
 
@@ -255,12 +266,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       </div>
                       <button
                         className="btn-game btn-slate"
-                        style={{ padding: '6px 8px', borderRadius: 10 }}
+                        style={{ minWidth: 44, minHeight: 44, padding: '8px 10px', borderRadius: 10 }}
                         title="Arkadaşlıktan çıkar"
                         aria-label="Arkadaşlıktan çıkar"
                         onClick={() => onRemoveFriend(fr.id)}
                       >
-                        <UserMinus size={14} color="#b91c1c" />
+                        <UserRemoveIcon size={16} color="#FB7185" />
                       </button>
                     </div>
                   );
@@ -391,13 +402,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     </div>
                     {equipped ? (
                       <span style={{ fontSize: 10, color: '#15803d', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <Check size={12} /> Profilde Takılı
+                        <CheckTickIcon size={13} color="#22C55E" /> Profilde Takılı
                       </span>
                     ) : owned ? (
                       <span style={{ fontSize: 10, color: '#1d4ed8', fontWeight: 800 }}>Profilde Tak</span>
                     ) : (
                       <span style={{ fontSize: 10, color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <Lock size={11} /> Kilitli
+                        <LockPadIcon size={12} color="#94A3B8" /> Kilitli
                       </span>
                     )}
                   </button>
@@ -442,7 +453,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       onClick={() => onToggleFeaturedAchievement(ach.id)}
                       title={pinned ? 'Vitrinden Kaldır' : 'Profilde Göster'}
                     >
-                      <Pin size={12} />
+                      <PinBadgeIcon size={13} color={pinned ? '#FEF08A' : '#FBBF24'} />
                       <span>{pinned ? 'Vitrinde' : 'Göster'}</span>
                     </button>
                   ) : (

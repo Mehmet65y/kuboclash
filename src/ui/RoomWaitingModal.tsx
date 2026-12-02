@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
-import { Check, Copy, Globe, Lock, Maximize2, Minimize2, Play, Send, Timer, Users, X } from 'lucide-react';
 import { getLeagueForRating } from '../engine/scoring';
 import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { LiveOpponentInfo } from '../systems/multiplayer';
 import { getVsTierById, VsOpenRoom } from '../systems/vsModes';
-import { LeagueShieldArt, SwordsArt } from './GameIcons';
+import {
+  CheckTickIcon,
+  CloseCrossIcon,
+  CopyScrollIcon,
+  GlobeWorldIcon,
+  LeagueShieldArt,
+  LockPadIcon,
+  MinimizeWindowIcon,
+  PlayArrowIcon,
+  SendInviteIcon,
+  SwordsArt,
+  TimerClockIcon,
+  UsersDuoIcon,
+} from './GameIcons';
 
 export interface ActiveRoomSession {
   room: VsOpenRoom;
@@ -67,8 +79,8 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
         <div className="room-modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <span className={`room-radar-dot ${hasGuest ? 'ready' : ''}`} />
-            <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#ffffff' }}>
-              {room.isFriend ? <Lock size={13} style={{ verticalAlign: -1, marginRight: 4 }} /> : <Globe size={13} style={{ verticalAlign: -1, marginRight: 4 }} />}
+            <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              {room.isFriend ? <LockPadIcon size={14} color="#FBBF24" /> : <GlobeWorldIcon size={14} color="#38BDF8" />}
               {room.isFriend ? 'Gizli Oda' : 'Açık Oda'} • {room.code}
             </span>
           </div>
@@ -78,7 +90,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
             title="Ekranı Kapat (Üstte Küçült)"
             aria-label="Ekranı Kapat"
           >
-            <Minimize2 size={14} />
+            <MinimizeWindowIcon size={16} />
           </button>
         </div>
 
@@ -113,8 +125,8 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
             ) : (
               <>
                 <div className="room-waiting-spinner-row">
-                  <Users size={18} color="#fde047" />
-                  <span className="font-display" style={{ fontSize: 18, fontWeight: 700, color: '#ffffff' }}>
+                  <UsersDuoIcon size={20} color="#60A5FA" />
+                  <span className="font-display" style={{ fontSize: 18, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)' }}>
                     Oyuncu Bekleniyor...
                   </span>
                 </div>
@@ -128,15 +140,15 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
 
             <div className="room-meta-chips">
               <span><SwordsArt size={12} /> {tier.targetScore.toLocaleString('tr-TR')} Puan</span>
-              <span><Timer size={12} /> {tier.durationSeconds}sn</span>
+              <span><TimerClockIcon size={13} color="#FBBF24" /> {tier.durationSeconds}sn</span>
               <span>{hasGuest ? '2/2 Hazır' : '1/2 Oyuncu'}</span>
             </div>
           </div>
         ) : (
           <div className="room-status-card waiting">
             <div className="room-waiting-spinner-row">
-              <Users size={18} color="#fde047" />
-              <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: '#ffffff' }}>
+              <UsersDuoIcon size={20} color="#60A5FA" />
+              <span className="font-display" style={{ fontSize: 17, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)' }}>
                 Kurucunun Başlatması Bekleniyor...
               </span>
             </div>
@@ -149,7 +161,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
             </div>
             <div className="room-meta-chips">
               <span><SwordsArt size={12} /> {tier.targetScore.toLocaleString('tr-TR')} Puan</span>
-              <span><Timer size={12} /> {tier.durationSeconds}sn</span>
+              <span><TimerClockIcon size={13} color="#FBBF24" /> {tier.durationSeconds}sn</span>
               <span>{room.isFriend ? '%40 Kupa • 0 MMR' : '%50 Kupa • 0 MMR'}</span>
             </div>
           </div>
@@ -161,15 +173,16 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
             {!hasGuest && (
               <div style={{ display: 'flex', gap: 8, width: '100%', alignItems: 'center' }}>
                 <button
+                  type="button"
                   className="vs-room-code-display"
                   onClick={handleCopyCode}
                   title="Oda kodunu kopyala"
-                  style={{ cursor: 'pointer', flex: 1, fontSize: 22, padding: '6px 10px' }}
+                  style={{ cursor: 'pointer', flex: 1, fontSize: 22, padding: '6px 10px', minHeight: 44 }}
                 >
                   {room.code}
                 </button>
                 <button className="btn-game btn-slate" style={{ padding: '10px 12px', fontSize: 12 }} onClick={handleCopyCode}>
-                  {copied ? <Check size={14} color="#15803d" /> : <Copy size={14} />}
+                  {copied ? <CheckTickIcon size={15} color="#22C55E" /> : <CopyScrollIcon size={15} />}
                   {copied ? 'Kopyalandı' : 'Kopyala'}
                 </button>
               </div>
@@ -186,7 +199,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
               }}
               onClick={onStartLiveMatch}
             >
-              <Play size={17} />
+              <PlayArrowIcon size={18} color={hasGuest ? '#FEF08A' : '#94A3B8'} />
               {hasGuest ? 'OYUNU BAŞLAT' : 'OYUNU BAŞLAT (Oyuncu Bekleniyor)'}
             </button>
 
@@ -198,6 +211,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                     Arkadaşlarını Odaya Davet Et
                   </span>
                   <button
+                    type="button"
                     className="mini-link-btn"
                     style={{ background: '#1d4ed8', borderColor: '#60a5fa' }}
                     onClick={onOpenFriends}
@@ -225,7 +239,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                               style={{ background: isInMatch ? '#f59e0b' : isOnline ? '#22c55e' : '#64748b' }}
                             />
                             <div style={{ textAlign: 'left', minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 800, color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--kc-ink-on-dark, #f8fafc)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {fr.username}
                               </div>
                               <div style={{ fontSize: 10, color: '#bfdbfe', fontWeight: 700 }}>
@@ -239,7 +253,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                             disabled={!isOnline || isInMatch || invited}
                             onClick={() => onInviteFriend(fr.id)}
                           >
-                            <Send size={11} />
+                            <SendInviteIcon size={13} color="#451a03" />
                             {invited ? 'Gönderildi' : 'Davet Et'}
                           </button>
                         </div>
@@ -255,10 +269,10 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
         {/* Footer Minimize + Cancel */}
         <div style={{ display: 'flex', gap: 8, width: '100%' }}>
           <button className="btn-game btn-slate" style={{ flex: 1, fontSize: 12, padding: '9px 10px' }} onClick={onMinimize}>
-            <Maximize2 size={13} style={{ transform: 'rotate(180deg)' }} /> Küçült &amp; Gezin
+            <MinimizeWindowIcon size={14} color="#111e42" /> Küçült &amp; Gezin
           </button>
           <button className="btn-game btn-danger" style={{ flex: 1, fontSize: 12, padding: '9px 10px' }} onClick={onCancelRoom}>
-            <X size={13} /> {isHost ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
+            <CloseCrossIcon size={14} /> {isHost ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
           </button>
         </div>
       </div>

@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Eye, Film, Lock, Play, RotateCcw, ShieldCheck, ShoppingBag, Sparkles, X } from 'lucide-react';
 import { AbilityType, Piece } from '../engine/types';
 import { PieceMini } from '../render/PieceMini';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
@@ -11,12 +10,28 @@ import {
   BLOCK_SKINS,
   BlockSkin,
   BlockSkinStyle,
-  GAME_THEMES,
   GameTheme,
   getBlockSkinById,
+  getShowcaseThemes,
   getThemeById,
 } from '../systems/themes';
-import { AbilityIconArt, BundlePackArtwork, CrownArt, ShopCategoryArt, TrophyArt } from './GameIcons';
+import {
+  AbilityIconArt,
+  BundlePackArtwork,
+  CheckTickIcon,
+  CloseCrossIcon,
+  CrownArt,
+  EyePreviewIcon,
+  FilmRewardIcon,
+  LockPadIcon,
+  PlayArrowIcon,
+  RefreshTrayIcon,
+  ShieldProtectIcon,
+  ShopBagGameIcon,
+  ShopCategoryArt,
+  SparkleMagicIcon,
+  TrophyArt,
+} from './GameIcons';
 
 export type ShopTab = 'bundles' | 'themes' | 'skins' | 'abilities';
 
@@ -123,6 +138,18 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
   const activeTheme = getThemeById(profile.activeTheme);
   const activeSkin = getBlockSkinById(profile.activeBlockSkin);
+  // 3B Curation: 8 signature + 3 seasonal reserve painted .jpg themes (7 primitive .svg themes hidden)
+  const showcaseThemes = getShowcaseThemes(true);
+  const ownedShowcaseCount = showcaseThemes.filter((t) => profile.unlockedThemes.includes(t.id)).length;
+
+  const resolveBundleArtwork = (artworkUrl?: string): string | undefined => {
+    if (!artworkUrl) return undefined;
+    if (artworkUrl.endsWith('.svg')) {
+      const slug = artworkUrl.replace(/^\/themes\//, '').replace(/\.svg$/i, '');
+      return getThemeById(slug).imageUrl;
+    }
+    return artworkUrl;
+  };
 
   return (
     <div className="screen-body">
@@ -167,9 +194,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   : '1v1 VS modunda adil oyun için kapalıdır'}
           </div>
         </div>
-        <span className="shop-count-pill">
+        <span className="shop-count-pill tabular-nums">
           {tab === 'bundles' && `${profile.purchasedBundles.length}/${TL_STORE_BUNDLES.filter((b) => b.oneTimeOnly).length} Özel`}
-          {tab === 'themes' && `${profile.unlockedThemes.length}/${GAME_THEMES.length} Açık`}
+          {tab === 'themes' && `${ownedShowcaseCount}/${showcaseThemes.length} Açık`}
           {tab === 'skins' && `${profile.unlockedBlockSkins.length}/${BLOCK_SKINS.length} Açık`}
           {tab === 'abilities' &&
             `${profile.abilities.rotate + profile.abilities.hold + profile.abilities.reroll + profile.abilities.bomb} Stok`}
@@ -182,8 +209,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           {onClaimRewardedAd && (
             <div className="reward-ad-card">
               <div style={{ flex: 1 }}>
-                <div className="reward-ad-badge">
-                  <Film size={12} /> {REWARDED_AD_OFFERS.daily_trophies.title} • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
+                <div className="reward-ad-badge tabular-nums">
+                  <FilmRewardIcon size={13} /> {REWARDED_AD_OFFERS.daily_trophies.title} • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
                 </div>
                 <div className="font-display" style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
                   +10 Bonus Kupa Kazan
@@ -198,7 +225,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 disabled={remainingAds <= 0 || Boolean(watchingAd)}
                 onClick={() => void triggerOptInAd('daily_trophies')}
               >
-                <Play size={14} />
+                <PlayArrowIcon size={14} color="#451a03" />
                 {watchingAd === 'daily_trophies' ? 'Ödül...' : remainingAds > 0 ? 'İzle' : 'Yarın'}
               </button>
             </div>
@@ -220,7 +247,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             ).map((f) => (
               <button
                 key={f.id}
-                className={`shop-filter-pill ${bundleFilter === f.id ? 'active' : ''}`}
+                className={`shop-filter-pill tabular-nums ${bundleFilter === f.id ? 'active' : ''}`}
                 onClick={() => setBundleFilter(f.id)}
               >
                 {f.label}
@@ -235,6 +262,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               return true;
             }).map((bundle) => {
               const alreadyOwned = bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id);
+              const resolvedArtwork = resolveBundleArtwork(bundle.artworkUrl);
               const itemCount =
                 (bundle.contents.themes?.length ?? 0) +
                 (bundle.contents.skins?.length ?? 0) +
@@ -251,8 +279,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     className="theme-pack-art"
                     style={{
                       height: 122,
-                      backgroundImage: bundle.artworkUrl
-                        ? `url('${bundle.artworkUrl}')`
+                      backgroundImage: resolvedArtwork
+                        ? `url('${resolvedArtwork}')`
                         : bundle.accentGradient,
                     }}
                   >
@@ -262,7 +290,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       <span className="pack-badge">{bundle.badge}</span>
                     ) : null}
 
-                    {!bundle.artworkUrl && (
+                    {!resolvedArtwork && (
                       <div
                         style={{
                           position: 'absolute',
@@ -276,8 +304,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </div>
                     )}
 
-                    <span className="pack-preview-hint">
-                      <Eye size={11} /> İçeriği Gör ({itemCount})
+                    <span className="pack-preview-hint tabular-nums">
+                      <EyePreviewIcon size={12} /> İçeriği Gör ({itemCount})
                     </span>
                   </div>
 
@@ -293,10 +321,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <div className="pack-price-bar">
                       {alreadyOwned ? (
                         <span className="price-capsule active" style={{ width: '100%' }}>
-                          <Check size={13} /> Sahipsin
+                          <CheckTickIcon size={14} color="#f8fafc" /> Sahipsin
                         </span>
                       ) : (
-                        <span className="price-capsule try">
+                        <span className="price-capsule try tabular-nums">
                           {bundle.originalPriceTRY && (
                             <span className="price-strike">{formatTRY(bundle.originalPriceTRY)}</span>
                           )}
@@ -312,7 +340,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
           <div className="billing-footer-bar">
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <ShieldCheck size={18} color="#15803d" />
+              <ShieldProtectIcon size={20} color="#22c55e" />
               <div>
                 <div style={{ fontSize: 12, fontWeight: 800 }}>
                   {billingMode === 'google_play' ? 'Google Play Güvenli Ödeme' : 'Önizleme / Test Mağazası'}
@@ -325,31 +353,31 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             {onRestorePurchases && (
               <button
                 className="btn-game btn-slate"
-                style={{ padding: '7px 11px', fontSize: 11, flexShrink: 0 }}
+                style={{ padding: '8px 12px', fontSize: 11, flexShrink: 0 }}
                 disabled={billingBusy}
                 onClick={() => void onRestorePurchases()}
               >
-                <RotateCcw size={13} /> Geri Yükle
+                <RefreshTrayIcon size={14} color="#1d4ed8" /> Geri Yükle
               </button>
             )}
           </div>
         </>
       )}
 
-      {/* TAB 2: 2-Column Visual Theme Pack Showcase */}
+      {/* TAB 2: 2-Column Visual Theme Pack Showcase (Curated 3B Painted .jpg Only) */}
       {tab === 'themes' && (
         <>
           <div className="shop-filter-row">
             {(
               [
-                { id: 'all', label: `Tümü (${GAME_THEMES.length})` },
-                { id: 'owned', label: `Açık (${profile.unlockedThemes.length})` },
-                { id: 'locked', label: `Kilitli (${Math.max(0, GAME_THEMES.length - profile.unlockedThemes.length)})` },
+                { id: 'all', label: `Tümü (${showcaseThemes.length})` },
+                { id: 'owned', label: `Açık (${ownedShowcaseCount})` },
+                { id: 'locked', label: `Kilitli (${Math.max(0, showcaseThemes.length - ownedShowcaseCount)})` },
               ] as const
             ).map((f) => (
               <button
                 key={f.id}
-                className={`shop-filter-pill ${themeFilter === f.id ? 'active' : ''}`}
+                className={`shop-filter-pill tabular-nums ${themeFilter === f.id ? 'active' : ''}`}
                 onClick={() => setThemeFilter(f.id)}
               >
                 {f.label}
@@ -358,7 +386,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           </div>
 
           <div className="pack-grid">
-          {GAME_THEMES.filter((theme) => {
+          {showcaseThemes.filter((theme) => {
             const owned = profile.unlockedThemes.includes(theme.id);
             if (themeFilter === 'owned') return owned;
             if (themeFilter === 'locked') return !owned;
@@ -385,7 +413,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   ) : null}
 
                   <span className="pack-preview-hint">
-                    <Play size={10} /> İncele &amp; Dene
+                    <PlayArrowIcon size={11} /> İncele &amp; Dene
                   </span>
                 </div>
 
@@ -394,7 +422,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   <div className="pack-price-bar">
                     {active ? (
                       <span className="price-capsule active" style={{ width: '100%' }}>
-                        <Check size={13} /> Kuşanıldı
+                        <CheckTickIcon size={14} color="#f8fafc" /> Kuşanıldı
                       </span>
                     ) : owned ? (
                       <span className="price-capsule owned" style={{ width: '100%' }}>
@@ -406,11 +434,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </span>
                     ) : (
                       <>
-                        <span className="price-capsule trophy" style={{ flex: 1 }}>
+                        <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
                           <TrophyArt size={14} /> {theme.price.toLocaleString('tr-TR')}
                         </span>
                         {profile.trophies < theme.price && (
-                          <Lock size={14} color="#475569" />
+                          <LockPadIcon size={15} color="#64748b" />
                         )}
                       </>
                     )}
@@ -446,7 +474,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                   </div>
                   <span className="pack-preview-hint" style={{ position: 'absolute', bottom: 6, right: 6 }}>
-                    <Eye size={11} /> Önizle
+                    <EyePreviewIcon size={12} /> Önizle
                   </span>
                 </div>
 
@@ -455,7 +483,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   <div className="pack-price-bar">
                     {active ? (
                       <span className="price-capsule active" style={{ width: '100%' }}>
-                        <Check size={13} /> Kuşanıldı
+                        <CheckTickIcon size={14} color="#f8fafc" /> Kuşanıldı
                       </span>
                     ) : owned ? (
                       <span className="price-capsule owned" style={{ width: '100%' }}>
@@ -463,11 +491,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </span>
                     ) : (
                       <>
-                        <span className="price-capsule trophy" style={{ flex: 1 }}>
+                        <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
                           <TrophyArt size={14} /> {skin.price.toLocaleString('tr-TR')}
                         </span>
                         {profile.trophies < skin.price && (
-                          <Lock size={14} color="#475569" />
+                          <LockPadIcon size={15} color="#64748b" />
                         )}
                       </>
                     )}
@@ -485,8 +513,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           {onClaimRewardedAd && (
             <div className="reward-ad-card">
               <div style={{ flex: 1 }}>
-                <div className="reward-ad-badge">
-                  <Film size={12} /> {REWARDED_AD_OFFERS.free_ability.title} • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
+                <div className="reward-ad-badge tabular-nums">
+                  <FilmRewardIcon size={13} /> {REWARDED_AD_OFFERS.free_ability.title} • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
                 </div>
                 <div className="font-display" style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
                   +1 Ücretsiz Yetenek Kazan
@@ -501,7 +529,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 disabled={remainingAds <= 0 || Boolean(watchingAd)}
                 onClick={() => void triggerOptInAd('free_ability')}
               >
-                <Play size={14} />
+                <PlayArrowIcon size={14} color="#451a03" />
                 {watchingAd === 'free_ability' ? 'Ödül...' : remainingAds > 0 ? 'İzle' : 'Yarın'}
               </button>
             </div>
@@ -523,9 +551,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       {ab.description}
                     </div>
                   </div>
-                  <div className="ability-stock-pill">Stok: {stock}</div>
+                  <div className="ability-stock-pill tabular-nums">Stok: {stock}</div>
                   <button
-                    className="btn-game btn-gold"
+                    className="btn-game btn-gold tabular-nums"
                     style={{ width: '100%', padding: '9px 10px', fontSize: 13 }}
                     disabled={!canAfford}
                     onClick={() => onBuyAbility(ab.id)}
@@ -547,12 +575,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               {inspectBundle.badge ? (
                 <span className="bundle-badge">{inspectBundle.badge}</span>
               ) : (
-                <span className="font-display" style={{ fontSize: 14, color: 'var(--muted)' }}>
+                <span className="font-display" style={{ fontSize: 14, color: 'var(--kc-ink-on-dark, #f8fafc)' }}>
                   Paket İçeriği
                 </span>
               )}
               <button className="modal-inline-close" onClick={() => setInspectBundle(null)} aria-label="Kapat">
-                <X size={18} />
+                <CloseCrossIcon size={18} />
               </button>
             </div>
 
@@ -564,10 +592,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             {/* Visual Breakdown of EVERY item inside the bundle */}
             <div className="bundle-contents-list">
               {/* Themes in bundle (tappable to live-try!) */}
-              {inspectBundle.contents.themes?.map((tId) => {
-                const t = getThemeById(tId);
+              {Array.from(
+                new Set((inspectBundle.contents.themes ?? []).map((tId) => getThemeById(tId).id))
+              ).map((resolvedId) => {
+                const t = getThemeById(resolvedId);
                 return (
-                  <div key={tId} className="bundle-item-row">
+                  <div key={resolvedId} className="bundle-item-row">
                     <div
                       className="bundle-item-thumb"
                       style={{ backgroundImage: `url('${t.imageUrl}')` }}
@@ -582,13 +612,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                     <button
                       className="btn-game btn-slate"
-                      style={{ padding: '6px 10px', fontSize: 11 }}
+                      style={{ padding: '6px 12px', fontSize: 12 }}
                       onClick={() => {
                         setInspectBundle(null);
                         onTryTheme(t.id);
                       }}
                     >
-                      <Play size={11} /> Dene
+                      <PlayArrowIcon size={12} color="#1d4ed8" /> Dene
                     </button>
                   </div>
                 );
@@ -611,7 +641,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       <PieceMini piece={SAMPLE_PIECES[1]} skin={s} cellSize={14} />
                     </div>
                     <div style={{ flex: 1, textAlign: 'left' }}>
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#6d28d9', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
                         Özel Blok Seti
                       </div>
                       <div className="font-display" style={{ fontSize: 15 }}>
@@ -620,13 +650,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                     <button
                       className="btn-game btn-slate"
-                      style={{ padding: '6px 10px', fontSize: 11 }}
+                      style={{ padding: '6px 12px', fontSize: 12 }}
                       onClick={() => {
                         setInspectBundle(null);
                         setPreviewSkin(s);
                       }}
                     >
-                      <Eye size={11} /> Gör
+                      <EyePreviewIcon size={13} /> Gör
                     </button>
                   </div>
                 );
@@ -644,7 +674,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       borderColor: '#3b82f6',
                     }}
                   >
-                    <Sparkles size={22} color="#1d4ed8" />
+                    <SparkleMagicIcon size={22} color="#fbbf24" />
                   </div>
                   <div style={{ flex: 1, textAlign: 'left' }}>
                     <div style={{ fontSize: 10, fontWeight: 800, color: '#15803d', textTransform: 'uppercase' }}>
@@ -655,6 +685,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         ([abId, qty]) => (
                           <span
                             key={abId}
+                            className="tabular-nums"
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
@@ -691,7 +722,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <div style={{ fontSize: 10, fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
                       Bonus Kupa
                     </div>
-                    <div className="font-display" style={{ fontSize: 17, color: '#b45309' }}>
+                    <div className="font-display tabular-nums" style={{ fontSize: 17, color: '#b45309' }}>
                       +{inspectBundle.contents.trophies.toLocaleString('tr-TR')} Kupa
                     </div>
                   </div>
@@ -702,11 +733,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             {/* Purchase CTA */}
             {inspectBundle.oneTimeOnly && profile.purchasedBundles.includes(inspectBundle.id) ? (
               <button className="btn-game btn-green" style={{ width: '100%' }} onClick={() => setInspectBundle(null)}>
-                <Check size={18} /> Bu Pakete Zaten Sahipsin
+                <CheckTickIcon size={18} color="#f8fafc" /> Bu Pakete Zaten Sahipsin
               </button>
             ) : (
               <button
-                className="btn-game btn-green"
+                className="btn-game btn-green tabular-nums"
                 style={{ width: '100%' }}
                 disabled={billingBusy}
                 onClick={async () => {
@@ -715,7 +746,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   await onPurchaseBundle(chosen);
                 }}
               >
-                <ShoppingBag size={17} />
+                <ShopBagGameIcon size={18} />
                 {billingBusy ? 'İşleniyor...' : `Satın Al • ${billing.getDisplayPrice(inspectBundle)}`}
               </button>
             )}
@@ -732,7 +763,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <button className="preview-close-btn" onClick={() => setPreviewTheme(null)} aria-label="Kapat">
-              <X size={18} />
+              <CloseCrossIcon size={18} />
             </button>
 
             <div className="preview-modal-inner">
@@ -745,7 +776,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 </h2>
               </div>
 
-              <div style={{ filter: 'drop-shadow(0 14px 26px rgba(0,0,0,0.65))' }}>
+              <div style={{ filter: 'drop-shadow(0 14px 26px rgba(9, 16, 42, 0.65))' }}>
                 <ThemePreviewBoard theme={previewTheme} skin={activeSkin} size={214} />
               </div>
 
@@ -772,12 +803,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     onTryTheme(id);
                   }}
                 >
-                  <Play size={15} /> Canlı Dene
+                  <PlayArrowIcon size={15} /> Canlı Dene
                 </button>
 
                 {profile.activeTheme === previewTheme.id ? (
                   <button className="btn-game btn-green" style={{ flex: 1.1, padding: '11px 10px', fontSize: 14 }} onClick={() => setPreviewTheme(null)}>
-                    <Check size={16} /> Aktif
+                    <CheckTickIcon size={16} color="#f8fafc" /> Aktif
                   </button>
                 ) : profile.unlockedThemes.includes(previewTheme.id) ? (
                   <button
@@ -796,7 +827,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   </button>
                 ) : (
                   <button
-                    className="btn-game btn-gold"
+                    className="btn-game btn-gold tabular-nums"
                     style={{ flex: 1.1, padding: '11px 10px', fontSize: 14 }}
                     disabled={profile.trophies < previewTheme.price}
                     onClick={() => {
@@ -822,7 +853,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <button className="preview-close-btn" onClick={() => setPreviewSkin(null)} aria-label="Kapat">
-              <X size={18} />
+              <CloseCrossIcon size={18} />
             </button>
 
             <div className="preview-modal-inner">
@@ -835,7 +866,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 </h2>
               </div>
 
-              <div style={{ filter: 'drop-shadow(0 14px 26px rgba(0,0,0,0.65))' }}>
+              <div style={{ filter: 'drop-shadow(0 14px 26px rgba(9, 16, 42, 0.65))' }}>
                 <ThemePreviewBoard theme={activeTheme} skin={previewSkin} size={220} />
               </div>
 
@@ -845,7 +876,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
               {profile.activeBlockSkin === previewSkin.id ? (
                 <button className="btn-game btn-green" style={{ width: '100%' }} onClick={() => setPreviewSkin(null)}>
-                  <Check size={18} /> Şu An Aktif
+                  <CheckTickIcon size={18} color="#f8fafc" /> Şu An Aktif
                 </button>
               ) : profile.unlockedBlockSkins.includes(previewSkin.id) ? (
                 <button
@@ -860,7 +891,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 </button>
               ) : (
                 <button
-                  className="btn-game btn-gold"
+                  className="btn-game btn-gold tabular-nums"
                   style={{ width: '100%', fontSize: 16 }}
                   disabled={profile.trophies < previewSkin.price}
                   onClick={() => {

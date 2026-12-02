@@ -1,15 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Globe,
-  Lock,
-  Maximize2,
-  PlusCircle,
-  ShieldCheck,
-  Timer,
-  UserPlus,
-  Users,
-  X,
-} from 'lucide-react';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { PlayerProfile } from '../systems/economy';
 import { multiplayer, PresenceSnapshot } from '../systems/multiplayer';
@@ -24,7 +13,20 @@ import {
   VsMatchConfig,
   VsOpenRoom,
 } from '../systems/vsModes';
-import { LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
+import {
+  CloseCrossIcon,
+  GlobeWorldIcon,
+  LeagueShieldArt,
+  LockPadIcon,
+  MaximizeWindowIcon,
+  PlusAddIcon,
+  ShieldProtectIcon,
+  SwordsArt,
+  TimerClockIcon,
+  TrophyArt,
+  UserAddIcon,
+  UsersDuoIcon,
+} from './GameIcons';
 import { ActiveRoomSession } from './RoomWaitingModal';
 
 interface VsLobbyScreenProps {
@@ -158,23 +160,34 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <SwordsArt size={24} />
           <div>
-            <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
-              1v1 VS Arenası
+            <div
+              className="font-display"
+              style={{
+                fontSize: 17,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                wordSpacing: '0.14em',
+              }}
+            >
+              <span>1v1</span>
+              <span>VS Arenası</span>
             </div>
             <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <ShieldCheck size={12} color="#15803d" /> Aynı Seed • Yetenek Kapalı
+              <ShieldProtectIcon size={14} color="#22C55E" /> Aynı Seed • Yetenek Kapalı
             </div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             className="btn-game btn-slate"
-            style={{ padding: '6px 9px', fontSize: 11, borderRadius: 12 }}
+            style={{ padding: '6px 10px', fontSize: 12, borderRadius: 12, minHeight: 44 }}
             onClick={onOpenFriends}
             title="Arkadaş Listesi"
           >
-            <Users size={13} />
-            <span>{profile.friends.length}</span>
+            <UsersDuoIcon size={15} color="#3B82F6" />
+            <span className="tabular-nums">{profile.friends.length}</span>
           </button>
           <span className="online-pill">
             <span className="online-dot" />
@@ -248,12 +261,12 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                     setSelectedTierId(tier.id);
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%' }}>
                     <span className="vs-tier-tag" style={{ color: locked ? '#475569' : tier.accent }}>
                       {locked ? `${tier.minMmrRequired}+ MMR` : tier.tag}
                     </span>
                     {locked ? (
-                      <Lock size={13} color="#475569" />
+                      <LockPadIcon size={14} color="#64748b" />
                     ) : (
                       <span className="online-mini">
                         <span className="online-dot" /> {online}
@@ -382,7 +395,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 style={{ padding: '9px 14px', fontSize: 13 }}
                 onClick={() => setSubTab('create')}
               >
-                <PlusCircle size={15} /> Oda Kur
+                <PlusAddIcon size={16} color="#4ADE80" /> Oda Kur
               </button>
             </div>
           ) : (
@@ -402,11 +415,11 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                         <span style={{ color: tier.accent, fontWeight: 800 }}>
                           {tier.targetScore.toLocaleString('tr-TR')} Puan
                         </span>
-                        <span>
-                          <Timer size={11} style={{ verticalAlign: -1 }} /> {tier.durationSeconds}sn
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          <TimerClockIcon size={12} color="#F59E0B" /> {tier.durationSeconds}sn
                         </span>
-                        <span style={{ color: '#15803d', fontWeight: 800 }}>
-                          <Users size={11} style={{ verticalAlign: -1 }} /> {room.players}/{room.maxPlayers} Oyuncu
+                        <span style={{ color: '#15803d', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          <UsersDuoIcon size={12} color="#22C55E" /> {room.players}/{room.maxPlayers} Oyuncu
                         </span>
                         <span style={{ color: '#64748b', fontWeight: 800 }}>
                           • %50 Kupa (0 MMR)
@@ -432,7 +445,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       {subTab === 'create' && (
         <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <UserPlus size={20} color="#1d4ed8" />
+            <UserAddIcon size={22} color="#3B82F6" />
             <div>
               <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
                 Oda Kur &amp; Arkadaş Davet Et
@@ -450,7 +463,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               disabled={Boolean(createdRoom)}
               onClick={() => setRoomPrivacy('public')}
             >
-              <Globe size={16} />
+              <GlobeWorldIcon size={18} color="#38BDF8" />
               <div style={{ textAlign: 'left' }}>
                 <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
                   Açık Oda
@@ -466,7 +479,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               disabled={Boolean(createdRoom)}
               onClick={() => setRoomPrivacy('private')}
             >
-              <Lock size={16} />
+              <LockPadIcon size={18} color="#FBBF24" />
               <div style={{ textAlign: 'left' }}>
                 <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
                   Gizli Oda
@@ -502,14 +515,14 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
 
           {!createdRoom ? (
             <button className="btn-game btn-blue" style={{ width: '100%' }} onClick={handleCreateRoom}>
-              <PlusCircle size={18} />
+              <PlusAddIcon size={18} color="#4ADE80" />
               {roomPrivacy === 'private' ? 'Gizli Oda Oluştur' : 'Açık Oda Oluştur'}
             </button>
           ) : (
             <div className="vs-room-ticket">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#86efac', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  {createdRoom.isFriend ? <Lock size={12} /> : <Globe size={12} />}
+                  {createdRoom.isFriend ? <LockPadIcon size={13} color="#FBBF24" /> : <GlobeWorldIcon size={13} color="#38BDF8" />}
                   {createdRoom.isFriend ? 'Gizli Oda' : 'Açık Oda'} • {activeRoom?.guest ? '2/2 Hazır!' : '1/2 Bekleniyor'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -522,7 +535,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                     title="Odayı Kapat"
                     aria-label="Odayı Kapat"
                   >
-                    <X size={13} />
+                    <CloseCrossIcon size={14} />
                   </button>
                 </div>
               </div>
@@ -536,7 +549,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 style={{ width: '100%', padding: '11px 14px', fontSize: 14 }}
                 onClick={() => onOpenRoomModal?.()}
               >
-                <Maximize2 size={15} />
+                <MaximizeWindowIcon size={16} color="#451a03" />
                 {activeRoom?.guest
                   ? `Rakip Geldi (${activeRoom.guest.username}) — Başlat`
                   : 'Oda Bekleme Ekranını Aç'}

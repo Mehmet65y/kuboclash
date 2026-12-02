@@ -1,3 +1,22 @@
+import {
+  BLOCK_PALETTE_TOKENS,
+  CURATED_THEME_IDS,
+  CuratedThemeId,
+  RESERVE_PAINTED_THEME_IDS,
+  ReservePaintedThemeId,
+  RETIRED_SVG_THEME_IDS,
+  RetiredSvgThemeId,
+  resolveCuratedThemeId,
+  SHADOW_TOKENS,
+} from '../design/tokens';
+
+export {
+  CURATED_THEME_IDS,
+  RESERVE_PAINTED_THEME_IDS,
+  RETIRED_SVG_THEME_IDS,
+  resolveCuratedThemeId,
+};
+
 export type AmbientEffectType = 'sparkles' | 'snow' | 'embers' | 'dust' | 'bubbles';
 
 export interface GameTheme {
@@ -22,6 +41,7 @@ export interface GameTheme {
   boardBg: string;
   cellEmpty: string;
   cellEmptyInner: string;
+  cellBorder?: string;
   accent: string;
   accentSecondary: string;
   textPrimary: string;
@@ -75,9 +95,10 @@ export const GAME_THEMES: readonly GameTheme[] = [
     panelShadow: 'rgba(5, 10, 28, 0.75)',
     boardFrameOuter: '#273c75',
     boardFrameBorder: '#60a5fa',
-    boardBg: '#121d42',
+    boardBg: '#111c40',
     cellEmpty: '#1b2a59',
-    cellEmptyInner: '#142047',
+    cellEmptyInner: '#132047',
+    cellBorder: 'rgba(147, 197, 253, 0.14)',
     accent: '#38bdf8',
     accentSecondary: '#fbbf24',
     textPrimary: '#f8fafc',
@@ -104,6 +125,7 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardBg: '#092544',
     cellEmpty: '#103761',
     cellEmptyInner: '#0a294b',
+    cellBorder: 'rgba(125, 211, 252, 0.16)',
     accent: '#38bdf8',
     accentSecondary: '#2dd4bf',
     textPrimary: '#f0f9ff',
@@ -129,7 +151,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#e2a96b',
     boardBg: '#361f10',
     cellEmpty: '#4a2c18',
-    cellEmptyInner: '#3e2413',
+    cellEmptyInner: '#361e0f',
+    cellBorder: 'rgba(245, 198, 118, 0.15)',
     accent: '#fbbf24',
     accentSecondary: '#84cc16',
     textPrimary: '#fefce8',
@@ -155,7 +178,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#f97316',
     boardBg: '#1f0d0c',
     cellEmpty: '#2f1513',
-    cellEmptyInner: '#240f0e',
+    cellEmptyInner: '#210d0c',
+    cellBorder: 'rgba(253, 186, 116, 0.14)',
     accent: '#fb923c',
     accentSecondary: '#facc15',
     textPrimary: '#fff7ed',
@@ -181,7 +205,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#2dd4bf',
     boardBg: '#062c3d',
     cellEmpty: '#0b3f54',
-    cellEmptyInner: '#083142',
+    cellEmptyInner: '#072d3d',
+    cellBorder: 'rgba(94, 234, 212, 0.16)',
     accent: '#2dd4bf',
     accentSecondary: '#fb7185',
     textPrimary: '#ecfeff',
@@ -207,7 +232,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#facc15',
     boardBg: '#032920',
     cellEmpty: '#073f32',
-    cellEmptyInner: '#053127',
+    cellEmptyInner: '#042d23',
+    cellBorder: 'rgba(167, 243, 208, 0.14)',
     accent: '#34d399',
     accentSecondary: '#facc15',
     textPrimary: '#ecfdf5',
@@ -227,18 +253,19 @@ export const GAME_THEMES: readonly GameTheme[] = [
     scrimTop: 'rgba(26, 16, 62, 0.34)',
     scrimBottom: 'rgba(20, 10, 48, 0.7)',
     panelBg: 'rgba(41, 22, 86, 0.92)',
-    panelBorder: 'rgba(232, 121, 249, 0.44)',
+    panelBorder: 'rgba(167, 139, 250, 0.44)',
     panelShadow: 'rgba(12, 5, 32, 0.82)',
     boardFrameOuter: '#5b21b6',
-    boardFrameBorder: '#f0abfc',
+    boardFrameBorder: '#c4b5fd',
     boardBg: '#21104a',
     cellEmpty: '#32196b',
-    cellEmptyInner: '#271356',
-    accent: '#e879f9',
+    cellEmptyInner: '#241150',
+    cellBorder: 'rgba(221, 214, 254, 0.15)',
+    accent: '#a78bfa',
     accentSecondary: '#fde047',
     textPrimary: '#fdf4ff',
     textMuted: '#ddd6fe',
-    previewSwatches: ['#3730a3', '#a855f7', '#fde047'],
+    previewSwatches: ['#3730a3', '#a78bfa', '#fde047'],
   },
   {
     id: 'golden-empire',
@@ -260,7 +287,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#fef08a',
     boardBg: '#271203',
     cellEmpty: '#3d1c06',
-    cellEmptyInner: '#2f1504',
+    cellEmptyInner: '#2c1303',
+    cellBorder: 'rgba(254, 240, 138, 0.16)',
     accent: '#facc15',
     accentSecondary: '#fb923c',
     textPrimary: '#fefce8',
@@ -280,18 +308,18 @@ export const GAME_THEMES: readonly GameTheme[] = [
     scrimTop: 'rgba(42, 17, 56, 0.36)',
     scrimBottom: 'rgba(20, 8, 30, 0.72)',
     panelBg: 'rgba(48, 22, 66, 0.92)',
-    panelBorder: 'rgba(244, 114, 182, 0.45)',
+    panelBorder: 'rgba(251, 113, 133, 0.45)',
     panelShadow: 'rgba(15, 6, 24, 0.8)',
     boardFrameOuter: '#701a49',
-    boardFrameBorder: '#f472b6',
+    boardFrameBorder: '#fda4af',
     boardBg: '#270f2e',
     cellEmpty: '#3d1747',
     cellEmptyInner: '#2e1136',
-    accent: '#f472b6',
+    accent: '#fb7185',
     accentSecondary: '#fde047',
     textPrimary: '#fdf2f8',
-    textMuted: '#fbcfe8',
-    previewSwatches: ['#4a154b', '#f472b6', '#fde047'],
+    textMuted: '#fecdd3',
+    previewSwatches: ['#4a154b', '#fb7185', '#fde047'],
   },
   {
     id: 'desert-mirage',
@@ -312,7 +340,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#fbbf24',
     boardBg: '#2c1106',
     cellEmpty: '#431a09',
-    cellEmptyInner: '#341407',
+    cellEmptyInner: '#311206',
+    cellBorder: 'rgba(253, 230, 138, 0.14)',
     accent: '#fbbf24',
     accentSecondary: '#fb923c',
     textPrimary: '#fffbeb',
@@ -364,7 +393,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     boardFrameBorder: '#22d3ee',
     boardBg: '#091024',
     cellEmpty: '#131d3d',
-    cellEmptyInner: '#0d152e',
+    cellEmptyInner: '#0c132b',
+    cellBorder: 'rgba(165, 243, 252, 0.14)',
     accent: '#22d3ee',
     accentSecondary: '#f43f5e',
     textPrimary: '#f0f9ff',
@@ -384,18 +414,19 @@ export const GAME_THEMES: readonly GameTheme[] = [
     scrimTop: 'rgba(68, 8, 36, 0.35)',
     scrimBottom: 'rgba(36, 4, 20, 0.72)',
     panelBg: 'rgba(78, 12, 42, 0.93)',
-    panelBorder: 'rgba(244, 114, 182, 0.5)',
+    panelBorder: 'rgba(251, 113, 133, 0.5)',
     panelShadow: 'rgba(26, 2, 14, 0.82)',
     boardFrameOuter: '#9d174d',
-    boardFrameBorder: '#f9a8d4',
+    boardFrameBorder: '#fda4af',
     boardBg: '#3b0720',
     cellEmpty: '#570d30',
-    cellEmptyInner: '#460926',
-    accent: '#f472b6',
+    cellEmptyInner: '#410823',
+    cellBorder: 'rgba(251, 207, 232, 0.15)',
+    accent: '#fb7185',
     accentSecondary: '#2dd4bf',
     textPrimary: '#fdf2f8',
-    textMuted: '#fbcfe8',
-    previewSwatches: ['#831843', '#f472b6', '#2dd4bf'],
+    textMuted: '#fecdd3',
+    previewSwatches: ['#831843', '#fb7185', '#2dd4bf'],
   },
   {
     id: 'pirate-cove',
@@ -488,18 +519,18 @@ export const GAME_THEMES: readonly GameTheme[] = [
     scrimTop: 'rgba(30, 11, 69, 0.36)',
     scrimBottom: 'rgba(15, 5, 36, 0.74)',
     panelBg: 'rgba(39, 15, 86, 0.93)',
-    panelBorder: 'rgba(232, 121, 249, 0.48)',
+    panelBorder: 'rgba(167, 139, 250, 0.48)',
     panelShadow: 'rgba(10, 4, 24, 0.86)',
     boardFrameOuter: '#4c1d95',
-    boardFrameBorder: '#e879f9',
+    boardFrameBorder: '#c4b5fd',
     boardBg: '#1c093d',
     cellEmpty: '#2d115e',
     cellEmptyInner: '#220c4a',
-    accent: '#e879f9',
+    accent: '#a78bfa',
     accentSecondary: '#34d399',
     textPrimary: '#fdf4ff',
-    textMuted: '#f5d0fe',
-    previewSwatches: ['#2e1065', '#e879f9', '#34d399'],
+    textMuted: '#ddd6fe',
+    previewSwatches: ['#2e1065', '#a78bfa', '#34d399'],
   },
   {
     id: 'galactic-core',
@@ -522,10 +553,10 @@ export const GAME_THEMES: readonly GameTheme[] = [
     cellEmpty: '#171447',
     cellEmptyInner: '#100e36',
     accent: '#818cf8',
-    accentSecondary: '#f472b6',
+    accentSecondary: '#fb7185',
     textPrimary: '#eef2ff',
     textMuted: '#c7d2fe',
-    previewSwatches: ['#0c0a2a', '#818cf8', '#e879f9'],
+    previewSwatches: ['#0c0a2a', '#818cf8', '#a78bfa'],
   },
 ];
 
@@ -539,7 +570,7 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     palette: ['#38bdf8', '#fb7185', '#fbbf24', '#34d399', '#a78bfa', '#fb923c', '#2dd4bf'],
     darkPalette: ['#0284c7', '#be123c', '#b45309', '#047857', '#6d28d9', '#c2410c', '#0f766e'],
     highlight: 'rgba(255, 255, 255, 0.55)',
-    shadow: 'rgba(0, 0, 0, 0.36)',
+    shadow: SHADOW_TOKENS.blockCastShadow,
   },
   {
     id: 'crystal',
@@ -547,8 +578,8 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Elmas kesimli saydam taşlar',
     description: 'Prizmatik ışık kırılmasına sahip parlak değerli taş ve buz kristali blokları.',
     price: 650,
-    palette: ['#22d3ee', '#f43f5e', '#facc15', '#10b981', '#c084fc', '#f97316', '#60a5fa'],
-    darkPalette: ['#0e7490', '#9f1239', '#a16207', '#065f46', '#7e22ce', '#9a3412', '#1d4ed8'],
+    palette: ['#22d3ee', '#f43f5e', '#facc15', '#10b981', '#a78bfa', '#f97316', '#60a5fa'],
+    darkPalette: ['#0e7490', '#9f1239', '#a16207', '#065f46', '#6d28d9', '#9a3412', '#1d4ed8'],
     highlight: 'rgba(255, 255, 255, 0.72)',
     shadow: 'rgba(7, 15, 36, 0.45)',
   },
@@ -558,10 +589,10 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Keskin 8-bit retro bloklar',
     description: 'Klasik atari salonlarının ruhunu taşıyan net gölgeli piksel blok koleksiyonu.',
     price: 950,
-    palette: ['#3b82f6', '#ef4444', '#eab308', '#22c55e', '#a855f7', '#f97316', '#06b6d4'],
-    darkPalette: ['#1d4ed8', '#991b1b', '#a16207', '#15803d', '#6b21a8', '#c2410c', '#0e7490'],
+    palette: ['#3b82f6', '#ef4444', '#eab308', '#22c55e', '#8b5cf6', '#f97316', '#06b6d4'],
+    darkPalette: ['#1d4ed8', '#991b1b', '#a16207', '#15803d', '#5b21b6', '#c2410c', '#0e7490'],
     highlight: 'rgba(255, 255, 255, 0.55)',
-    shadow: 'rgba(0, 0, 0, 0.52)',
+    shadow: SHADOW_TOKENS.boardDropShadow,
   },
   {
     id: 'emerald',
@@ -591,8 +622,24 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Saf altın yaldızlı küpler',
     description: 'Zengin yaldızlı metalik kenarlar ve değerli taş dolgulu şampiyonluk blokları.',
     price: 3800,
-    palette: ['#fcd34d', '#f59e0b', '#fbbf24', '#eab308', '#fde68a', '#f97316', '#d97706'],
-    darkPalette: ['#92400e', '#78350f', '#854d0e', '#713f12', '#a16207', '#9a3412', '#451a03'],
+    palette: [
+      BLOCK_PALETTE_TOKENS[2].surface,
+      BLOCK_PALETTE_TOKENS[1].surface,
+      BLOCK_PALETTE_TOKENS[0].surface,
+      BLOCK_PALETTE_TOKENS[3].surface,
+      BLOCK_PALETTE_TOKENS[4].surface,
+      BLOCK_PALETTE_TOKENS[5].surface,
+      BLOCK_PALETTE_TOKENS[6].surface,
+    ],
+    darkPalette: [
+      BLOCK_PALETTE_TOKENS[2].bottomShadow,
+      BLOCK_PALETTE_TOKENS[1].bottomShadow,
+      BLOCK_PALETTE_TOKENS[0].bottomShadow,
+      BLOCK_PALETTE_TOKENS[3].bottomShadow,
+      BLOCK_PALETTE_TOKENS[4].bottomShadow,
+      BLOCK_PALETTE_TOKENS[5].bottomShadow,
+      BLOCK_PALETTE_TOKENS[6].bottomShadow,
+    ],
     highlight: 'rgba(255, 251, 235, 0.8)',
     shadow: 'rgba(30, 12, 0, 0.58)',
   },
@@ -602,8 +649,8 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Yıldız parıltılı galaksi blokları',
     description: 'Derin uzay gradyanları ve parıldayan yıldız tozlarıyla kozmik blok seti.',
     price: 5800,
-    palette: ['#818cf8', '#e879f9', '#38bdf8', '#c084fc', '#f472b6', '#6366f1', '#2dd4bf'],
-    darkPalette: ['#312e81', '#701a75', '#075985', '#581c87', '#831843', '#3730a3', '#115e59'],
+    palette: ['#818cf8', '#a78bfa', '#38bdf8', '#c4b5fd', '#fb7185', '#6366f1', '#2dd4bf'],
+    darkPalette: ['#312e81', '#5b21b6', '#075985', '#4c1d95', '#9f1239', '#3730a3', '#115e59'],
     highlight: 'rgba(255, 255, 255, 0.65)',
     shadow: 'rgba(10, 4, 34, 0.6)',
   },
@@ -613,8 +660,8 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Çift katmanlı parlak şeker kaplama',
     description: 'Kremsi üst parlamalı ve yüksek doygunluklu tatlı jöle blok koleksiyonu.',
     price: 750,
-    palette: ['#f472b6', '#38bdf8', '#fbbf24', '#4ade80', '#c084fc', '#fb923c', '#2dd4bf'],
-    darkPalette: ['#9d174d', '#0369a1', '#b45309', '#15803d', '#6b21a8', '#c2410c', '#0f766e'],
+    palette: ['#fb7185', '#38bdf8', '#fbbf24', '#4ade80', '#a78bfa', '#fb923c', '#2dd4bf'],
+    darkPalette: ['#be123c', '#0369a1', '#b45309', '#15803d', '#6d28d9', '#c2410c', '#0f766e'],
     highlight: 'rgba(255, 255, 255, 0.8)',
     shadow: 'rgba(40, 8, 28, 0.45)',
   },
@@ -635,7 +682,7 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Mikro devre izli koyu titanyum bloklar',
     description: 'Koyu titanyum gövde üzerinde parlayan devre yolları ve köşe bağlantı noktaları.',
     price: 1850,
-    palette: ['#22d3ee', '#f43f5e', '#facc15', '#34d399', '#a855f7', '#fb923c', '#60a5fa'],
+    palette: ['#22d3ee', '#f43f5e', '#facc15', '#34d399', '#8b5cf6', '#fb923c', '#60a5fa'],
     darkPalette: ['#083344', '#4c0519', '#422006', '#064e3b', '#3b0764', '#431407', '#172554'],
     highlight: 'rgba(207, 250, 254, 0.72)',
     shadow: 'rgba(5, 10, 28, 0.65)',
@@ -657,8 +704,8 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Sedefli yanardöner okyanus taşları',
     description: 'Yumuşak sedef yansıması ve inci parlaklığı taşıyan lüks okyanus blokları.',
     price: 3300,
-    palette: ['#67e8f9', '#f0abfc', '#fde68a', '#86efac', '#a5b4fc', '#fdba74', '#5eead4'],
-    darkPalette: ['#0e7490', '#86198f', '#b45309', '#15803d', '#4338ca', '#c2410c', '#0f766e'],
+    palette: ['#67e8f9', '#fda4af', '#fde68a', '#86efac', '#a5b4fc', '#fdba74', '#5eead4'],
+    darkPalette: ['#0e7490', '#be123c', '#b45309', '#15803d', '#4338ca', '#c2410c', '#0f766e'],
     highlight: 'rgba(255, 255, 255, 0.85)',
     shadow: 'rgba(9, 28, 48, 0.46)',
   },
@@ -679,9 +726,9 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     tagline: 'Kadim rün oymalı efsanevi siyah taş',
     description: 'Koyu volkanik bazalt üzerinde parlayan büyülü rün çizgileri ve parlak kenarlar.',
     price: 7200,
-    palette: ['#c084fc', '#38bdf8', '#facc15', '#34d399', '#fb7185', '#fb923c', '#818cf8'],
+    palette: ['#a78bfa', '#38bdf8', '#facc15', '#34d399', '#fb7185', '#fb923c', '#818cf8'],
     darkPalette: ['#1e1038', '#082644', '#2e1c04', '#062c22', '#38091a', '#321205', '#171a42'],
-    highlight: 'rgba(245, 208, 254, 0.72)',
+    highlight: 'rgba(221, 214, 254, 0.72)',
     shadow: 'rgba(6, 6, 18, 0.72)',
   },
 ];
@@ -694,9 +741,52 @@ const LEGACY_THEME_MAP: Record<string, string> = {
   royal: 'ocean-reef',
 };
 
+const CURATED_THEME_SET = new Set<string>(CURATED_THEME_IDS);
+const RESERVE_THEME_SET = new Set<string>(RESERVE_PAINTED_THEME_IDS);
+const RETIRED_THEME_SET = new Set<string>(RETIRED_SVG_THEME_IDS);
+
+export function isCuratedThemeId(id: string): id is CuratedThemeId {
+  return CURATED_THEME_SET.has(id);
+}
+
+export function isReservePaintedThemeId(id: string): id is ReservePaintedThemeId {
+  return RESERVE_THEME_SET.has(id);
+}
+
+export function isRetiredThemeId(id: string): id is RetiredSvgThemeId {
+  return RETIRED_THEME_SET.has(id);
+}
+
+/**
+ * Returns the 8 signature painted .jpg showcase themes in curated order (GATE 1: 3B).
+ */
+export function getCuratedThemes(): GameTheme[] {
+  return CURATED_THEME_IDS.map((id) => GAME_THEMES.find((t) => t.id === id)).filter(
+    (t): t is GameTheme => Boolean(t)
+  );
+}
+
+/**
+ * Returns the 3 seasonal reserve painted .jpg themes.
+ */
+export function getReservePaintedThemes(): GameTheme[] {
+  return RESERVE_PAINTED_THEME_IDS.map((id) => GAME_THEMES.find((t) => t.id === id)).filter(
+    (t): t is GameTheme => Boolean(t)
+  );
+}
+
+/**
+ * Returns curated showcase themes, optionally including seasonal reserve painted themes.
+ */
+export function getShowcaseThemes(includeReserve = false): GameTheme[] {
+  return includeReserve ? [...getCuratedThemes(), ...getReservePaintedThemes()] : getCuratedThemes();
+}
+
 export function normalizeThemeId(id: string): string {
-  if (GAME_THEMES.some((t) => t.id === id)) return id;
-  return LEGACY_THEME_MAP[id] ?? GAME_THEMES[0].id;
+  const legacyResolved = LEGACY_THEME_MAP[id] ?? id;
+  const curatedResolved = resolveCuratedThemeId(legacyResolved);
+  if (GAME_THEMES.some((t) => t.id === curatedResolved)) return curatedResolved;
+  return GAME_THEMES[0].id;
 }
 
 export function getThemeById(id: string): GameTheme {

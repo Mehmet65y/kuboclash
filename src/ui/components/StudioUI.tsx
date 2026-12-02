@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { CloseCrossIcon } from '../GameIcons';
 
 export type GameButtonVariant = 'gold' | 'green' | 'battle' | 'blue' | 'slate' | 'danger';
 
@@ -23,7 +23,7 @@ export const GamePanel: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   children,
   ...rest
 }) => (
-  <div className={`game-panel ${className}`.trim()} {...rest}>
+  <div className={`game-panel studio-panel ${className}`.trim()} {...rest}>
     {children}
   </div>
 );
@@ -39,7 +39,7 @@ export const StudioModalHeader: React.FC<StudioModalHeaderProps> = ({ title, onC
       {title}
     </span>
     <button className="modal-inline-close" onClick={onClose} aria-label="Kapat">
-      <X size={18} />
+      <CloseCrossIcon size={18} />
     </button>
   </div>
 );

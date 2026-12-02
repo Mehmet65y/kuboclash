@@ -8,6 +8,7 @@ interface PieceMiniProps {
   skin: BlockSkin;
   cellSize?: number;
   dimmed?: boolean;
+  timeMs?: number;
 }
 
 /**
@@ -23,8 +24,10 @@ export function fitPieceCellSize(
 ): number {
   const cols = Math.max(1, piece.width);
   const rows = Math.max(1, piece.height);
-  const fitW = Math.floor(maxWidthPx / cols);
-  const fitH = Math.floor(maxHeightPx / rows);
+  const safeMaxW = Math.max(cols * minCellSize, maxWidthPx);
+  const safeMaxH = Math.max(rows * minCellSize, maxHeightPx);
+  const fitW = Math.floor(safeMaxW / cols);
+  const fitH = Math.floor(safeMaxH / rows);
   return Math.max(minCellSize, Math.min(maxCellSize, fitW, fitH));
 }
 
@@ -33,6 +36,7 @@ export const PieceMini: React.FC<PieceMiniProps> = ({
   skin,
   cellSize = 20,
   dimmed = false,
+  timeMs = 400,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
@@ -64,12 +68,12 @@ export const PieceMini: React.FC<PieceMiniProps> = ({
         cell.special ?? 'none',
         1,
         dimmed ? 0.35 : 1,
-        performance.now()
+        timeMs
       );
     }
 
     ctx.restore();
-  }, [piece, skin, cellSize, dimmed]);
+  }, [piece, skin, cellSize, dimmed, timeMs]);
 
-  return <canvas ref={ref} style={{ display: 'block', pointerEvents: 'none' }} />;
+  return <canvas ref={ref} className="tray-piece-canvas" style={{ display: 'block', pointerEvents: 'none' }} />;
 };
