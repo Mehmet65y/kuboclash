@@ -40,6 +40,7 @@ import {
   CrownArt,
   CrownTierIcon,
   FilmRewardIcon,
+  FlameStreakIcon,
   LeagueShieldArt,
   MusicNoteIcon,
   PauseBarsIcon,
@@ -1052,7 +1053,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       clearedCoords: res.clearedCoords,
       bombExplosions: [coord],
       prismChains: [],
-      floatingText: '3×3 BOMBA!',
+      floatingText: 'BOMBA!',
+      floatingSubtitle: res.clearedCoords.length > 0 ? `${res.clearedCoords.length} KÜP` : undefined,
       floatingColor: '#fb923c',
       anchorCoord: coord,
       shake: true,
@@ -1270,7 +1272,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </button>
 
         <div className="score-stack">
-          <div className="score-box">
+          <div className="score-box" style={{ position: 'relative' }}>
             <div className="score-label">
               {isTrialMode
                 ? 'DENEME SKORU'
@@ -1283,6 +1285,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
               {displayScore.toLocaleString('tr-TR')}
             </div>
+            {lastMoveGain && (
+              <div key={lastMoveGain.id} className="score-delta-pill">
+                +{lastMoveGain.points.toLocaleString('tr-TR')}
+                {lastMoveGain.multiplier > 1 ? ` ×${lastMoveGain.multiplier}` : ''}
+              </div>
+            )}
           </div>
 
           {mode === 'classic' && !isTrialMode && (
@@ -1304,13 +1312,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div key={streak} className={`combo-chip ${getStreakTierVisual(streak).hudClass}`}>
               <span>SERİ {streak}</span>
               <span className="combo-mult-tag tabular-nums">×{getStreakMultiplier(streak)}</span>
-            </div>
-          )}
-
-          {lastMoveGain && (
-            <div key={lastMoveGain.id} className="score-delta-pill">
-              +{lastMoveGain.points}
-              {lastMoveGain.multiplier > 1 ? ` (×${lastMoveGain.multiplier})` : ''}
             </div>
           )}
         </div>
@@ -1455,13 +1456,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
-      {/* Compact Combo Charge & Phase Gauge ("kutucuk + 3 hamlelik seri kalkanı") */}
+      {/* Compact Combo Tier & 3-Move Shield Bar */}
       {streak >= 1 && (
         <div className={`streak-meter-strip phase-${activePhase.tier}`}>
           <div className="streak-meter-left">
-            <span className="streak-phase-pill" style={{ background: activePhase.primary }}>
-              {activePhase.tier >= 2 ? `ALEV ${activePhase.tier}` : 'SERİ'}
-            </span>
+            <FlameStreakIcon size={15} color={activePhase.primary} />
             <span className="streak-phase-name">{activePhase.phaseName}</span>
           </div>
 
@@ -1475,13 +1474,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             />
           </div>
 
-          <div className="streak-grace-pips" title="Seri bozulmadan önce kalan hamle hakkı">
-            {[0, 1, 2].map((idx) => (
-              <span
-                key={idx}
-                className={`grace-pip ${idx < graceRemaining ? 'on' : 'off'} ${graceRemaining === 1 && idx === 0 ? 'warn' : ''}`}
-              />
-            ))}
+          <div
+            className={`streak-shield-pill ${graceRemaining === 1 ? 'warn' : ''}`}
+            title="Seri bozulmadan önce kalan hamle koruma hakkı"
+          >
+            <ShieldProtectIcon size={12} color={graceRemaining === 1 ? '#FB923C' : '#4ADE80'} />
+            <span className="tabular-nums">{graceRemaining}/3</span>
           </div>
         </div>
       )}

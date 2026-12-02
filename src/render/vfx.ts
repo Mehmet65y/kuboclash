@@ -659,8 +659,11 @@ export class BoardVfxEngine {
       }
       const mult = event.streakMultiplier ?? 1;
       const multiplierLabel = mult > 1 ? `×${Number(mult.toFixed(2))}` : undefined;
-      const clampedX = Math.max(88, Math.min(boardCssSize - 88, anchor.x));
-      const clampedY = Math.max(58, Math.min(boardCssSize - 54, anchor.y));
+      const safePadX = Math.min(boardCssSize * 0.34, 110);
+      const minStartY = Math.min(boardCssSize * 0.48, multiplierLabel ? 92 : 76);
+      const maxStartY = Math.max(minStartY, boardCssSize - 46);
+      const clampedX = Math.max(safePadX, Math.min(boardCssSize - safePadX, anchor.x));
+      const clampedY = Math.max(minStartY, Math.min(maxStartY, anchor.y));
       this.popups.push({
         x: clampedX,
         startY: clampedY,
@@ -1153,11 +1156,19 @@ export class BoardVfxEngine {
       pop.y = pop.startY - 38 * driftProgress;
       const alpha = t < 0.72 ? 1 : 1 - easeOutQuad((t - 0.72) / 0.28);
 
-      const fontSize = Math.round(23 * pop.scale * spring);
+      const fontSize = Math.round(22 * pop.scale * spring);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+
+      // Measure headline width first and clamp X/Y strictly inside the board canvas so callouts never clip at edges
+      ctx.font = `700 ${fontSize}px ${TYPOGRAPHY_TOKENS.displayFont}`;
+      const headlineHalfW = ctx.measureText(pop.text).width * 0.5 + 14;
+      const drawX = Math.max(headlineHalfW, Math.min(cssSize - headlineHalfW, pop.x));
+      const minDrawY = pop.multiplierLabel ? 46 : 26;
+      const maxDrawY = cssSize - (pop.subtitle ? 26 : 16);
+      const drawY = Math.max(minDrawY, Math.min(maxDrawY, pop.y));
 
       if (pop.multiplierLabel) {
         const pillText = pop.multiplierLabel;
@@ -1165,8 +1176,9 @@ export class BoardVfxEngine {
         ctx.font = `700 ${pillFontSize}px ${TYPOGRAPHY_TOKENS.displayFont}`;
         const pillW = Math.max(48, ctx.measureText(pillText).width + 18);
         const pillH = Math.round(21 * spring);
-        const pillY = pop.y - fontSize * 0.85 - pillH * 0.5;
-        drawRoundedRect(ctx, pop.x - pillW / 2, pillY, pillW, pillH, pillH / 2);
+        const pillX = Math.max(6, Math.min(cssSize - pillW - 6, drawX - pillW / 2));
+        const pillY = Math.max(6, drawY - fontSize * 0.85 - pillH * 0.5);
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
         ctx.fillStyle = pop.multiplierColor;
         ctx.fill();
         ctx.lineWidth = 2;
@@ -1174,7 +1186,7 @@ export class BoardVfxEngine {
         ctx.stroke();
 
         ctx.fillStyle = SHADOW_TOKENS.popupStroke;
-        ctx.fillText(pillText, pop.x, pillY + pillH / 2 + 0.5);
+        ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
       }
 
       // Double dark-navy contour for maximum legibility over bright blocks
@@ -1182,27 +1194,30 @@ export class BoardVfxEngine {
       ctx.lineJoin = 'round';
       ctx.lineWidth = TYPOGRAPHY_TOKENS.calloutStrokeWidth + 2.2;
       ctx.strokeStyle = SHADOW_TOKENS.popupShadow;
-      ctx.strokeText(pop.text, pop.x, pop.y + 3);
+      ctx.strokeText(pop.text, drawX, drawY + 3);
 
       ctx.lineWidth = TYPOGRAPHY_TOKENS.calloutStrokeWidth;
       ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
-      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.strokeText(pop.text, drawX, drawY);
 
-      const textGrad = ctx.createLinearGradient(0, pop.y - fontSize * 0.55, 0, pop.y + fontSize * 0.5);
+      const textGrad = ctx.createLinearGradient(0, drawY - fontSize * 0.55, 0, drawY + fontSize * 0.5);
       textGrad.addColorStop(0, '#fefce8');
       textGrad.addColorStop(0.45, pop.color);
       textGrad.addColorStop(1, pop.color);
       ctx.fillStyle = textGrad;
-      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.fillText(pop.text, drawX, drawY);
 
       if (pop.subtitle) {
         const subSize = Math.round(12.5 * spring);
         ctx.font = `700 ${subSize}px ${TYPOGRAPHY_TOKENS.displayFont}`;
+        const subHalfW = ctx.measureText(pop.subtitle).width * 0.5 + 10;
+        const subX = Math.max(subHalfW, Math.min(cssSize - subHalfW, drawX));
+        const subY = Math.min(cssSize - 12, drawY + fontSize * 0.74);
         ctx.lineWidth = 3.8;
         ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
-        ctx.strokeText(pop.subtitle, pop.x, pop.y + fontSize * 0.74);
+        ctx.strokeText(pop.subtitle, subX, subY);
         ctx.fillStyle = '#fef08a';
-        ctx.fillText(pop.subtitle, pop.x, pop.y + fontSize * 0.74);
+        ctx.fillText(pop.subtitle, subX, subY);
       }
 
       ctx.restore();

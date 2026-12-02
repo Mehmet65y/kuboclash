@@ -405,7 +405,7 @@ export function getStreakTierVisual(streak: number): StreakTierVisual {
   if (streak >= 15) {
     return {
       tier: 5,
-      phaseName: 'İMPARATOR ALTINI',
+      phaseName: 'Altın Fırtına',
       phaseTag: 'SERİ 5 • ALTIN FIRTINA',
       prevThreshold: 15,
       nextThreshold: 25,
@@ -421,7 +421,7 @@ export function getStreakTierVisual(streak: number): StreakTierVisual {
   if (streak >= 10) {
     return {
       tier: 4,
-      phaseName: 'GÜNEŞ KORU',
+      phaseName: 'Yüksek Ateş',
       phaseTag: 'SERİ 4 • YÜKSEK ATEŞ',
       prevThreshold: 10,
       nextThreshold: 15,
@@ -437,7 +437,7 @@ export function getStreakTierVisual(streak: number): StreakTierVisual {
   if (streak >= 6) {
     return {
       tier: 3,
-      phaseName: 'KRALİYET KEHRİBARI',
+      phaseName: 'Süper Seri',
       phaseTag: 'SERİ 3 • SÜPER ATEŞ',
       prevThreshold: 6,
       nextThreshold: 10,
@@ -453,7 +453,7 @@ export function getStreakTierVisual(streak: number): StreakTierVisual {
   if (streak >= 3) {
     return {
       tier: 2,
-      phaseName: 'ALEV AKIMI',
+      phaseName: 'Alev Modu',
       phaseTag: 'SERİ 2 • ALEV MODU',
       prevThreshold: 3,
       nextThreshold: 6,
@@ -468,7 +468,7 @@ export function getStreakTierVisual(streak: number): StreakTierVisual {
   }
   return {
     tier: 1,
-    phaseName: 'KLASİK RİTİM',
+    phaseName: 'Kombo Aktif',
     phaseTag: 'SERİ 1',
     prevThreshold: 0,
     nextThreshold: 3,
