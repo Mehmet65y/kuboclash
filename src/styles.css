@@ -1613,6 +1613,21 @@ button,
   gap: 6px;
 }
 
+.podium-col-btn {
+  width: 100%;
+  min-height: var(--kc-touch-min, 44px);
+  padding: 4px 2px 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform var(--kc-anim-button-press-duration, 85ms) var(--kc-anim-button-press-easing, cubic-bezier(0.2, 0.8, 0.3, 1));
+}
+
+.podium-col-btn:active {
+  transform: translateY(2px) scale(0.98);
+}
+
 .podium-avatar {
   width: 50px;
   height: 50px;
@@ -1741,6 +1756,8 @@ button,
 }
 
 .lb-row {
+  width: 100%;
+  min-height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1753,6 +1770,90 @@ button,
     inset 0 2px 0 rgba(255, 255, 255, 0.5),
     0 4px 0 var(--kc-surface-slate-lip, #6c89bd);
   color: var(--kc-ink-dark, #111e42);
+  font-family: inherit;
+  text-align: left;
+}
+
+.lb-row-btn {
+  cursor: pointer;
+  transition: transform var(--kc-anim-button-press-duration, 85ms) var(--kc-anim-button-press-easing, cubic-bezier(0.2, 0.8, 0.3, 1));
+}
+
+.lb-row-btn:active {
+  transform: translateY(2px);
+}
+
+.friend-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(21, 128, 61, 0.32);
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.podium-friend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(21, 128, 61, 0.38);
+  border: 1px solid rgba(134, 239, 172, 0.52);
+  color: #dcfce7;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+
+.lb-country-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.lb-public-id-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 62, 0.55);
+  border: 1px solid rgba(147, 197, 253, 0.32);
+  color: #dbeafe;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.lb-status-pill {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.lb-friend-confirmed {
+  width: 100%;
+  min-height: var(--kc-touch-min, 44px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: var(--kc-radius-button, 14px);
+  background: rgba(34, 197, 94, 0.16);
+  border: 1.5px solid rgba(21, 128, 61, 0.34);
+  color: #15803d;
+  font-family: var(--kc-font-display, 'Fredoka', 'Nunito', sans-serif);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .lb-row.self {
@@ -3883,7 +3984,9 @@ button,
   .btn-game,
   .btn-play-hero,
   .pause-toggle-btn,
-  .shop-filter-pill {
+  .shop-filter-pill,
+  .podium-col-btn,
+  .lb-row-btn {
     transition: none !important;
   }
 }

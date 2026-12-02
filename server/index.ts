@@ -83,6 +83,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/players/profile') {
+    const playerId = url.searchParams.get('playerId') || '';
+    const profile = matchmaker.getPlayerPublicProfile(playerId);
+    if (!profile) {
+      sendJson(res, 404, { ok: false, error: 'Oyuncu profili bulunamadı' });
+      return;
+    }
+    sendJson(res, 200, { ok: true, profile });
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/leaderboard') {
     const tabParam = url.searchParams.get('tab');
     const tab: LeaderboardTab =

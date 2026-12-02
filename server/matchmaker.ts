@@ -810,6 +810,34 @@ export class Matchmaker {
     };
   }
 
+  public getPlayerPublicProfile(rawPlayerId: string) {
+    const cleanId = rawPlayerId.trim();
+    if (!cleanId) return null;
+    const upperId = cleanId.toUpperCase();
+    const live = this.findSessionByPlayerId(upperId);
+    const dir = this.directory.get(upperId);
+    const lb = this.leaderboard.getPlayerLeaderboardSummary(cleanId);
+
+    if (!live && !dir && !lb) return null;
+
+    const country = live?.country ?? dir?.country ?? lb?.country ?? 'TR';
+    return {
+      id: live?.playerId ?? dir?.id ?? lb!.id,
+      username: live?.username ?? dir?.username ?? lb!.username,
+      country,
+      flag: lb?.flag ?? (country === 'TR' ? '🇹🇷' : '🌍'),
+      vsRating: live?.vsRating ?? dir?.vsRating ?? lb?.vsRating ?? 0,
+      vsWins: live?.vsWins ?? lb?.vsWins ?? 0,
+      weeklyScore: lb?.weeklyScore ?? null,
+      weeklyRank: lb?.weeklyRank ?? null,
+      globalBestScore: lb?.globalBestScore ?? null,
+      globalRank: lb?.globalRank ?? null,
+      vsRank: lb?.vsRank ?? null,
+      status: live || dir ? this.getPlayerStatus(upperId) : ('offline' as const),
+      isSeedBot: !upperId.startsWith('KC-'),
+    };
+  }
+
   public getPresenceSnapshot() {
     const onlineByTier: Record<string, number> = {};
     for (const tier of VS_ARENA_TIERS) {

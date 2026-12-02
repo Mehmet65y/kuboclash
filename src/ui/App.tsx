@@ -571,6 +571,39 @@ const MainGameApp: React.FC = () => {
     showToast('Arkadaş eklemek için canlı sunucu bağlantısı gerekiyor; lütfen tekrar dene.');
   };
 
+  const handleAddLeaderboardFriend = (player: {
+    id: string;
+    username: string;
+    country: string;
+    vsRating: number;
+  }) => {
+    const upperId = player.id.trim().toUpperCase();
+    if (!upperId || upperId === profile.id.toUpperCase()) return;
+    if (profile.friends.some((f) => f.id.toUpperCase() === upperId)) {
+      showToast(`${player.username} zaten arkadaş listende.`);
+      return;
+    }
+    if (upperId.startsWith('KC-') && multiplayer.connected) {
+      multiplayer.addFriend(upperId);
+      return;
+    }
+    updateProfile((prev) => ({
+      ...prev,
+      friends: [
+        ...prev.friends,
+        {
+          id: player.id,
+          username: player.username,
+          country: player.country || 'TR',
+          vsRating: Math.max(0, Math.round(player.vsRating || 0)),
+          status: 'offline',
+          addedAt: Date.now(),
+        },
+      ],
+    }));
+    showToast(`${player.username} arkadaş listene eklendi!`);
+  };
+
   const handleRemoveFriend = (friendId: string) => {
     updateProfile((prev) => ({
       ...prev,
@@ -847,6 +880,13 @@ const MainGameApp: React.FC = () => {
                     setProfileInitialTab('crowns');
                     setProfileModalOpen(true);
                   }}
+                  onOpenSelfProfile={() => {
+                    sound.playClick();
+                    setProfileInitialTab('overview');
+                    setProfileModalOpen(true);
+                  }}
+                  onAddFriend={handleAddLeaderboardFriend}
+                  onRemoveFriend={handleRemoveFriend}
                 />
               )}
 

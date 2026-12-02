@@ -231,6 +231,49 @@ export class LeaderboardStore {
     this.save();
   }
 
+  public getPlayerLeaderboardSummary(playerId: string): {
+    id: string;
+    username: string;
+    country: string;
+    flag: string;
+    weeklyScore: number | null;
+    weeklyRank: number | null;
+    globalBestScore: number | null;
+    globalRank: number | null;
+    vsRating: number | null;
+    vsRank: number | null;
+    vsWins: number;
+  } | null {
+    this.ensureWeeklyPeriod();
+    this.ensureVsSeason();
+    const target = playerId.trim().toUpperCase();
+    const findRanked = (list: LeaderboardEntry[]) => {
+      const sorted = [...list].sort((a, b) => b.score - a.score);
+      const idx = sorted.findIndex((e) => e.id.trim().toUpperCase() === target);
+      return idx >= 0 ? { entry: sorted[idx], rank: idx + 1 } : null;
+    };
+
+    const weeklyHit = findRanked(this.data.weekly);
+    const globalHit = findRanked(this.data.global);
+    const vsHit = findRanked(this.data.vs);
+    const sample = vsHit?.entry ?? weeklyHit?.entry ?? globalHit?.entry;
+    if (!sample) return null;
+
+    return {
+      id: sample.id,
+      username: sample.username,
+      country: sample.country,
+      flag: sample.flag,
+      weeklyScore: weeklyHit ? weeklyHit.entry.score : null,
+      weeklyRank: weeklyHit ? weeklyHit.rank : null,
+      globalBestScore: globalHit ? globalHit.entry.score : null,
+      globalRank: globalHit ? globalHit.rank : null,
+      vsRating: vsHit ? vsHit.entry.score : null,
+      vsRank: vsHit ? vsHit.rank : null,
+      vsWins: vsHit?.entry.wins ?? 0,
+    };
+  }
+
   public getLeaderboard(
     tab: LeaderboardTab,
     selfPlayerId?: string

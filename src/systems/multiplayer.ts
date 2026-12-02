@@ -47,6 +47,22 @@ export interface MatchFoundPayload {
   opponent: LiveOpponentInfo;
 }
 
+export interface PublicLeaderboardProfile {
+  id: string;
+  username: string;
+  country: string;
+  flag: string;
+  vsRating: number;
+  vsWins: number;
+  weeklyScore: number | null;
+  weeklyRank: number | null;
+  globalBestScore: number | null;
+  globalRank: number | null;
+  vsRank: number | null;
+  status: 'online' | 'in_match' | 'offline';
+  isSeedBot: boolean;
+}
+
 export type MultiplayerEvent =
   | { type: 'connection'; connected: boolean }
   | { type: 'presence'; presence: PresenceSnapshot }
@@ -354,6 +370,19 @@ class MultiplayerClient {
       if (!res.ok) return null;
       const data = (await res.json()) as { entries?: LeaderboardEntry[] };
       return Array.isArray(data.entries) ? data.entries : null;
+    } catch {
+      return null;
+    }
+  }
+
+  public async fetchPlayerProfile(playerId: string): Promise<PublicLeaderboardProfile | null> {
+    try {
+      const res = await fetch(
+        `${getApiBase()}/api/players/profile?playerId=${encodeURIComponent(playerId)}`
+      );
+      if (!res.ok) return null;
+      const data = (await res.json()) as { ok?: boolean; profile?: PublicLeaderboardProfile };
+      return data.ok && data.profile ? data.profile : null;
     } catch {
       return null;
     }

@@ -96,6 +96,12 @@ describe('LeaderboardStore (Faz 2 Backend)', () => {
       const vsBoard = store2.getLeaderboard('vs', 'KC-CLOUD1');
       expect(globalBoard.entries.find((e) => e.isSelf)?.score).toBe(28500);
       expect(vsBoard.entries.find((e) => e.isSelf)?.score).toBe(1640);
+
+      const summary = store2.getPlayerLeaderboardSummary('KC-CLOUD1');
+      expect(summary?.username).toBe('BulutOyuncu');
+      expect(summary?.globalBestScore).toBe(28500);
+      expect(summary?.vsRating).toBe(1640);
+      expect(summary?.vsWins).toBe(19);
     } finally {
       globalThis.fetch = originalFetch;
       fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -10,9 +10,11 @@ import {
   PlayerProfile,
 } from '../systems/economy';
 import { buildLeaderboard, LeaderboardEntry, LeaderboardTab, WEEKLY_PRIZE_TIERS } from '../systems/leaderboard';
-import { multiplayer } from '../systems/multiplayer';
+import { multiplayer, PublicLeaderboardProfile } from '../systems/multiplayer';
+import { sound } from '../render/audio';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import {
+  CheckTickIcon,
   CloseCrossIcon,
   CrownArt,
   EyePreviewIcon,
@@ -20,6 +22,8 @@ import {
   SwordsArt,
   TimerClockIcon,
   TrophyArt,
+  UserAddIcon,
+  UserRemoveIcon,
 } from './GameIcons';
 
 interface LeaderboardScreenProps {
@@ -27,6 +31,17 @@ interface LeaderboardScreenProps {
   onStartVs: () => void;
   onOpenRankRoadmap: () => void;
   onOpenProfileCrowns: () => void;
+  onOpenSelfProfile: () => void;
+  onAddFriend: (player: { id: string; username: string; country: string; vsRating: number }) => void;
+  onRemoveFriend: (friendId: string) => void;
+}
+
+interface SelectedLeaderboardPlayer {
+  entry: LeaderboardEntry;
+  tabRank: number;
+  tab: LeaderboardTab;
+  remote: PublicLeaderboardProfile | null;
+  loading: boolean;
 }
 
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
@@ -34,9 +49,13 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   onStartVs,
   onOpenRankRoadmap,
   onOpenProfileCrowns,
+  onOpenSelfProfile,
+  onAddFriend,
+  onRemoveFriend,
 }) => {
   const [tab, setTab] = useState<LeaderboardTab>('weekly');
   const [previewImperial, setPreviewImperial] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<SelectedLeaderboardPlayer | null>(null);
   const [countdown, setCountdown] = useState(() =>
     formatCountdown(getWeeklyResetDate().getTime() - Date.now())
   );
@@ -82,6 +101,119 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   const rest = entries.slice(3);
 
   const initials = (name: string) => name.slice(0, 2).toUpperCase();
+
+  const friendIdSet = useMemo(
+    () => new Set(profile.friends.map((f) => f.id.trim().toUpperCase())),
+    [profile.friends]
+  );
+
+  const seededFriendNames = useMemo(
+    () =>
+      new Set(
+        profile.friends
+          .filter((f) => !f.id.trim().toUpperCase().startsWith('KC-'))
+          .map((f) => f.username.trim().toLowerCase())
+      ),
+    [profile.friends]
+  );
+
+  const findStoredFriend = (entry: { id: string; username: string }) => {
+    const upperId = entry.id.trim().toUpperCase();
+    const byId = profile.friends.find((f) => f.id.trim().toUpperCase() === upperId);
+    if (byId) return byId;
+    if (!upperId.startsWith('KC-')) {
+      const lowerName = entry.username.trim().toLowerCase();
+      return profile.friends.find(
+        (f) => !f.id.trim().toUpperCase().startsWith('KC-') && f.username.trim().toLowerCase() === lowerName
+      );
+    }
+    return undefined;
+  };
+
+  const isLeaderboardEntryFriend = (entry: LeaderboardEntry) => {
+    if (entry.isSelf) return false;
+    const upperId = entry.id.trim().toUpperCase();
+    if (friendIdSet.has(upperId)) return true;
+    return !upperId.startsWith('KC-') && seededFriendNames.has(entry.username.trim().toLowerCase());
+  };
+
+  const handleInspectPlayer = (entry: LeaderboardEntry, tabRank: number) => {
+    sound.playClick();
+    if (entry.isSelf || entry.id.trim().toUpperCase() === profile.id.trim().toUpperCase()) {
+      onOpenSelfProfile();
+      return;
+    }
+    const targetId = entry.id;
+    setSelectedPlayer({
+      entry,
+      tabRank,
+      tab,
+      remote: null,
+      loading: true,
+    });
+    void multiplayer.fetchPlayerProfile(targetId).then((res) => {
+      setSelectedPlayer((prev) => {
+        if (!prev || prev.entry.id !== targetId) return prev;
+        return {
+          ...prev,
+          remote: res,
+          loading: false,
+        };
+      });
+    });
+  };
+
+  // Resolve combined public stats (live server summary + local seeded cross-tab lookup fallback)
+  const resolvedSelectedSummary = useMemo(() => {
+    if (!selectedPlayer) return null;
+    const { entry, tab: sourceTab, tabRank, remote } = selectedPlayer;
+    const matchEntry = (list: LeaderboardEntry[]) => {
+      const idx = list.findIndex(
+        (e) => e.id.trim().toUpperCase() === entry.id.trim().toUpperCase() || e.username === entry.username
+      );
+      return idx >= 0 ? { score: list[idx].score, wins: list[idx].wins, rank: idx + 1 } : null;
+    };
+
+    const weeklyFallback =
+      sourceTab === 'weekly'
+        ? { score: entry.score, rank: tabRank }
+        : matchEntry(buildLeaderboard('weekly', profile));
+    const globalFallback =
+      sourceTab === 'global'
+        ? { score: entry.score, rank: tabRank }
+        : matchEntry(buildLeaderboard('global', profile));
+    const vsFallback =
+      sourceTab === 'vs'
+        ? { score: entry.score, wins: entry.wins ?? 0, rank: tabRank }
+        : matchEntry(buildLeaderboard('vs', profile));
+
+    const vsRating = remote?.vsRating ?? vsFallback?.score ?? 0;
+    const league = getLeagueForRating(vsRating);
+    const isSeedBot = remote?.isSeedBot ?? !entry.id.trim().toUpperCase().startsWith('KC-');
+    const status = remote?.status ?? 'offline';
+    const matchedFriend = findStoredFriend({ id: entry.id, username: entry.username });
+    const isFriend = Boolean(matchedFriend);
+
+    return {
+      id: remote?.id ?? entry.id,
+      storedFriendId: matchedFriend?.id ?? entry.id,
+      username: remote?.username ?? entry.username,
+      country: remote?.country ?? entry.country ?? 'TR',
+      vsRating,
+      vsWins: remote?.vsWins ?? vsFallback?.wins ?? entry.wins ?? 0,
+      weeklyScore: remote?.weeklyScore ?? weeklyFallback?.score ?? null,
+      weeklyRank: remote?.weeklyRank ?? weeklyFallback?.rank ?? null,
+      globalBestScore: remote?.globalBestScore ?? globalFallback?.score ?? null,
+      globalRank: remote?.globalRank ?? globalFallback?.rank ?? null,
+      vsRank: remote?.vsRank ?? vsFallback?.rank ?? null,
+      tabRank,
+      sourceTab,
+      league,
+      isSeedBot,
+      status,
+      isFriend,
+    };
+  }, [selectedPlayer, profile, friendIdSet, seededFriendNames]);
 
   return (
     <div className="screen-body">
@@ -292,50 +424,92 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       {top1 && top2 && top3 && (
         <>
           <div className="podium-wrap">
-            <div className="podium-col">
+            <button
+              type="button"
+              className="podium-col podium-col-btn"
+              onClick={() => handleInspectPlayer(top2, 2)}
+              aria-label={`${top2.username} profilini aç`}
+            >
               <div className="podium-avatar second">{initials(top2.username)}</div>
               <div className="podium-name">{top2.username}</div>
+              {isLeaderboardEntryFriend(top2) && (
+                <span className="podium-friend-pill">
+                  <CheckTickIcon size={10} color="#86efac" /> Arkadaş
+                </span>
+              )}
               <div className="podium-pedestal p2">
                 <div className="podium-rank-num">2</div>
-                <div className="podium-score">{top2.score.toLocaleString('tr-TR')}</div>
+                <div className="podium-score tabular-nums">{top2.score.toLocaleString('tr-TR')}</div>
               </div>
-            </div>
+            </button>
 
-            <div className="podium-col">
+            <button
+              type="button"
+              className="podium-col podium-col-btn"
+              onClick={() => handleInspectPlayer(top1, 1)}
+              aria-label={`${top1.username} profilini aç`}
+            >
               <CrownArt size={26} color="#FACC15" />
               <div className="podium-avatar first">{initials(top1.username)}</div>
               <div className="podium-name" style={{ color: '#fef08a' }}>
                 {top1.username}
               </div>
+              {isLeaderboardEntryFriend(top1) && (
+                <span className="podium-friend-pill">
+                  <CheckTickIcon size={10} color="#86efac" /> Arkadaş
+                </span>
+              )}
               <div className="podium-pedestal p1">
                 <div className="podium-rank-num">1</div>
-                <div className="podium-score">{top1.score.toLocaleString('tr-TR')}</div>
+                <div className="podium-score tabular-nums">{top1.score.toLocaleString('tr-TR')}</div>
               </div>
-            </div>
+            </button>
 
-            <div className="podium-col">
+            <button
+              type="button"
+              className="podium-col podium-col-btn"
+              onClick={() => handleInspectPlayer(top3, 3)}
+              aria-label={`${top3.username} profilini aç`}
+            >
               <div className="podium-avatar third">{initials(top3.username)}</div>
               <div className="podium-name">{top3.username}</div>
+              {isLeaderboardEntryFriend(top3) && (
+                <span className="podium-friend-pill">
+                  <CheckTickIcon size={10} color="#86efac" /> Arkadaş
+                </span>
+              )}
               <div className="podium-pedestal p3">
                 <div className="podium-rank-num">3</div>
-                <div className="podium-score">{top3.score.toLocaleString('tr-TR')}</div>
+                <div className="podium-score tabular-nums">{top3.score.toLocaleString('tr-TR')}</div>
               </div>
-            </div>
+            </button>
           </div>
 
           <div className="lb-list" style={selfEntry && selfIndex >= 3 ? { paddingBottom: 62 } : undefined}>
             {rest.map((entry, i) => {
               const rank = i + 4;
               const vsLeague = tab === 'vs' ? getLeagueForRating(entry.score) : null;
+              const isFriend = isLeaderboardEntryFriend(entry);
               return (
-                <div key={entry.id} className={`lb-row ${entry.isSelf ? 'self' : ''}`}>
-                  <div className="lb-rank-badge">{rank}</div>
+                <button
+                  type="button"
+                  key={entry.id}
+                  className={`lb-row lb-row-btn ${entry.isSelf ? 'self' : ''}`}
+                  onClick={() => handleInspectPlayer(entry, rank)}
+                  aria-label={`${entry.username} profilini aç`}
+                >
+                  <div className="lb-rank-badge tabular-nums">{rank}</div>
                   {vsLeague && <LeagueShieldArt size={22} color={vsLeague.color} />}
                   <div className="lb-user">
                     <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                       <span>{entry.username}</span>
                       {entry.isSelf && equippedCrown && <CrownArt size={14} color={equippedCrown.color} />}
                       {entry.isSelf && <span className="self-tag-pill">Sen</span>}
+                      {isFriend && (
+                        <span className="friend-tag-pill">
+                          <CheckTickIcon size={10} color="#15803d" /> Arkadaş
+                        </span>
+                      )}
                     </div>
                     <div className="lb-sub">
                       {tab === 'vs'
@@ -345,20 +519,25 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                           : entry.country}
                     </div>
                   </div>
-                  <div className="lb-score">
+                  <div className="lb-score tabular-nums">
                     <div>{entry.score.toLocaleString('tr-TR')}</div>
                     <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 800 }}>
                       {tab === 'vs' ? 'MMR' : 'PUAN'}
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
 
           {selfEntry && selfIndex >= 3 && (
-            <div className="lb-row self lb-sticky-self">
-              <div className="lb-rank-badge self-rank">#{selfIndex + 1}</div>
+            <button
+              type="button"
+              className="lb-row lb-row-btn self lb-sticky-self"
+              onClick={() => handleInspectPlayer(selfEntry, selfIndex + 1)}
+              aria-label="Kendi profilini aç"
+            >
+              <div className="lb-rank-badge self-rank tabular-nums">#{selfIndex + 1}</div>
               <div className="lb-user">
                 <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <span>{selfEntry.username}</span>
@@ -373,14 +552,177 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                       : 'Global kalıcı rekor'}
                 </div>
               </div>
-              <div className="lb-score" style={{ color: '#78350f' }}>
+              <div className="lb-score tabular-nums" style={{ color: '#78350f' }}>
                 {selfEntry.score.toLocaleString('tr-TR')}
               </div>
-            </div>
+            </button>
           )}
         </>
       )}
       </div>
+
+      {/* PUBLIC LEADERBOARD PLAYER PROFILE MODAL */}
+      {selectedPlayer && resolvedSelectedSummary && (
+        <div className="modal-backdrop" onClick={() => setSelectedPlayer(null)}>
+          <div className="modal-card profile-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header-row">
+              <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+                Oyuncu Profili
+              </span>
+              <button
+                type="button"
+                className="modal-inline-close"
+                onClick={() => setSelectedPlayer(null)}
+                aria-label="Kapat"
+              >
+                <CloseCrossIcon size={18} />
+              </button>
+            </div>
+
+            <div className="profile-hero-card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className="profile-crest-badge">
+                  <LeagueShieldArt size={44} color={resolvedSelectedSummary.league.color} />
+                </div>
+                <div style={{ textAlign: 'left', flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>
+                      {resolvedSelectedSummary.username}
+                    </span>
+                    <span className="lb-country-pill">{resolvedSelectedSummary.country}</span>
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: resolvedSelectedSummary.league.color, marginTop: 2 }}>
+                    {resolvedSelectedSummary.league.name} • {resolvedSelectedSummary.vsRating.toLocaleString('tr-TR')} MMR
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
+                    <span className="lb-public-id-pill tabular-nums">
+                      {resolvedSelectedSummary.isSeedBot ? 'Sıralama Oyuncusu' : `ID: ${resolvedSelectedSummary.id}`}
+                    </span>
+                    {!resolvedSelectedSummary.isSeedBot && (
+                      <span
+                        className="lb-status-pill"
+                        style={{
+                          color:
+                            resolvedSelectedSummary.status === 'in_match'
+                              ? '#fde047'
+                              : resolvedSelectedSummary.status === 'online'
+                                ? '#86efac'
+                                : '#cbd5e1',
+                        }}
+                      >
+                        {resolvedSelectedSummary.status === 'in_match'
+                          ? '• Maçta'
+                          : resolvedSelectedSummary.status === 'online'
+                            ? '• Çevrimiçi'
+                            : '• Çevrimdışı'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-stats">
+              <div className="modal-stat-box">
+                <div className="score-label">HAFTALIK</div>
+                <div className="font-display tabular-nums" style={{ fontSize: 19, marginTop: 3 }}>
+                  {resolvedSelectedSummary.weeklyScore !== null
+                    ? resolvedSelectedSummary.weeklyScore.toLocaleString('tr-TR')
+                    : '—'}
+                </div>
+                {resolvedSelectedSummary.weeklyRank !== null && (
+                  <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 800 }}>
+                    #{resolvedSelectedSummary.weeklyRank} Sıra
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-stat-box">
+                <div className="score-label">GLOBAL REKOR</div>
+                <div className="font-display tabular-nums" style={{ fontSize: 19, marginTop: 3, color: '#1d4ed8' }}>
+                  {resolvedSelectedSummary.globalBestScore !== null
+                    ? resolvedSelectedSummary.globalBestScore.toLocaleString('tr-TR')
+                    : '—'}
+                </div>
+                {resolvedSelectedSummary.globalRank !== null && (
+                  <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 800 }}>
+                    #{resolvedSelectedSummary.globalRank} Sıra
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-stat-box">
+                <div className="score-label">VS GALİBİYET</div>
+                <div className="font-display tabular-nums" style={{ fontSize: 19, marginTop: 3, color: '#15803d' }}>
+                  {resolvedSelectedSummary.vsWins.toLocaleString('tr-TR')}
+                </div>
+                {resolvedSelectedSummary.vsRank !== null && (
+                  <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 800 }}>
+                    #{resolvedSelectedSummary.vsRank} Lig Sırası
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-stat-box">
+                <div className="score-label">AKTİF SIRA</div>
+                <div className="font-display tabular-nums" style={{ fontSize: 19, marginTop: 3, color: '#b45309' }}>
+                  #{resolvedSelectedSummary.tabRank}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 800 }}>
+                  {resolvedSelectedSummary.sourceTab === 'weekly'
+                    ? 'Haftalık'
+                    : resolvedSelectedSummary.sourceTab === 'global'
+                      ? 'Global'
+                      : 'VS Ligi'}
+                </div>
+              </div>
+            </div>
+
+            {selectedPlayer.loading && (
+              <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                Profil istatistikleri güncelleniyor...
+              </div>
+            )}
+
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {resolvedSelectedSummary.isFriend ? (
+                <>
+                  <div className="lb-friend-confirmed">
+                    <CheckTickIcon size={16} color="#15803d" />
+                    <span>{resolvedSelectedSummary.username} arkadaş listende</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-game btn-slate"
+                    style={{ width: '100%' }}
+                    onClick={() => onRemoveFriend(resolvedSelectedSummary.storedFriendId)}
+                  >
+                    <UserRemoveIcon size={17} color="#e11d48" />
+                    Arkadaşlıktan Çıkar
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-game btn-green"
+                  style={{ width: '100%' }}
+                  onClick={() =>
+                    onAddFriend({
+                      id: resolvedSelectedSummary.id,
+                      username: resolvedSelectedSummary.username,
+                      country: resolvedSelectedSummary.country,
+                      vsRating: resolvedSelectedSummary.vsRating,
+                    })
+                  }
+                >
+                  <UserAddIcon size={18} color="#064e3b" />
+                  Arkadaş Ekle
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* EXCLUSIVE WEEKLY #1 THEME PREVIEW MODAL */}
       {previewImperial && (
