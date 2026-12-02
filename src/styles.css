@@ -2408,6 +2408,14 @@ button,
   transform: translateY(2px);
 }
 
+.vs-tier-card.vs-tier-card-compact {
+  height: auto;
+  min-height: 70px;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
 .vs-tier-card.selected {
   background: linear-gradient(180deg, #cfe0fb 0%, #b5cff7 100%);
   border-width: 3px;

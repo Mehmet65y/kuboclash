@@ -497,8 +497,8 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               return (
                 <button
                   key={tier.id}
-                  className={`vs-tier-card ${selected ? 'selected' : ''}`}
-                  style={{ padding: 10, ...(selected ? { borderColor: tier.accent } : {}) }}
+                  className={`vs-tier-card vs-tier-card-compact ${selected ? 'selected' : ''}`}
+                  style={selected ? { borderColor: tier.accent } : undefined}
                   disabled={Boolean(createdRoom)}
                   onClick={() => setSelectedTierId(tier.id)}
                 >
