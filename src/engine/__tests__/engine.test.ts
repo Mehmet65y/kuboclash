@@ -298,6 +298,10 @@ describe('KuboClash core engine', () => {
     expect(calculateClassicTrophies(50000)).toBe(25);
 
     expect(getLeagueForRating(1350).id).toBe('diamond');
+    expect(getLeagueForRating(1800).id).toBe('master');
+    expect(getLeagueForRating(2500).id).toBe('grandmaster');
+    expect(getLeagueForRating(3300).id).toBe('legend');
+    expect(getLeagueForRating(4200).id).toBe('emperor');
   });
 
   it('unlocks Golden Empire theme on 1st weekly win and Double Emperor Crown on 2 consecutive weekly #1s', () => {

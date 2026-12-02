@@ -66,13 +66,13 @@ const GLOBAL_ALLTIME_PLAYERS: readonly Omit<LeaderboardEntry, 'isSelf'>[] = [
 ];
 
 const VS_LEAGUE_PLAYERS: readonly Omit<LeaderboardEntry, 'isSelf'>[] = [
-  { id: 'v1', username: 'YildirimKaan', country: 'TR', flag: '🇹🇷', score: 2240, wins: 74 },
-  { id: 'v2', username: 'SoraMatrix', country: 'JP', flag: '🇯🇵', score: 2050, wins: 68 },
-  { id: 'v3', username: 'FirtinaEce', country: 'TR', flag: '🇹🇷', score: 1580, wins: 51 },
-  { id: 'v4', username: 'KuboTitan', country: 'DE', flag: '🇩🇪', score: 1320, wins: 44 },
-  { id: 'v5', username: 'HizliMert', country: 'TR', flag: '🇹🇷', score: 940, wins: 31 },
-  { id: 'v6', username: 'BlitzYaren', country: 'TR', flag: '🇹🇷', score: 680, wins: 22 },
-  { id: 'v7', username: 'CemDuel', country: 'TR', flag: '🇹🇷', score: 410, wins: 14 },
+  { id: 'v1', username: 'YildirimKaan', country: 'TR', flag: '🇹🇷', score: 4380, wins: 142 },
+  { id: 'v2', username: 'SoraMatrix', country: 'JP', flag: '🇯🇵', score: 3520, wins: 114 },
+  { id: 'v3', username: 'FirtinaEce', country: 'TR', flag: '🇹🇷', score: 2680, wins: 86 },
+  { id: 'v4', username: 'KuboTitan', country: 'DE', flag: '🇩🇪', score: 1940, wins: 61 },
+  { id: 'v5', username: 'HizliMert', country: 'TR', flag: '🇹🇷', score: 1320, wins: 44 },
+  { id: 'v6', username: 'BlitzYaren', country: 'TR', flag: '🇹🇷', score: 860, wins: 27 },
+  { id: 'v7', username: 'CemDuel', country: 'TR', flag: '🇹🇷', score: 490, wins: 16 },
   { id: 'v8', username: 'KuzeyGrid', country: 'TR', flag: '🇹🇷', score: 220, wins: 7 },
   { id: 'v9', username: 'TunaBlok', country: 'TR', flag: '🇹🇷', score: 110, wins: 3 },
 ];

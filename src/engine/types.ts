@@ -68,7 +68,15 @@ export interface MoveScoreBreakdown {
   streakMultiplier: number;
 }
 
-export type LeagueId = 'bronze' | 'silver' | 'gold' | 'diamond' | 'legend';
+export type LeagueId =
+  | 'bronze'
+  | 'silver'
+  | 'gold'
+  | 'diamond'
+  | 'master'
+  | 'grandmaster'
+  | 'legend'
+  | 'emperor';
 
 export interface LeagueTier {
   id: LeagueId;

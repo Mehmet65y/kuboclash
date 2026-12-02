@@ -29,8 +29,11 @@ const LEAGUE_PERKS: Record<string, string> = {
   bronze: '1.000 & 1.500 Puan 1v1 Arenaları açık',
   silver: '2.500 Puan Usta Arenası (2.6× Çarpan) açılır',
   gold: '4.000 Puan Efsane Finali (3.0× Çarpan) açılır',
-  diamond: 'Elmas Ligi prestij kalkanı + yüksek haftalık kupa',
-  legend: 'Zirve ligi • En yüksek sezonluk kupa ödülü',
+  diamond: 'Safir Elmas arması + yüksek haftalık kupa (+160)',
+  master: 'Zümrüt Kanatlı Usta arması + prestij ödülleri (+240)',
+  grandmaster: 'Yakut Büyük Usta arması • elit rekabet kademesi (+330)',
+  legend: 'Altın Hâleli Efsane nişanı • dev sezon ödülü (+440)',
+  emperor: 'Zirve Göksel İmparator tacı • en yüksek ödül (+600)',
 };
 
 export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
@@ -85,7 +88,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
         <div className="profile-hero-card">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="profile-crest-badge">
-              <LeagueShieldArt size={44} color={currentLeague.color} />
+              <LeagueShieldArt size={44} color={currentLeague.color} tierId={currentLeague.id} />
             </div>
             <div style={{ flex: 1, textAlign: 'left' }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: '#fde047', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -144,7 +147,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
           </div>
         </div>
 
-        {/* Full 5-League Ladder */}
+        {/* Full 8-League Ladder */}
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {LEAGUE_TIERS.map((tier, idx) => {
             const nextTier = LEAGUE_TIERS[idx + 1];
@@ -161,7 +164,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
                 className={`rank-tier-row ${isCurrent ? 'current' : isPassed ? 'passed' : 'locked'}`}
               >
                 <div className="rank-shield-well">
-                  <LeagueShieldArt size={32} color={tier.color} />
+                  <LeagueShieldArt size={32} color={tier.color} tierId={tier.id} />
                 </div>
 
                 <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
@@ -215,7 +218,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
             <div className="season-badge-grid">
               {profile.pastSeasonBadges.map((b) => (
                 <div key={b.seasonId} className="season-badge-card" style={{ borderColor: b.leagueColor }}>
-                  <LeagueShieldArt size={28} color={b.leagueColor} />
+                  <LeagueShieldArt size={28} color={b.leagueColor} tierId={b.leagueId} />
                   <div className="font-display" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.1 }}>
                     {b.leagueName.replace(' Ligi', '')}
                   </div>

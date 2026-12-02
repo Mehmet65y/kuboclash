@@ -5,7 +5,10 @@ export const LEAGUE_TIERS: readonly LeagueTier[] = [
   { id: 'silver', name: 'Gümüş Ligi', minRating: 300, color: '#cbd5e1', weeklyRewardTrophies: 45, badge: '🥈' },
   { id: 'gold', name: 'Altın Ligi', minRating: 700, color: '#facc15', weeklyRewardTrophies: 90, badge: '🥇' },
   { id: 'diamond', name: 'Elmas Ligi', minRating: 1200, color: '#38bdf8', weeklyRewardTrophies: 160, badge: '💎' },
-  { id: 'legend', name: 'Efsane Ligi', minRating: 2000, color: '#e9d5ff', weeklyRewardTrophies: 280, badge: '👑' },
+  { id: 'master', name: 'Usta Ligi', minRating: 1800, color: '#34d399', weeklyRewardTrophies: 240, badge: '⚜️' },
+  { id: 'grandmaster', name: 'Büyük Usta', minRating: 2500, color: '#fb7185', weeklyRewardTrophies: 330, badge: '🔥' },
+  { id: 'legend', name: 'Efsane Ligi', minRating: 3300, color: '#f59e0b', weeklyRewardTrophies: 440, badge: '⚔️' },
+  { id: 'emperor', name: 'İmparator Ligi', minRating: 4200, color: '#fef08a', weeklyRewardTrophies: 600, badge: '👑' },
 ];
 
 /**
@@ -29,7 +32,7 @@ export function getLeagueForRating(rating: number): LeagueTier {
 /**
  * Seasonal MMR Soft Reset (runs at the start of every new monthly VS Season):
  * Keeps progression fair so top players start higher than beginners,
- * while everyone competes fresh for Diamond & Legend each season.
+ * while everyone competes fresh for Elmas, Usta, Büyük Usta, Efsane & İmparator each season.
  */
 export function calculateSeasonSoftResetMmr(finalMmr: number): number {
   const mmr = Math.max(0, Math.floor(finalMmr));
@@ -42,10 +45,16 @@ export function calculateSeasonSoftResetMmr(finalMmr: number): number {
   if (mmr < 1200) {
     return 450 + Math.round((mmr - 700) * 0.3);
   }
-  if (mmr < 2000) {
+  if (mmr < 1800) {
     return 700 + Math.round((mmr - 1200) * 0.35);
   }
-  return 1000 + Math.min(350, Math.round((mmr - 2000) * 0.25));
+  if (mmr < 2500) {
+    return 950 + Math.round((mmr - 1800) * 0.25);
+  }
+  if (mmr < 3300) {
+    return 1125 + Math.round((mmr - 2500) * 0.25);
+  }
+  return 1325 + Math.min(475, Math.round((mmr - 3300) * 0.22));
 }
 
 /** Number of non-clearing setup moves tolerated before an active streak resets (Block Blast 3-move cycle). */
@@ -232,9 +241,19 @@ export function calculateVsReward(params: {
       mmrBonus = 2;
     }
 
-    // Slightly harder MMR climb in higher leagues so Diamond & Legend stay prestigious
+    // Slightly harder MMR climb in higher leagues so Usta, Büyük Usta, Efsane & İmparator stay prestigious
     const leagueClimbScale =
-      currentRating >= 2000 ? 0.78 : currentRating >= 1200 ? 0.85 : currentRating >= 700 ? 0.92 : 1.0;
+      currentRating >= 3300
+        ? 0.68
+        : currentRating >= 2500
+          ? 0.74
+          : currentRating >= 1800
+            ? 0.8
+            : currentRating >= 1200
+              ? 0.86
+              : currentRating >= 700
+                ? 0.92
+                : 1.0;
 
     const combinedMult = Number((speedMult * challengeMult).toFixed(2));
     const rawMmrGain = (mmrWinBase + mmrBonus) * (challengeMult > 1 ? 1.15 : 1.0) * leagueClimbScale;

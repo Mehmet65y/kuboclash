@@ -70,28 +70,204 @@ export const SwordsArt: React.FC<IconProps> = ({ size = 22, className, style }) 
   </svg>
 );
 
-/** Sculpted League Shield Crest */
-export const LeagueShieldArt: React.FC<IconProps & { color: string }> = ({
+function resolveLeagueTierKey(tierId: string | undefined, color: string): string {
+  if (tierId) return tierId.toLowerCase();
+  const c = color.trim().toLowerCase();
+  if (c === '#cd7f32') return 'bronze';
+  if (c === '#cbd5e1') return 'silver';
+  if (c === '#facc15') return 'gold';
+  if (c === '#38bdf8') return 'diamond';
+  if (c === '#34d399') return 'master';
+  if (c === '#fb7185') return 'grandmaster';
+  if (c === '#f59e0b') return 'legend';
+  if (c === '#fef08a' || c === '#e9d5ff' || c.includes('--kc-gold')) return 'emperor';
+  return 'gold';
+}
+
+/** Distinct Bespoke Sculpted Rank Emblems (Bronze -> Emperor) */
+export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: string }> = ({
   size = 24,
   color,
+  tierId,
   className,
   style,
-}) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
-    <path
-      d="M16 3L27 7.2V15.4C27 22.2 22.3 27.1 16 29.2C9.7 27.1 5 22.2 5 15.4V7.2L16 3Z"
-      fill={color}
-      stroke="rgba(255,255,255,0.75)"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    />
-    <path d="M16 5.5L24.5 8.7V15.2C24.5 20.5 20.9 24.5 16 26.4V5.5Z" fill="rgba(9, 16, 42, 0.22)" />
-    <path
-      d="M16 10.5L17.8 14.1L21.8 14.7L18.9 17.5L19.6 21.5L16 19.6L12.4 21.5L13.1 17.5L10.2 14.7L14.2 14.1L16 10.5Z"
-      fill="#FFFFFF"
-    />
-  </svg>
-);
+}) => {
+  const tier = resolveLeagueTierKey(tierId, color);
+
+  if (tier === 'bronze') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path
+          d="M16 3.5L26 7.5V15.5C26 21.8 21.7 26.7 16 28.8C10.3 26.7 6 21.8 6 15.5V7.5L16 3.5Z"
+          fill="#CD7F32"
+          stroke={OUTLINE}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M16 5.2L8 8.3V15.2C8 20.1 11.4 24.1 16 26V5.2Z" fill="#E6A15C" fillOpacity="0.48" />
+        <path d="M16 5.2L24 8.3V15.2C24 20.1 20.6 24.1 16 26V5.2Z" fill="rgba(9, 16, 42, 0.24)" />
+        <circle cx="9.2" cy="9.8" r="1.1" fill="#FDE68A" />
+        <circle cx="22.8" cy="9.8" r="1.1" fill="#FDE68A" />
+        <circle cx="16" cy="15.5" r="4.2" fill="#9A4E14" stroke="#FED7AA" strokeWidth="1.4" />
+        <circle cx="15" cy="14.5" r="1.5" fill="#FDE68A" />
+      </svg>
+    );
+  }
+
+  if (tier === 'silver') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path
+          d="M16 2.8L27.2 6.8L25.6 16C24.8 22.3 21.2 26.8 16 29C10.8 26.8 7.2 22.3 6.4 16L4.8 6.8L16 2.8Z"
+          fill="#CBD5E1"
+          stroke={OUTLINE}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M16 4.8L7.2 8L8.6 15.6C9.2 20.4 12.1 24.2 16 26.2V4.8Z" fill="#F1F5F9" fillOpacity="0.65" />
+        <path d="M16 4.8L24.8 8L23.4 15.6C22.8 20.4 19.9 24.2 16 26.2V4.8Z" fill="rgba(9, 16, 42, 0.24)" />
+        <path d="M10.5 11.8L16 15.6L21.5 11.8V15L16 18.8L10.5 15V11.8Z" fill="#1E40AF" stroke="#E0F2FE" strokeWidth="1" />
+        <path d="M12.2 17.5L16 20.2L19.8 17.5" stroke="#F8FAFC" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  if (tier === 'gold') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path d="M10 7.2L12.5 3L16 5.6L19.5 3L22 7.2H10Z" fill="#FEF08A" stroke={OUTLINE} strokeWidth="1.3" strokeLinejoin="round" />
+        <path
+          d="M16 6L26.8 9.6V16.4C26.8 22.6 22.1 27.1 16 29.2C9.9 27.1 5.2 22.6 5.2 16.4V9.6L16 6Z"
+          fill="#FACC15"
+          stroke={OUTLINE}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M16 8L7.4 11V16.2C7.4 21 11.1 24.7 16 26.6V8Z" fill="#FEF9C3" fillOpacity="0.45" />
+        <path d="M16 8L24.6 11V16.2C24.6 21 20.9 24.7 16 26.6V8Z" fill="#B45309" fillOpacity="0.35" />
+        <path
+          d="M16 11.6L17.9 15.3L22 15.9L19 18.8L19.7 22.8L16 20.9L12.3 22.8L13 18.8L10 15.9L14.1 15.3L16 11.6Z"
+          fill="#F8FAFC"
+          stroke="#92400E"
+          strokeWidth="1"
+        />
+      </svg>
+    );
+  }
+
+  if (tier === 'diamond') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path
+          d="M16 2.6L27.5 11.5L23.5 24.2L16 29.4L8.5 24.2L4.5 11.5L16 2.6Z"
+          fill="#38BDF8"
+          stroke={OUTLINE}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M16 2.6L27.5 11.5L16 16.2L4.5 11.5L16 2.6Z" fill="#BAE6FD" fillOpacity="0.82" />
+        <path d="M16 16.2L27.5 11.5L23.5 24.2L16 29.4V16.2Z" fill="#0369A1" fillOpacity="0.58" />
+        <path d="M16 9.2L21.5 15.4L16 22.2L10.5 15.4L16 9.2Z" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.2" />
+        <path d="M16 11.2L19 15.2L16 19.6L13 15.2L16 11.2Z" fill="#38BDF8" />
+      </svg>
+    );
+  }
+
+  if (tier === 'master') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path d="M3 10.2L8.5 12V19.2L4.4 16.5L3 10.2ZM29 10.2L23.5 12V19.2L27.6 16.5L29 10.2Z" fill="#6EE7B7" stroke={OUTLINE} strokeWidth="1.3" strokeLinejoin="round" />
+        <path
+          d="M16 3.5L24.5 7.4V16C24.5 22 20.8 26.6 16 28.8C11.2 26.6 7.5 22 7.5 16V7.4L16 3.5Z"
+          fill="#34D399"
+          stroke={OUTLINE}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M16 5.6L22.5 8.6V15.8C22.5 20.5 19.7 24.3 16 26.2V5.6Z" fill="#047857" fillOpacity="0.48" />
+        <path d="M16 9.8L20.4 15.6L16 22.2L11.6 15.6L16 9.8Z" fill="#A7F3D0" stroke="#065F46" strokeWidth="1.2" />
+        <path d="M16 12.6L18.2 15.6L16 19.2L13.8 15.6L16 12.6Z" fill="#F8FAFC" />
+      </svg>
+    );
+  }
+
+  if (tier === 'grandmaster') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path
+          d="M2.2 8.5L9.2 10.4L8.8 20.4L3.8 16.4L2.2 8.5ZM29.8 8.5L22.8 10.4L23.2 20.4L28.2 16.4L29.8 8.5Z"
+          fill="#FB923C"
+          stroke={OUTLINE}
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M16 2.8L20.5 6.4L24.8 7.6V16.4C24.8 22.2 21.1 26.8 16 29.2C10.9 26.8 7.2 22.2 7.2 16.4V7.6L11.5 6.4L16 2.8Z"
+          fill="#FB7185"
+          stroke={OUTLINE}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M16 5.2L22.6 9V16C22.6 20.8 19.8 24.6 16 26.6V5.2Z" fill="#9F1239" fillOpacity="0.52" />
+        <path d="M16 9.8L20 14.5L16 22.4L12 14.5L16 9.8Z" fill="#FEF08A" stroke="#BE123C" strokeWidth="1.2" />
+        <circle cx="16" cy="14.8" r="2" fill="#F8FAFC" />
+      </svg>
+    );
+  }
+
+  if (tier === 'legend') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+        <path
+          d="M16 1.8L19.4 5.8L24.8 4.4L25.4 9.8L29.6 13L26.2 17.6L27.4 23L21.8 24.8L16 29.8L10.2 24.8L4.6 23L5.8 17.6L2.4 13L6.6 9.8L7.2 4.4L12.6 5.8L16 1.8Z"
+          fill="#F59E0B"
+          stroke={OUTLINE}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M16 5.6L23.8 9.2V16.2C23.8 21.3 20.5 25.1 16 27C11.5 25.1 8.2 21.3 8.2 16.2V9.2L16 5.6Z"
+          fill="#FEF08A"
+          stroke="#B45309"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path d="M16 9.8L18.2 14L22.8 14.7L19.5 17.9L20.3 22.5L16 20.3L11.7 22.5L12.5 17.9L9.2 14.7L13.8 14L16 9.8Z" fill="#DC2626" stroke="#FDE047" strokeWidth="1" />
+        <circle cx="16" cy="16" r="2" fill="#FFFBEB" />
+      </svg>
+    );
+  }
+
+  // Emperor (ultimate tier >= 4200 MMR): Celestial gold-platinum wings + triple spire crown + radiant star core
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
+      <path
+        d="M1.8 7.5L8.6 9.4L9.2 20.8L3.4 16.2L1.8 7.5ZM30.2 7.5L23.4 9.4L22.8 20.8L28.6 16.2L30.2 7.5Z"
+        fill="#FDE047"
+        stroke={OUTLINE}
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.6 7.2L12.2 2.4L16 5.6L19.8 2.4L22.4 7.2H9.6Z"
+        fill="#FEF08A"
+        stroke={OUTLINE}
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16 6L25 9.8L23.8 18.8C22.9 24 19.8 27.6 16 29.8C12.2 27.6 9.1 24 8.2 18.8L7 9.8L16 6Z"
+        fill="#F8FAFC"
+        stroke={OUTLINE}
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M16 7.8L23 11L22 18.4C21.3 22.4 19 25.4 16 27.3V7.8Z" fill="#BAE6FD" fillOpacity="0.6" />
+      <path d="M16 10.6L18.1 14.6L22.4 15.2L19.3 18.2L20 22.4L16 20.4L12 22.4L12.7 18.2L9.6 15.2L13.9 14.6L16 10.6Z" fill="#F59E0B" stroke="#92400E" strokeWidth="1" />
+      <circle cx="16" cy="16.4" r="2.2" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="0.9" />
+    </svg>
+  );
+};
 
 /** KuboClash Sculpted Block Emblem */
 export const KuboCrest: React.FC<{ size?: number }> = ({ size = 46 }) => (

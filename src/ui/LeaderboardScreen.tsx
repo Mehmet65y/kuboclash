@@ -350,7 +350,11 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <LeagueShieldArt size={28} color={getLeagueForRating(profile.vsRating).color} />
+                <LeagueShieldArt
+                  size={28}
+                  color={getLeagueForRating(profile.vsRating).color}
+                  tierId={getLeagueForRating(profile.vsRating).id}
+                />
                 <div className="font-display" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.15 }}>
                   MMR • {formatVsSeasonLabel(profile.vsSeasonId)}
                 </div>
@@ -499,7 +503,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   aria-label={`${entry.username} profilini aç`}
                 >
                   <div className="lb-rank-badge tabular-nums">{rank}</div>
-                  {vsLeague && <LeagueShieldArt size={22} color={vsLeague.color} />}
+                  {vsLeague && <LeagueShieldArt size={22} color={vsLeague.color} tierId={vsLeague.id} />}
                   <div className="lb-user">
                     <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                       <span>{entry.username}</span>
@@ -582,7 +586,11 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             <div className="profile-hero-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div className="profile-crest-badge">
-                  <LeagueShieldArt size={44} color={resolvedSelectedSummary.league.color} />
+                  <LeagueShieldArt
+                    size={44}
+                    color={resolvedSelectedSummary.league.color}
+                    tierId={resolvedSelectedSummary.league.id}
+                  />
                 </div>
                 <div style={{ textAlign: 'left', flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
