@@ -5,6 +5,8 @@ import {
   canAnyPieceFit,
   canPlacePiece,
   createEmptyGrid,
+  decodeMiniBoard,
+  encodeMiniBoard,
   placePieceAndResolve,
 } from '../board';
 import { buildPiece, generateTray, rotatePiece90, SHAPE_CATALOG } from '../pieces';
@@ -442,5 +444,26 @@ describe('KuboClash core engine', () => {
 
     const sq2Tray = fitPieceCellSize({ width: 2, height: 2 }, 68, 68, 19, 9);
     expect(sq2Tray).toBe(19);
+  });
+
+  it('encodes and decodes 8x8 live VS mini-board snapshots cleanly in 64 chars', () => {
+    const g = createEmptyGrid();
+    g[0][0] = { filled: true, colorIndex: 2, special: 'none' };
+    g[7][7] = { filled: true, colorIndex: 5, special: 'bomb' };
+
+    const encoded = encodeMiniBoard(g);
+    expect(encoded.length).toBe(64);
+    expect(encoded[0]).toBe('2');
+    expect(encoded[63]).toBe('5');
+    expect(encoded[1]).toBe('.');
+
+    const decoded = decodeMiniBoard(encoded);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.[0][0].filled).toBe(true);
+    expect(decoded?.[0][0].colorIndex).toBe(2);
+    expect(decoded?.[7][7].filled).toBe(true);
+    expect(decoded?.[7][7].colorIndex).toBe(5);
+    expect(decoded?.[0][1].filled).toBe(false);
+    expect(decodeMiniBoard('bad')).toBeNull();
   });
 });

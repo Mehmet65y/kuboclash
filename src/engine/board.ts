@@ -283,3 +283,45 @@ export function applyRoyalShockRevive(grid: Grid): {
   }
   return { nextGrid: next, clearedCoords };
 }
+
+/**
+ * Encodes an 8x8 Grid into a compact 64-character string ('.' for empty, '0'..'6' for palette color index)
+ * for low-latency live opponent mini-board updates over WebSocket.
+ */
+export function encodeMiniBoard(grid: Grid): string {
+  let out = '';
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const cell = grid[r]?.[c];
+      if (!cell || !cell.filled) {
+        out += '.';
+      } else {
+        out += String(Math.abs(Math.floor(cell.colorIndex)) % 7);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Decodes a 64-character mini-board string back into an 8x8 Grid for display.
+ */
+export function decodeMiniBoard(encoded: string): Grid | null {
+  if (typeof encoded !== 'string' || encoded.length !== GRID_SIZE * GRID_SIZE) {
+    return null;
+  }
+  const grid = createEmptyGrid();
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const ch = encoded[r * GRID_SIZE + c];
+      if (ch >= '0' && ch <= '6') {
+        grid[r][c] = {
+          filled: true,
+          colorIndex: Number(ch),
+          special: 'none',
+        };
+      }
+    }
+  }
+  return grid;
+}

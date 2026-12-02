@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Infinity as InfinityIcon, Lock, Map, Timer } from 'lucide-react';
+import { Award, Check, Flame, Infinity as InfinityIcon, Lock, Map, Sparkles, Timer } from 'lucide-react';
 import { getLeagueForRating } from '../engine/scoring';
 import { formatCountdown, getWeeklyResetDate, PlayerProfile } from '../systems/economy';
 import { ADVENTURE_LEVELS } from '../systems/levels';
@@ -46,9 +46,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="home-stage">
-      {/* Bold Extruded Arcade Logo + Golden Weekly Ribbon */}
+      {/* Bold Extruded Arcade Logo + Floating 2.5D Jewel Cubes + Golden Weekly Ribbon */}
       <div className="home-logo-lockup">
-        <KuboCrest size={66} />
+        <div className="home-crest-stage">
+          <span className="home-float-cube cube-sky" aria-hidden="true" />
+          <span className="home-float-cube cube-amber" aria-hidden="true" />
+          <span className="home-float-cube cube-rose" aria-hidden="true" />
+          <span className="home-float-cube cube-emerald" aria-hidden="true" />
+          <div className="home-crest-glow" aria-hidden="true" />
+          <KuboCrest size={68} />
+        </div>
         <h1 className="home-wordmark">
           <span className="kubo">KUBO</span>
           <span className="clash">CLASH</span>
@@ -101,19 +108,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </div>
 
-      {/* Mat Taş İlerleme Özeti */}
+      {/* Sculpted Ceramic Stats Bar */}
       <div className="home-stats-strip">
         <div className="home-stat-cell">
-          <span className="home-stat-label">En İyi Skor</span>
-          <span className="home-stat-val">{profile.bestClassicScore.toLocaleString('tr-TR')}</span>
+          <span className="home-stat-label">
+            <Award size={11} color="#d97706" /> En İyi
+          </span>
+          <span className="home-stat-val" style={{ color: '#b45309' }}>
+            {profile.bestClassicScore.toLocaleString('tr-TR')}
+          </span>
+        </div>
+        <div className="home-stat-cell home-stat-divider">
+          <span className="home-stat-label">
+            <Flame size={11} color="#ea580c" /> Haftalık
+          </span>
+          <span className="home-stat-val" style={{ color: '#1d4ed8' }}>
+            {profile.weeklyBestScore.toLocaleString('tr-TR')}
+          </span>
         </div>
         <div className="home-stat-cell">
-          <span className="home-stat-label">Haftalık</span>
-          <span className="home-stat-val">{profile.weeklyBestScore.toLocaleString('tr-TR')}</span>
-        </div>
-        <div className="home-stat-cell">
-          <span className="home-stat-label">Macera</span>
-          <span className="home-stat-val">
+          <span className="home-stat-label">
+            <Sparkles size={11} color="#16a34a" /> Macera
+          </span>
+          <span className="home-stat-val" style={{ color: '#15803d' }}>
             {profile.completedLevels.length}/{ADVENTURE_LEVELS.length}
           </span>
         </div>
@@ -173,7 +190,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Thumb-Zone Glossy 3D Play Buttons: Classic Hero + Adventure & 1v1 VS */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-        <button className="btn-game btn-play-hero" style={{ width: '100%' }} onClick={onStartClassic}>
+        <button className="btn-game btn-play-hero btn-shine-sweep" style={{ width: '100%' }} onClick={onStartClassic}>
           <InfinityIcon size={24} color="#ffffff" />
           KLASİK OYNA
         </button>

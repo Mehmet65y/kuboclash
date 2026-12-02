@@ -491,6 +491,11 @@ export class Matchmaker {
         }
         me.eliminated = Boolean(msg.eliminated);
 
+        const board =
+          typeof msg.board === 'string' && msg.board.length === 64
+            ? msg.board
+            : undefined;
+
         const oppSession = this.sessions.get(opp.sessionId);
         if (oppSession) {
           this.send(oppSession, {
@@ -498,6 +503,7 @@ export class Matchmaker {
             matchId: match.matchId,
             score: me.score,
             eliminated: me.eliminated,
+            ...(board ? { board } : {}),
           });
         }
 

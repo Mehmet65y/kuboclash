@@ -123,6 +123,14 @@ interface ClearCellAnim {
   maxLife: number;
 }
 
+interface LineSweep {
+  axis: 'row' | 'col';
+  index: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 /**
  * Draw a crisp 4-point sparkle star centered at (0, 0).
  */
@@ -152,6 +160,7 @@ export class BoardVfxEngine {
   private flares: BurstFlare[] = [];
   private beams: LightningBeam[] = [];
   private collectors: CollectorMote[] = [];
+  private lineSweeps: LineSweep[] = [];
   private placeAnims = new Map<
     string,
     { life: number; maxLife: number; style: ThemeImpactStyle; squash: number }
@@ -168,6 +177,7 @@ export class BoardVfxEngine {
     this.flares = [];
     this.beams = [];
     this.collectors = [];
+    this.lineSweeps = [];
     this.placeAnims.clear();
     this.clearAnims = [];
     this.shakeStrength = 0;
@@ -243,6 +253,27 @@ export class BoardVfxEngine {
     const streak = Math.max(1, event.streak ?? 1);
     const comboLevel = Math.max(1, event.comboLevel ?? 1, streak);
     const streakTier = getStreakTierVisual(streak);
+
+    // 0. Block Blast style horizontal/vertical energy sweep beams on full row/col clears
+    if (event.clearedCoords.length >= GRID_SIZE) {
+      const rowCounts = new Array<number>(GRID_SIZE).fill(0);
+      const colCounts = new Array<number>(GRID_SIZE).fill(0);
+      for (const c of event.clearedCoords) {
+        if (c.r >= 0 && c.r < GRID_SIZE) rowCounts[c.r] += 1;
+        if (c.c >= 0 && c.c < GRID_SIZE) colCounts[c.c] += 1;
+      }
+      const sweepColor = streak >= 2 ? streakTier.primary : theme.accentSecondary;
+      rowCounts.forEach((cnt, r) => {
+        if (cnt >= GRID_SIZE) {
+          this.lineSweeps.push({ axis: 'row', index: r, color: sweepColor, life: 0, maxLife: 13 });
+        }
+      });
+      colCounts.forEach((cnt, c) => {
+        if (cnt >= GRID_SIZE) {
+          this.lineSweeps.push({ axis: 'col', index: c, color: sweepColor, life: 0, maxLife: 13 });
+        }
+      });
+    }
 
     const remainingBudget = Math.max(0, VFX_BUDGET_TOKENS.maxParticles - this.particles.length);
     const cellCount = Math.max(1, event.clearedCoords.length);
@@ -553,17 +584,17 @@ export class BoardVfxEngine {
       if (ca.flashLife < ca.flashMax) {
         ca.flashLife += 1;
         const flashT = ca.flashLife / ca.flashMax;
-        // Swell outward past the cell borders ("kutucuktan taşma") before popping
-        const swell = 1 + 0.2 * Math.sin(flashT * Math.PI * 0.8);
+        // Crisp luminous pop staying clean inside tile margins before shattering
+        const swell = 1 + 0.05 * Math.sin(flashT * Math.PI * 0.8);
         const flashAlpha = 0.88 * (1 - flashT * 0.4);
         drawStyledBlock(ctx, x, y, cellSize, ca.colorIndex, skin, 'none', 1, 1, timeMs, swell, swell);
         const padOut = (cellSize * (swell - 1)) * 0.5;
         drawRoundedRect(
           ctx,
-          x - padOut + 1,
-          y - padOut + 1,
-          cellSize * swell - 2,
-          cellSize * swell - 2,
+          x - padOut + 2,
+          y - padOut + 2,
+          cellSize * swell - 4,
+          cellSize * swell - 4,
           Math.max(4, cellSize * 0.22)
         );
         ctx.fillStyle = `rgba(254, 249, 195, ${(flashAlpha * 0.72).toFixed(2)})`;
@@ -576,6 +607,44 @@ export class BoardVfxEngine {
       if (t >= 1) return false;
       const s = Math.max(0.06, 1 - t * 0.92);
       drawStyledBlock(ctx, x, y, cellSize, ca.colorIndex, skin, 'none', 1, 1 - t * 0.68, timeMs, s, s);
+      return true;
+    });
+
+    // 1b) Line-clear luminous energy sweep bars
+    const boardInner = cssSize - pad * 2;
+    this.lineSweeps = this.lineSweeps.filter((sw) => {
+      sw.life += 1;
+      const t = sw.life / sw.maxLife;
+      if (t >= 1) return false;
+      const alpha = (1 - t) * 0.78;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const thickness = cellSize * (0.78 - t * 0.45);
+      const offset = (cellSize - thickness) * 0.5;
+      if (sw.axis === 'row') {
+        const y = pad + sw.index * cellSize + offset;
+        const grad = ctx.createLinearGradient(pad, y, pad + boardInner, y);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.25, sw.color);
+        grad.addColorStop(0.5, '#ffffff');
+        grad.addColorStop(0.75, sw.color);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        drawRoundedRect(ctx, pad, y, boardInner, thickness, thickness * 0.5);
+        ctx.fill();
+      } else {
+        const x = pad + sw.index * cellSize + offset;
+        const grad = ctx.createLinearGradient(x, pad, x, pad + boardInner);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.25, sw.color);
+        grad.addColorStop(0.5, '#ffffff');
+        grad.addColorStop(0.75, sw.color);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        drawRoundedRect(ctx, x, pad, thickness, boardInner, thickness * 0.5);
+        ctx.fill();
+      }
+      ctx.restore();
       return true;
     });
 

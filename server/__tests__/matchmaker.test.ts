@@ -76,8 +76,12 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
     expect(matchA?.seed).toBeTruthy();
     expect(matchA.seed).toBe(matchB.seed);
 
-    // A scores 500, uses 1x rescue (-100 -> 400); B scores 600; then A is knocked out -> B wins immediately!
-    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 500, eliminated: false }));
+    // A scores 500 with live mini-board snapshot -> B receives board in vs:opponent_progress
+    const sampleBoard = '012' + '.'.repeat(61);
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 500, eliminated: false, board: sampleBoard }));
+    const progressOnB = wsB.sent.find((m) => m.type === 'vs:opponent_progress') as { score: number; board?: string };
+    expect(progressOnB?.score).toBe(500);
+    expect(progressOnB?.board).toBe(sampleBoard);
     mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 400, eliminated: false, rescue: true }));
     mm.handleMessage(sessB, JSON.stringify({ type: 'vs:progress', score: 600, eliminated: false }));
     mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 400, eliminated: true }));

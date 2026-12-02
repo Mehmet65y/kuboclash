@@ -203,6 +203,8 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private masterLimiter: DynamicsCompressorNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   public enabled = true;
   public musicEnabled = true;
 
@@ -217,11 +219,71 @@ class SoundEngine {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+      try {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-12, this.ctx.currentTime);
+        comp.knee.setValueAtTime(10, this.ctx.currentTime);
+        comp.ratio.setValueAtTime(4, this.ctx.currentTime);
+        comp.attack.setValueAtTime(0.003, this.ctx.currentTime);
+        comp.release.setValueAtTime(0.14, this.ctx.currentTime);
+        comp.connect(this.ctx.destination);
+        this.masterLimiter = comp;
+      } catch {
+        this.masterLimiter = null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  private getOutputNode(ctx: AudioContext): AudioNode {
+    return this.masterLimiter ?? ctx.destination;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 0.16);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private playNoiseTransient(
+    filterType: BiquadFilterType,
+    centerHz: number,
+    q: number,
+    duration: number,
+    gainPeak: number,
+    delay = 0
+  ) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(centerHz, now);
+    filter.Q.setValueAtTime(q, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.getOutputNode(ctx));
+    src.start(now);
+    src.stop(now + duration + 0.01);
   }
 
   public setMusicMode(mode: MusicMode) {
@@ -303,7 +365,7 @@ class SoundEngine {
     gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutputNode(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -329,11 +391,11 @@ class SoundEngine {
     }
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.getOutputNode(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -341,11 +403,14 @@ class SoundEngine {
   public playPick(skinId: BlockSkinStyle = 'classic') {
     const profile = SKIN_PLACEMENT_SFX[skinId] ?? SKIN_PLACEMENT_SFX.classic;
     const base = Math.max(240, Math.min(920, profile.primaryStartHz * 1.15));
+    this.playNoiseTransient('bandpass', 1850, 2.2, 0.016, 0.045);
     this.playTone(base, 0.055, profile.overtoneWave, 0.075, 0, base * 1.28);
   }
 
   public playPlace(skinId: BlockSkinStyle = 'classic') {
     const p = SKIN_PLACEMENT_SFX[skinId] ?? SKIN_PLACEMENT_SFX.classic;
+    // Layered tactile snap: crisp transient tick + skin body + warm sub thump
+    this.playNoiseTransient('bandpass', 1450, 1.8, 0.018, 0.075);
     this.playTone(p.primaryStartHz, p.primaryDuration, p.primaryWave, p.primaryGain, 0, p.primaryEndHz);
     this.playTone(
       p.overtoneStartHz,
@@ -355,10 +420,14 @@ class SoundEngine {
       p.overtoneDelay,
       p.overtoneEndHz
     );
+    this.playTone(96, 0.065, 'sine', 0.085, 0, 48);
   }
 
   public playClear(linesCleared: number, streak: number) {
-    // Original 12-step KuboClash Royal Pentatonic-Major scale spanning >2 octaves
+    // Percussive shatter burst + low punch + rising harmonic Block Blast chime
+    this.playNoiseTransient('highpass', 1650, 1.2, 0.055, 0.08);
+    this.playTone(125, 0.11, 'sine', 0.11, 0, 52);
+
     const royalScale = [
       523.25, 587.33, 659.25, 783.99, 880.0,
       1046.5, 1174.66, 1318.51, 1567.98, 1760.0,
@@ -368,14 +437,14 @@ class SoundEngine {
     const notes = Math.min(5, linesCleared + (streak >= 3 ? 2 : 1));
     for (let i = 0; i < notes; i++) {
       const f = royalScale[Math.min(royalScale.length - 1, startIdx + i)];
-      this.playTone(f, 0.21, 'triangle', 0.135, i * 0.044, f * 1.06);
+      this.playTone(f, 0.21, 'triangle', 0.135, i * 0.042, f * 1.06);
       if (streak >= 2 && i >= notes - 2) {
         this.playTone(
           Math.min(3520, f * 1.5),
           0.24,
           'sine',
-          Math.min(0.1, 0.04 + streak * 0.008),
-          i * 0.044 + 0.018,
+          Math.min(0.1, 0.045 + streak * 0.008),
+          i * 0.042 + 0.016,
           Math.min(3720, f * 1.58)
         );
       }
@@ -411,8 +480,9 @@ class SoundEngine {
   }
 
   public playBomb() {
-    this.playTone(150, 0.28, 'sawtooth', 0.18, 0, 38);
-    this.playTone(95, 0.32, 'square', 0.12, 0.02, 32);
+    this.playNoiseTransient('lowpass', 580, 0.9, 0.14, 0.14);
+    this.playTone(150, 0.28, 'sawtooth', 0.16, 0, 38);
+    this.playTone(95, 0.32, 'square', 0.11, 0.02, 32);
   }
 
   public playPrism() {
@@ -431,7 +501,8 @@ class SoundEngine {
   }
 
   public playClick() {
-    this.playTone(620, 0.045, 'sine', 0.07, 0, 720);
+    this.playNoiseTransient('bandpass', 2400, 2.5, 0.01, 0.03);
+    this.playTone(680, 0.04, 'sine', 0.065, 0, 820);
   }
 
   public playUnlock() {

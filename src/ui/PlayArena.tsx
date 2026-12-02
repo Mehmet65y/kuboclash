@@ -8,6 +8,8 @@ import {
   canPlacePiece,
   countRemainingIce,
   createEmptyGrid,
+  decodeMiniBoard,
+  encodeMiniBoard,
   placePieceAndResolve,
   previewClear,
 } from '../engine/board';
@@ -332,7 +334,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       const t = setTimeout(() => {
         sound.playWin();
         setVsStage('playing');
-      }, 1150);
+      }, 850);
       return () => clearTimeout(t);
     }
 
@@ -444,6 +446,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         if (ev.type === 'vs:opponent_progress') {
           setOppScore(ev.score);
           setOppStuck(ev.eliminated);
+          if (ev.board) {
+            const decoded = decodeMiniBoard(ev.board);
+            if (decoded) setOppGrid(decoded);
+          }
         } else if (ev.type === 'vs:result' && !vsFinishedRef.current) {
           vsFinishedRef.current = true;
           setOppScore(ev.opponentScore);
@@ -704,9 +710,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setTray(nextTray);
 
       if (mode === 'vs') {
+        const boardSnap = encodeMiniBoard(resolved.nextGrid);
         if (nextScore >= vsTargetScore) {
           if (isLiveHumanRef.current) {
-            multiplayer.sendProgress(nextScore, false);
+            multiplayer.sendProgress(nextScore, false, false, boardSnap);
           } else {
             finishVsMatch(true, false, vsRemainingRef.current);
           }
@@ -734,14 +741,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           haptics.heavy();
           setVsRescueBanner(`Acil Kurtarma! Tahta temizlendi (-${VS_RESCUE_SCORE_PENALTY} Puan • Son Şans)`);
           if (isLiveHumanRef.current) {
-            multiplayer.sendProgress(rescuedScore, false, true);
+            multiplayer.sendProgress(rescuedScore, false, true, encodeMiniBoard(cleanGrid));
           }
           return true;
         }
 
         // 2nd Deadlock: Knockout!
         if (isLiveHumanRef.current) {
-          multiplayer.sendProgress(nextScore, stuck);
+          multiplayer.sendProgress(nextScore, stuck, false, boardSnap);
           if (stuck) {
             sound.playLose();
             haptics.heavy();
@@ -1232,19 +1239,21 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         <div className="vs-hud">
           <div className="vs-top-row">
             <span className="vs-fair-pill">
-              <ShieldCheck size={13} />{' '}
-              {activeRoomMode === 'private_room' && vsConfig?.roomCode
-                ? `GİZLİ ODA ${vsConfig.roomCode} • 0 MMR`
-                : activeRoomMode === 'public_room' && vsConfig?.roomCode
-                  ? `AÇIK ODA ${vsConfig.roomCode} • 0 MMR`
-                  : 'ADİL SEED'}
+              <ShieldCheck size={13} />
+              {activeRoomMode === 'private_room'
+                ? 'Gizli Oda'
+                : activeRoomMode === 'public_room'
+                  ? 'Açık Oda'
+                  : 'Adil Seed'}
             </span>
-            <span className={`vs-rescue-pill ${vsEliminated ? 'ko' : vsRescuesLeft > 0 ? 'ready' : 'used'}`}>
-              {vsEliminated ? 'NAKAVT' : vsRescuesLeft > 0 ? '1× Kurtarma' : 'Son Şans!'}
+            <span className="vs-target-pill">
+              Hedef {vsTargetScore.toLocaleString('tr-TR')}
             </span>
-            <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-mid)' }}>
-              {vsTargetScore.toLocaleString('tr-TR')}
-            </span>
+            {(vsEliminated || vsRescuesLeft === 0) && (
+              <span className={`vs-rescue-pill ${vsEliminated ? 'ko' : 'used'}`}>
+                {vsEliminated ? 'Nakavt' : 'Son Şans'}
+              </span>
+            )}
             <div className={`vs-timer-badge ${vsRemaining > 25 ? 'safe' : ''}`}>
               <Timer size={14} />
               {vsRemaining}sn
@@ -1603,7 +1612,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           <div className="modal-card modal-enter">
             <SwordsArt size={44} />
             <h2 className="font-display" style={{ margin: 0, fontSize: 26 }}>
-              Rakip Bulundu!
+              {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected
+                ? 'Rakip Bulundu!'
+                : 'Rakip Aranıyor...'}
             </h2>
             <p style={{ margin: 0, color: 'var(--ink-mid)', fontWeight: 700, fontSize: 13 }}>
               Aynı parça sırası • {vsTotalSeconds} sn • İlk {vsTargetScore.toLocaleString('tr-TR')} puana ulaşan kazanır
@@ -1622,16 +1633,18 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               <div className="modal-stat-box">
                 <div className="score-label">RAKİP</div>
                 <div className="font-display" style={{ fontSize: 17, marginTop: 4 }}>
-                  {vsOpponent.name}
+                  {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected ? vsOpponent.name : 'Eşleşiliyor...'}
                 </div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#be123c', fontWeight: 800, marginTop: 2 }}>
                   <LeagueShieldArt size={14} color={getLeagueForRating(vsOpponent.rating).color} />
-                  {vsOpponent.rating} MMR
+                  {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected ? `${vsOpponent.rating} MMR` : 'Canlı Havuz'}
                 </div>
               </div>
             </div>
             <div className="font-display" style={{ fontSize: 14, color: '#b45309' }}>
-              Düello başlıyor...
+              {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected
+                ? 'Düello başlıyor...'
+                : 'Uygun rakip bağlanıyor...'}
             </div>
           </div>
         </div>

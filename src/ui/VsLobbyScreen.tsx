@@ -14,11 +14,9 @@ import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { PlayerProfile } from '../systems/economy';
 import { multiplayer, PresenceSnapshot } from '../systems/multiplayer';
 import {
-  generateRoomCode,
   getMmrOptionById,
   getOnlineCountForTier,
   getVsTierById,
-  INITIAL_OPEN_ROOMS,
   MMR_RANGE_OPTIONS,
   MmrFilterMode,
   VS_ARENA_TIERS,
@@ -32,8 +30,6 @@ import { ActiveRoomSession } from './RoomWaitingModal';
 interface VsLobbyScreenProps {
   profile: PlayerProfile;
   activeRoom?: ActiveRoomSession | null;
-  offlineCreatedRooms?: VsOpenRoom[];
-  onCreateOfflineRoom?: (room: VsOpenRoom) => void;
   onOpenRoomModal?: () => void;
   onCancelActiveRoom?: () => void;
   onStartMatch: (config: VsMatchConfig) => void;
@@ -45,8 +41,6 @@ interface VsLobbyScreenProps {
 export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
   profile,
   activeRoom = null,
-  offlineCreatedRooms = [],
-  onCreateOfflineRoom,
   onOpenRoomModal,
   onCancelActiveRoom,
   onStartMatch,
@@ -60,13 +54,11 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
   const [roomPrivacy, setRoomPrivacy] = useState<'public' | 'private'>('public');
   const [presenceTick, setPresenceTick] = useState(0);
 
-  // Open rooms & private room creation
+  // Open rooms & private room creation (always backed by live WebSocket server)
   const [liveConnected, setLiveConnected] = useState(multiplayer.connected);
   const [livePresence, setLivePresence] = useState<PresenceSnapshot | null>(multiplayer.presence);
   const [rooms, setRooms] = useState<VsOpenRoom[]>(() =>
-    multiplayer.connected && multiplayer.presence
-      ? multiplayer.presence.rooms
-      : [...offlineCreatedRooms, ...INITIAL_OPEN_ROOMS]
+    multiplayer.connected && multiplayer.presence ? multiplayer.presence.rooms : []
   );
   const [joinCode, setJoinCode] = useState('');
   const createdRoom = activeRoom?.role === 'host' ? activeRoom.room : null;
@@ -78,7 +70,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       if (ev.type === 'connection') {
         setLiveConnected(ev.connected);
         if (!ev.connected) {
-          setRooms([...offlineCreatedRooms, ...INITIAL_OPEN_ROOMS]);
+          setRooms([]);
         }
       } else if (ev.type === 'presence') {
         setLivePresence(ev.presence);
@@ -93,7 +85,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       clearInterval(id);
       unsub();
     };
-  }, [onShowToast, offlineCreatedRooms]);
+  }, [onShowToast]);
 
   const selectedTier = getVsTierById(selectedTierId);
   const selectedMmr = getMmrOptionById(mmrFilterId);
@@ -127,20 +119,16 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
     });
   };
 
+  const ensureLiveServer = (actionLabel: string): boolean => {
+    if (liveConnected || multiplayer.connected) return true;
+    multiplayer.connect(profile);
+    onShowToast(`${actionLabel} için çok oyunculu sunucuya bağlanılıyor, 1-2sn sonra tekrar dene.`);
+    return false;
+  };
+
   const handleJoinRoom = (room: VsOpenRoom) => {
-    if (liveConnected) {
-      multiplayer.joinRoom(room.code);
-      return;
-    }
-    const tier = getVsTierById(room.tierId);
-    onStartMatch({
-      tier,
-      mmrFilter: getMmrOptionById('any'),
-      roomCode: room.code,
-      roomMode: room.isFriend ? 'private_room' : 'public_room',
-      forcedOpponentName: room.hostName,
-      forcedOpponentRating: room.hostRating,
-    });
+    if (!ensureLiveServer('Odaya katılmak')) return;
+    multiplayer.joinRoom(room.code);
   };
 
   const handleJoinByCode = () => {
@@ -149,52 +137,17 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       onShowToast('Geçerli bir oda kodu gir (ör. KC-4821)');
       return;
     }
-    if (liveConnected) {
-      multiplayer.joinRoom(normalized);
-      return;
-    }
-    const existing = rooms.find((r) => r.code === normalized);
-    if (existing) {
-      handleJoinRoom(existing);
-      return;
-    }
-    // Friend private room code fallback
-    onStartMatch({
-      tier: selectedTier,
-      mmrFilter: getMmrOptionById('same_league'),
-      roomCode: normalized,
-      roomMode: 'private_room',
-      forcedOpponentName: `Arkadaş (${normalized})`,
-      forcedOpponentRating: profile.vsRating + 40,
-    });
+    if (!ensureLiveServer('Odaya katılmak')) return;
+    multiplayer.joinRoom(normalized);
   };
 
   const handleCreateRoom = () => {
+    if (!ensureLiveServer('Oda kurmak')) return;
     const isPrivate = roomPrivacy === 'private';
-    if (liveConnected) {
-      multiplayer.createRoom(selectedTierId, isPrivate);
-      return;
-    }
-    const code = generateRoomCode();
-    const newRoom: VsOpenRoom = {
-      code,
-      hostName: profile.username,
-      hostRating: profile.vsRating,
-      tierId: selectedTierId,
-      players: 1,
-      maxPlayers: 2,
-      isFriend: isPrivate,
-    };
-    if (!isPrivate) {
-      setRooms((prev) => [newRoom, ...prev]);
-    }
-    onCreateOfflineRoom?.(newRoom);
+    multiplayer.createRoom(selectedTierId, isPrivate);
   };
 
   const handleCloseRoom = () => {
-    if (!liveConnected && createdRoom) {
-      setRooms((prev) => prev.filter((r) => r.code !== createdRoom.code));
-    }
     onCancelActiveRoom?.();
   };
 
@@ -397,7 +350,26 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
             </button>
           </div>
 
-          {rooms.length === 0 ? (
+          {!liveConnected ? (
+            <div className="game-panel" style={{ textAlign: 'center', padding: '18px 14px', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+              <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
+                Canlı Sunucu Bağlantısı Bekleniyor
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 600 }}>
+                Açık odaları görmek ve gerçek oyuncularla odaya girmek için çok oyunculu sunucuya bağlanmalısın.
+              </div>
+              <button
+                className="btn-game btn-blue"
+                style={{ padding: '9px 14px', fontSize: 13 }}
+                onClick={() => {
+                  multiplayer.connect(profile);
+                  onShowToast('Çok oyunculu sunucuya yeniden bağlanılıyor...');
+                }}
+              >
+                Yeniden Bağlan
+              </button>
+            </div>
+          ) : rooms.length === 0 ? (
             <div className="game-panel" style={{ textAlign: 'center', padding: '18px 14px', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
               <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
                 Şu An Açık Oda Yok

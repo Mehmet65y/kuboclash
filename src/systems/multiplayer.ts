@@ -56,7 +56,7 @@ export type MultiplayerEvent =
   | { type: 'vs:room_guest_left'; code: string; guestName: string }
   | { type: 'vs:room_closed'; code: string; message: string }
   | ({ type: 'vs:match_found' } & MatchFoundPayload)
-  | { type: 'vs:opponent_progress'; matchId: string; score: number; eliminated: boolean }
+  | { type: 'vs:opponent_progress'; matchId: string; score: number; eliminated: boolean; board?: string }
   | { type: 'vs:result'; matchId: string; reward: VsRewardResult; reason: string; opponentScore: number }
   | { type: 'vs:error'; message: string }
   | { type: 'friends:added'; player: LiveFriendInfo }
@@ -154,7 +154,7 @@ class MultiplayerClient {
       if (this.lastProfile) {
         this.connect(this.lastProfile);
       }
-    }, 5000);
+    }, 2000);
   }
 
   private handleIncoming(data: Record<string, unknown>) {
@@ -220,6 +220,7 @@ class MultiplayerClient {
         matchId: String(data.matchId),
         score: Number(data.score),
         eliminated: Boolean(data.eliminated),
+        board: typeof data.board === 'string' ? data.board : undefined,
       });
       return;
     }
@@ -314,8 +315,14 @@ class MultiplayerClient {
     this.send({ type: 'vs:room_start', ...(code ? { code } : {}) });
   }
 
-  public sendProgress(score: number, eliminated = false, rescue = false) {
-    this.send({ type: 'vs:progress', score, eliminated, ...(rescue ? { rescue: true } : {}) });
+  public sendProgress(score: number, eliminated = false, rescue = false, board?: string) {
+    this.send({
+      type: 'vs:progress',
+      score,
+      eliminated,
+      ...(rescue ? { rescue: true } : {}),
+      ...(board ? { board } : {}),
+    });
   }
 
   public sendFinish(score: number, eliminated = false) {

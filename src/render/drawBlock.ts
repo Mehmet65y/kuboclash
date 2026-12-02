@@ -375,6 +375,15 @@ function renderBaseTileToContext(
     drawMicroEmblem(ctx, bx + bs / 2, by + bs / 2, bs, token.emblem);
   }
 
+  // Crisp 2.5D inner top-left ridge glint & bottom-right bevel crease
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+  ctx.lineWidth = Math.max(1, bs * 0.032);
+  ctx.beginPath();
+  ctx.moveTo(ix0 + 1, iy1 - 1);
+  ctx.lineTo(ix0 + 1, iy0 + 1);
+  ctx.lineTo(ix1 - 1, iy0 + 1);
+  ctx.stroke();
+
   ctx.restore(); // end rounded-rect clip
 
   // Crisp palette-navy outer stroke so adjacent blocks stay separated

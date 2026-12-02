@@ -170,6 +170,26 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
             const clearRowSet = new Set(curPreview?.valid ? curPreview.rows : []);
             const clearColSet = new Set(curPreview?.valid ? curPreview.cols : []);
 
+            // Block Blast style pre-clear anticipation beam across full clearing lines
+            if (curPreview?.valid && (clearRowSet.size > 0 || clearColSet.size > 0)) {
+              const beamPulse = 0.14 + 0.12 * Math.sin(timeMs * 0.016);
+              const beamColor = curPiece
+                ? curSkin.palette[curPiece.colorIndex % curSkin.palette.length]
+                : curTheme.accent;
+              ctx.save();
+              ctx.fillStyle = beamColor;
+              ctx.globalAlpha = beamPulse;
+              for (const rr of clearRowSet) {
+                drawRoundedRect(ctx, pad + 2, pad + rr * cellSize + 3, boardInner - 4, cellSize - 6, 9);
+                ctx.fill();
+              }
+              for (const cc of clearColSet) {
+                drawRoundedRect(ctx, pad + cc * cellSize + 3, pad + 2, cellSize - 6, boardInner - 4, 9);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+
             for (let r = 0; r < GRID_SIZE; r++) {
               for (let c = 0; c < GRID_SIZE; c++) {
                 const x = pad + c * cellSize;

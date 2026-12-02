@@ -12,7 +12,7 @@ import { LiveFriendInfo, multiplayer, RoomInvitePayload } from '../systems/multi
 import { claimRewardedAd, getRemainingRewardedAds, RewardedAdPlacement } from '../systems/rewardedAds';
 import { StoreBundle, TL_STORE_BUNDLES } from '../systems/storeBundles';
 import { BLOCK_SKINS, BlockSkinStyle, GAME_THEMES, getThemeById } from '../systems/themes';
-import { getMmrOptionById, getVsTierById, VsMatchConfig, VsOpenRoom } from '../systems/vsModes';
+import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
 import { CrownArt, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
 import { HomeScreen } from './HomeScreen';
 import { LeaderboardScreen } from './LeaderboardScreen';
@@ -63,7 +63,6 @@ export const App: React.FC = () => {
   const [activeRoom, setActiveRoom] = useState<ActiveRoomSession | null>(null);
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [invitedFriendIds, setInvitedFriendIds] = useState<string[]>([]);
-  const [offlineOpenRooms, setOfflineOpenRooms] = useState<VsOpenRoom[]>([]);
 
   const showToast = (msg: string) => setToast(msg);
 
@@ -234,6 +233,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     sound.setMusicMode(screen === 'vs' ? 'versus' : 'calm');
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [screen]);
 
   // Android hardware Back button integration via Capacitor App plugin
@@ -562,23 +562,10 @@ export const App: React.FC = () => {
 
   const isInGame = screen === 'classic' || screen === 'adventure' || screen === 'vs' || screen === 'theme_trial';
 
-  const handleCreateOfflineRoom = (room: VsOpenRoom) => {
-    setActiveRoom({ room, role: 'host', guest: null });
-    setInvitedFriendIds([]);
-    setRoomModalOpen(true);
-    if (!room.isFriend) {
-      setOfflineOpenRooms((prev) => [room, ...prev]);
-    }
-    showToast(room.isFriend ? `Gizli Oda ${room.code} oluşturuldu!` : `Açık Oda ${room.code} oluşturuldu!`);
-  };
-
   const handleCancelActiveRoom = () => {
     if (!activeRoom) return;
-    const code = activeRoom.room.code;
     if (multiplayer.connected) {
       multiplayer.leaveRoom();
-    } else {
-      setOfflineOpenRooms((prev) => prev.filter((r) => r.code !== code));
     }
     setActiveRoom(null);
     setRoomModalOpen(false);
@@ -806,8 +793,6 @@ export const App: React.FC = () => {
             <VsLobbyScreen
               profile={profile}
               activeRoom={activeRoom}
-              offlineCreatedRooms={offlineOpenRooms}
-              onCreateOfflineRoom={handleCreateOfflineRoom}
               onOpenRoomModal={() => {
                 sound.playClick();
                 setRoomModalOpen(true);
@@ -872,7 +857,7 @@ export const App: React.FC = () => {
 
           {isInGame && (
             <PlayArena
-              key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}`}
+              key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
               mode={screen === 'theme_trial' ? 'classic' : screen}
               levelId={adventureLevelId}
               vsConfig={screen === 'vs' ? vsMatchConfig : undefined}
