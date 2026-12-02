@@ -1272,7 +1272,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </button>
 
         <div className="score-stack">
-          <div className="score-box" style={{ position: 'relative' }}>
+          <div className="score-box">
             <div className="score-label">
               {isTrialMode
                 ? 'DENEME SKORU'
@@ -1285,12 +1285,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
               {displayScore.toLocaleString('tr-TR')}
             </div>
-            {lastMoveGain && (
-              <div key={lastMoveGain.id} className="score-delta-pill">
-                +{lastMoveGain.points.toLocaleString('tr-TR')}
-                {lastMoveGain.multiplier > 1 ? ` ×${lastMoveGain.multiplier}` : ''}
-              </div>
-            )}
           </div>
 
           {mode === 'classic' && !isTrialMode && (
@@ -1504,6 +1498,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       {/* 8x8 Canvas Board */}
       <div className="board-wrap">
+        {lastMoveGain && (
+          <div key={lastMoveGain.id} className="score-delta-pill">
+            +{lastMoveGain.points.toLocaleString('tr-TR')} Puan
+            {lastMoveGain.multiplier > 1 ? ` • ×${lastMoveGain.multiplier}` : ''}
+          </div>
+        )}
         <BoardCanvas
           grid={grid}
           theme={theme}
