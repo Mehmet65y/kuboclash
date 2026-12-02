@@ -56,17 +56,54 @@ body,
   display: flex;
   flex-direction: column;
   min-height: 0;
-  animation: kcScreenEnter 200ms var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
+  animation: kcScreenEnter var(--kc-anim-modal-enter-duration, 240ms) var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
 }
 
 @keyframes kcScreenEnter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 12px, 0) scale(0.985);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.arena-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: kcArenaEnter var(--kc-anim-modal-enter-duration, 260ms) var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
+}
+
+@keyframes kcArenaEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.tab-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: kcTabEnter 190ms var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
+}
+
+@keyframes kcTabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -3341,6 +3378,16 @@ button,
   justify-content: center;
   padding: var(--kc-space-16, 16px);
   z-index: 1200;
+  animation: kcBackdropFade 180ms ease-out both;
+}
+
+@keyframes kcBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .modal-card {
@@ -3818,6 +3865,9 @@ button,
 
 @media (prefers-reduced-motion: reduce) {
   .screen-stage,
+  .arena-stage,
+  .tab-stage,
+  .modal-backdrop,
   .modal-card,
   .preview-modal-card,
   .modal-enter,

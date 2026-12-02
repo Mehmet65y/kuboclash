@@ -98,6 +98,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
         </button>
       </div>
 
+      <div key={tab} className="tab-stage">
       {/* WEEKLY TAB: Exclusive Champion Theme Reward Showcase + Countdown */}
       {tab === 'weekly' && (
         <>
@@ -379,6 +380,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           )}
         </>
       )}
+      </div>
 
       {/* EXCLUSIVE WEEKLY #1 THEME PREVIEW MODAL */}
       {previewImperial && (

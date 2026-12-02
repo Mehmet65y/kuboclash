@@ -203,6 +203,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         </span>
       </div>
 
+      <div key={tab} className="tab-stage">
       {/* TAB 1: SLEEK 2-COLUMN BUNDLE SHOWCASE (Tap any pack to inspect everything inside!) */}
       {tab === 'bundles' && (
         <>
@@ -566,6 +567,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           </div>
         </>
       )}
+      </div>
 
       {/* DETAILED BUNDLE CONTENT INSPECTOR MODAL */}
       {inspectBundle && (

@@ -875,51 +875,53 @@ const MainGameApp: React.FC = () => {
           )}
 
           {isInGame && (
-            <PlayArena
-              key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
-              mode={screen === 'theme_trial' ? 'classic' : screen}
-              levelId={adventureLevelId}
-              vsConfig={screen === 'vs' ? vsMatchConfig : undefined}
-              trialThemeId={screen === 'theme_trial' ? trialThemeId : null}
-              profile={profile}
-              onBack={() => {
-                if (screen === 'theme_trial') {
+            <div key={`${screen}-arena`} className="arena-stage">
+              <PlayArena
+                key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
+                mode={screen === 'theme_trial' ? 'classic' : screen}
+                levelId={adventureLevelId}
+                vsConfig={screen === 'vs' ? vsMatchConfig : undefined}
+                trialThemeId={screen === 'theme_trial' ? trialThemeId : null}
+                profile={profile}
+                onBack={() => {
+                  if (screen === 'theme_trial') {
+                    setTrialThemeId(null);
+                    setShopTab('themes');
+                    setScreen('shop');
+                  } else {
+                    setScreen(screen === 'vs' ? 'vs_lobby' : 'home');
+                  }
+                }}
+                onToggleSound={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
+                onToggleMusic={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
+                onUnlockTrialTheme={(tId) => {
+                  handleBuyOrEquipTheme(tId);
                   setTrialThemeId(null);
                   setShopTab('themes');
                   setScreen('shop');
-                } else {
-                  setScreen(screen === 'vs' ? 'vs_lobby' : 'home');
-                }
-              }}
-              onToggleSound={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
-              onToggleMusic={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
-              onUnlockTrialTheme={(tId) => {
-                handleBuyOrEquipTheme(tId);
-                setTrialThemeId(null);
-                setShopTab('themes');
-                setScreen('shop');
-              }}
-              onConsumeAbility={screen === 'theme_trial' ? () => true : handleConsumeAbility}
-              remainingAds={remainingAds}
-              onSpendTrophiesForRevive={(cost) => {
-                if (profile.trophies < cost) return false;
-                updateProfile((prev) => ({
-                  ...prev,
-                  trophies: Math.max(0, prev.trophies - cost),
-                }));
-                return true;
-              }}
-              onWatchReviveAd={async () => {
-                const outcome = await claimRewardedAd('classic_revive');
-                setRemainingAds(outcome.remainingToday);
-                if (!outcome.granted) showToast(outcome.message);
-                return outcome.granted;
-              }}
-              onClassicFinish={handleClassicFinish}
-              onAdventureWin={handleAdventureWin}
-              onVsFinish={handleVsFinish}
-              onNextLevel={(nextId) => setAdventureLevelId(nextId)}
-            />
+                }}
+                onConsumeAbility={screen === 'theme_trial' ? () => true : handleConsumeAbility}
+                remainingAds={remainingAds}
+                onSpendTrophiesForRevive={(cost) => {
+                  if (profile.trophies < cost) return false;
+                  updateProfile((prev) => ({
+                    ...prev,
+                    trophies: Math.max(0, prev.trophies - cost),
+                  }));
+                  return true;
+                }}
+                onWatchReviveAd={async () => {
+                  const outcome = await claimRewardedAd('classic_revive');
+                  setRemainingAds(outcome.remainingToday);
+                  if (!outcome.granted) showToast(outcome.message);
+                  return outcome.granted;
+                }}
+                onClassicFinish={handleClassicFinish}
+                onAdventureWin={handleAdventureWin}
+                onVsFinish={handleVsFinish}
+                onNextLevel={(nextId) => setAdventureLevelId(nextId)}
+              />
+            </div>
           )}
         </div>
 

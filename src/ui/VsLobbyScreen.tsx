@@ -232,6 +232,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
         </button>
       </div>
 
+      <div key={subTab} className="tab-stage">
       {/* TAB 1: Target Score Tiers + MMR Range + Dynamic Trophy Preview */}
       {subTab === 'match' && (
         <>
@@ -558,6 +559,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };
