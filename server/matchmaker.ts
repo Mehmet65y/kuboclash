@@ -7,9 +7,11 @@ import type { VsRoomMode } from '../src/engine/types';
 import {
   getMmrOptionById,
   getVsTierById,
+  isValidVsEmoteId,
   MmrFilterMode,
   VS_ARENA_TIERS,
   VsArenaTier,
+  VsEmoteId,
   VsOpenRoom,
 } from '../src/systems/vsModes';
 import { CloudKvConfig, cloudKvGet, cloudKvSet, isCloudKvConfigured } from './cloudKv';
@@ -68,6 +70,17 @@ interface MatchParticipant {
   finished: boolean;
   eliminated: boolean;
   mmrFilter: MmrFilterMode;
+  lastEmoteAt?: number;
+}
+
+interface RecentMatchRecord {
+  matchId: string;
+  tier: VsArenaTier;
+  roomCode?: string;
+  isPrivateRoom: boolean;
+  endedAt: number;
+  players: [string, string];
+  acceptedSessionIds: Set<string>;
 }
 
 interface ActiveMatch {
@@ -86,6 +99,7 @@ export class Matchmaker {
   private sessions = new Map<string, ClientSession>();
   private rooms = new Map<string, RoomRecord>();
   private matches = new Map<string, ActiveMatch>();
+  private recentMatches = new Map<string, RecentMatchRecord>();
   private directory = new Map<string, DirectoryPlayer>();
   private directoryFile: string;
   private playersCloudKey = 'kuboclash:players:v1';
@@ -214,6 +228,21 @@ export class Matchmaker {
 
     if (session.matchId) {
       this.forfeitMatch(session, 'Rakip bağlantısı koptu');
+    }
+
+    for (const [mId, recent] of this.recentMatches.entries()) {
+      if (recent.players.includes(sessionId)) {
+        const otherId = recent.players.find((id) => id !== sessionId);
+        const otherSession = otherId ? this.sessions.get(otherId) : undefined;
+        if (otherSession && recent.acceptedSessionIds.size > 0) {
+          this.send(otherSession, {
+            type: 'vs:rematch_declined',
+            matchId: mId,
+            message: 'Rakip bağlantısı koptu.',
+          });
+        }
+        this.recentMatches.delete(mId);
+      }
     }
 
     this.sessions.delete(sessionId);
@@ -499,6 +528,10 @@ export class Matchmaker {
           typeof msg.board === 'string' && msg.board.length === 64
             ? msg.board
             : undefined;
+        const linesCleared =
+          typeof msg.linesCleared === 'number' && msg.linesCleared > 0
+            ? Math.min(8, Math.floor(msg.linesCleared))
+            : undefined;
 
         const oppSession = this.sessions.get(opp.sessionId);
         if (oppSession) {
@@ -508,6 +541,8 @@ export class Matchmaker {
             score: me.score,
             eliminated: me.eliminated,
             ...(board ? { board } : {}),
+            ...(linesCleared ? { linesCleared } : {}),
+            ...(usedRescue ? { rescued: true } : {}),
           });
         }
 
@@ -550,6 +585,92 @@ export class Matchmaker {
 
       case 'vs:forfeit': {
         this.forfeitMatch(session, 'Rakip maçtan ayrıldı.');
+        break;
+      }
+
+      case 'vs:emote': {
+        if (!session.matchId) return;
+        const match = this.matches.get(session.matchId);
+        if (!match || match.ended) return;
+        const emoteId: VsEmoteId | null = isValidVsEmoteId(msg.emoteId) ? msg.emoteId : null;
+        if (!emoteId) return;
+
+        const me = match.players.find((p) => p.sessionId === session.sessionId);
+        const opp = match.players.find((p) => p.sessionId !== session.sessionId);
+        if (!me || !opp) return;
+
+        const now = Date.now();
+        if (me.lastEmoteAt && now - me.lastEmoteAt < 1400) return;
+        me.lastEmoteAt = now;
+
+        const oppSession = this.sessions.get(opp.sessionId);
+        if (oppSession) {
+          this.send(oppSession, {
+            type: 'vs:opponent_emote',
+            matchId: match.matchId,
+            emoteId,
+          });
+        }
+        break;
+      }
+
+      case 'vs:rematch_request': {
+        const matchId = String(msg.matchId || '').trim();
+        if (!matchId) return;
+        this.pruneRecentMatches();
+        const recent = this.recentMatches.get(matchId);
+        if (!recent || !recent.players.includes(session.sessionId)) {
+          this.send(session, {
+            type: 'vs:rematch_declined',
+            matchId,
+            message: 'Rövanş süresi doldu veya rakip ayrıldı.',
+          });
+          return;
+        }
+
+        const otherId = recent.players.find((id) => id !== session.sessionId);
+        const otherSession = otherId ? this.sessions.get(otherId) : undefined;
+        if (!otherSession || otherSession.matchId) {
+          this.recentMatches.delete(matchId);
+          this.send(session, {
+            type: 'vs:rematch_declined',
+            matchId,
+            message: 'Rakip başka bir maça geçti veya lobiden ayrıldı.',
+          });
+          return;
+        }
+
+        recent.acceptedSessionIds.add(session.sessionId);
+        if (recent.acceptedSessionIds.size >= 2) {
+          this.recentMatches.delete(matchId);
+          this.leaveRoomAndQueue(session);
+          this.leaveRoomAndQueue(otherSession);
+          this.startMatch(otherSession, session, recent.tier.id, recent.roomCode, recent.isPrivateRoom);
+        } else {
+          this.send(otherSession, {
+            type: 'vs:rematch_offered',
+            matchId,
+            fromName: session.username,
+          });
+        }
+        break;
+      }
+
+      case 'vs:rematch_decline': {
+        const matchId = String(msg.matchId || '').trim();
+        if (!matchId) return;
+        const recent = this.recentMatches.get(matchId);
+        if (!recent || !recent.players.includes(session.sessionId)) return;
+        this.recentMatches.delete(matchId);
+        const otherId = recent.players.find((id) => id !== session.sessionId);
+        const otherSession = otherId ? this.sessions.get(otherId) : undefined;
+        if (otherSession) {
+          this.send(otherSession, {
+            type: 'vs:rematch_declined',
+            matchId,
+            message: 'Rakip rövanş teklifini reddetti.',
+          });
+        }
         break;
       }
     }
@@ -793,7 +914,26 @@ export class Matchmaker {
     }
 
     this.matches.delete(match.matchId);
+    this.pruneRecentMatches();
+    this.recentMatches.set(match.matchId, {
+      matchId: match.matchId,
+      tier: match.tier,
+      roomCode: match.roomCode,
+      isPrivateRoom: match.isPrivateRoom,
+      endedAt: Date.now(),
+      players: [match.players[0].sessionId, match.players[1].sessionId],
+      acceptedSessionIds: new Set<string>(),
+    });
     this.broadcastPresence();
+  }
+
+  private pruneRecentMatches() {
+    const cutoff = Date.now() - 90_000;
+    for (const [mId, rec] of this.recentMatches.entries()) {
+      if (rec.endedAt < cutoff) {
+        this.recentMatches.delete(mId);
+      }
+    }
   }
 
   private generateUniqueRoomCode(): string {

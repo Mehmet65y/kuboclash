@@ -12,7 +12,7 @@
 - **Mevcut Çalışma Klasörü (Bu Makinede):** `C:\Users\taha\.gemini\antigravity\scratch\kuboclash`
 - **Teknoloji Yığını:** Vite 6 + React 19 + TypeScript 5.8 + HTML5 Canvas (60 FPS) + Node.js HTTP/WebSocket (`ws` + `tsx`) + Vitest + Capacitor 8 (Android native)
 - **Workspace Yetenekleri (`.agents/skills/`):** Projede **61** yerel skill klasörü hazır (proje klasörü workspace olarak açıldığında Antigravity tarafından otomatik keşfedilir).
-- **Mevcut Durum:** Studio Quality Overhaul (Ajan 1–7 pipeline, `docs/QA_REPORT.md` 8–9/10 onayı), 8 kademeli lig & rütbe rozet/tag sistemi, tıklanabilir sıralama oyuncu profilleri & arkadaşlık, seri/kombo koruma barı & bomba taşma düzeltmeleri tamamlandı (`pnpm.cmd test`: **5 dosya / 29 test geçti**, `pnpm.cmd run build` & `pnpm.cmd run android:sync` temiz).
+- **Mevcut Durum:** Studio Quality Overhaul (Ajan 1–7 pipeline, `docs/QA_REPORT.md` 8–9/10 onayı), 8 kademeli lig & rütbe rozet/tag sistemi, tıklanabilir sıralama oyuncu profilleri & arkadaşlık, 1v1 VS canlı ifadeler (emote) + rakip radarı + anında rövanş, günlük görevler & 7 günlük giriş serisi sandığı, 20 bölümlük 3 dünyalı Macera Modu (3 yıldız & yıldız sandıkları) ve ilk giriş rehberi + görsel Skor/Rank Kartı paylaşımı tamamlandı (`pnpm.cmd test`: **8 dosya / 35 test geçti**, `pnpm.cmd run build` & `pnpm.cmd run android:sync` temiz).
 
 ---
 
@@ -31,7 +31,7 @@ pnpm.cmd run dev      # Vite web istemcisi (http://127.0.0.1:5174)
 
 ### Doğrulama & Android
 ```powershell
-pnpm.cmd test           # Vitest birim testleri (5 dosya / 29 test)
+pnpm.cmd test           # Vitest birim testleri (8 dosya / 35 test)
 pnpm.cmd run build      # TypeScript + Vite production build (tsc -b && vite build)
 pnpm.cmd run android:sync   # Production build + Capacitor Android senkronizasyonu
 pnpm.cmd run android:open   # Android Studio ile android/ projesini açar
@@ -52,9 +52,12 @@ pnpm.cmd run android:open   # Android Studio ile android/ projesini açar
    - `src/ui/GameIcons.tsx` (`LeagueShieldArt`) her kademe için özel armaya sahip; `src/ui/components/StudioUI.tsx` (`RankTagPill`) 1v1 VS HUD, Oda Bekleme, VS Lobi, Sıralama ve Profil ekranlarında rütbe plakası + kuşanılmış taç gösteriyor.
 3. **Sıralamadan Oyuncu Profili & Arkadaş Ekleme:**
    - `LeaderboardScreen.tsx` üzerinden oyunculara tıklayarak kamu profili görüntüleme (`GET /api/players/profile`) ve arkadaş ekleme/çıkarma + `✓ Arkadaş` rozeti desteği eklendi.
-4. **Oynanış & HUD İyileştirmeleri:**
-   - `Oda Kur / Davet` (`VsLobbyScreen.tsx`) hedef puan kartları sıkılaştırıldı, ekranlar/sekmeler/modallar arası mikro geçiş animasyonları eklendi.
-   - Seri & Kombo Aktif koruma çubuğu (`PlayArena.tsx`), alt navigasyon hizalaması (`App.tsx`), tahta içi yüzen `+Puan` göstergesi ve tahta sınırlarına kelepçelenmiş `BOMBA!` efekt yazıları düzenlendi.
+4. **1v1 VS Canlı İfadeler, Rakip Mini-Radarı ve Anında Rövanş:**
+   - `VsEmoteArt` özel 3D vektör ifadeleri (`İyi!`, `Alev!`, `Eyvah!`, `GG` + susturma tuşu), `KOMBO!` / `SON DÜZLÜK!` / `KURTARMA!` uyarılı canlı mini-radar ve WebSocket + Bot destekli **Rövanş İste** (`vs:rematch_request`) sistemi eklendi.
+5. **Günlük Görevler, 7 Günlük Giriş Serisi, 20 Bölümlük Macera & Skor Kartı Paylaşımı:**
+   - `dailyQuests.ts` + `DailyHubModal.tsx` ile her gün yenilenen 3 görev, 3/3 büyük sandık ve 7 günlük giriş serisi kuruldu.
+   - `levels.ts` 3 temalı dünyaya (*Buzul Zirvesi*, *Volkan Çekirdeği*, *Zümrüt Saray*), 20 bölüme, hamle sınırlı bulmacalara, 1–3 yıldız derecelendirmesine ve 4 yıldız sandığına genişletildi.
+   - `PlayArena.tsx` içine ilk giriş 2 adımlı ipucu rehberi ve `shareScoreCard.ts` ile `720×900` PNG Skor/Rank Kartı paylaşımı eklendi.
 
 ---
 

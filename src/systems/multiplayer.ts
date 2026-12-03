@@ -1,7 +1,7 @@
 import { VsRewardResult, VsRoomMode } from '../engine/types';
 import { PlayerProfile } from './economy';
 import { LeaderboardEntry, LeaderboardTab } from './leaderboard';
-import { MmrFilterMode, VsArenaTier, VsOpenRoom } from './vsModes';
+import { isValidVsEmoteId, MmrFilterMode, VsArenaTier, VsEmoteId, VsOpenRoom } from './vsModes';
 
 export interface PresenceSnapshot {
   totalOnline: number;
@@ -73,7 +73,18 @@ export type MultiplayerEvent =
   | { type: 'vs:room_guest_left'; code: string; guestName: string }
   | { type: 'vs:room_closed'; code: string; message: string }
   | ({ type: 'vs:match_found' } & MatchFoundPayload)
-  | { type: 'vs:opponent_progress'; matchId: string; score: number; eliminated: boolean; board?: string }
+  | {
+      type: 'vs:opponent_progress';
+      matchId: string;
+      score: number;
+      eliminated: boolean;
+      board?: string;
+      linesCleared?: number;
+      rescued?: boolean;
+    }
+  | { type: 'vs:opponent_emote'; matchId: string; emoteId: VsEmoteId }
+  | { type: 'vs:rematch_offered'; matchId: string; fromName: string }
+  | { type: 'vs:rematch_declined'; matchId: string; message: string }
   | { type: 'vs:result'; matchId: string; reward: VsRewardResult; reason: string; opponentScore: number }
   | { type: 'vs:error'; message: string }
   | { type: 'friends:added'; player: LiveFriendInfo }
@@ -238,6 +249,32 @@ class MultiplayerClient {
         score: Number(data.score),
         eliminated: Boolean(data.eliminated),
         board: typeof data.board === 'string' ? data.board : undefined,
+        linesCleared: typeof data.linesCleared === 'number' ? data.linesCleared : undefined,
+        rescued: Boolean(data.rescued),
+      });
+      return;
+    }
+    if (type === 'vs:opponent_emote' && isValidVsEmoteId(data.emoteId)) {
+      this.emit({
+        type: 'vs:opponent_emote',
+        matchId: String(data.matchId || ''),
+        emoteId: data.emoteId,
+      });
+      return;
+    }
+    if (type === 'vs:rematch_offered') {
+      this.emit({
+        type: 'vs:rematch_offered',
+        matchId: String(data.matchId || ''),
+        fromName: String(data.fromName || 'Rakip'),
+      });
+      return;
+    }
+    if (type === 'vs:rematch_declined') {
+      this.emit({
+        type: 'vs:rematch_declined',
+        matchId: String(data.matchId || ''),
+        message: String(data.message || 'Rövanş iptal edildi.'),
       });
       return;
     }
@@ -333,14 +370,33 @@ class MultiplayerClient {
     this.send({ type: 'vs:room_start', ...(code ? { code } : {}) });
   }
 
-  public sendProgress(score: number, eliminated = false, rescue = false, board?: string) {
+  public sendProgress(
+    score: number,
+    eliminated = false,
+    rescue = false,
+    board?: string,
+    linesCleared = 0
+  ) {
     this.send({
       type: 'vs:progress',
       score,
       eliminated,
       ...(rescue ? { rescue: true } : {}),
       ...(board ? { board } : {}),
+      ...(linesCleared > 0 ? { linesCleared } : {}),
     });
+  }
+
+  public sendEmote(emoteId: VsEmoteId) {
+    this.send({ type: 'vs:emote', emoteId });
+  }
+
+  public requestRematch(matchId: string) {
+    this.send({ type: 'vs:rematch_request', matchId });
+  }
+
+  public declineRematch(matchId: string) {
+    this.send({ type: 'vs:rematch_decline', matchId });
   }
 
   public sendFinish(score: number, eliminated = false) {

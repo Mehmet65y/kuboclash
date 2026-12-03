@@ -911,6 +911,157 @@ export const EyePreviewIcon: React.FC<IconProps> = ({ size = 18, className, styl
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
     <path d="M2.5 12C4.6 7.8 8.1 5.8 12 5.8C15.9 5.8 19.4 7.8 21.5 12C19.4 16.2 15.9 18.2 12 18.2C8.1 18.2 4.6 16.2 2.5 12Z" fill="#F8FAFC" stroke={OUTLINE} strokeWidth="1.9" strokeLinejoin="round" />
     <circle cx="12" cy="12" r="3.4" fill={color} stroke={OUTLINE} strokeWidth="1.7" />
-    <circle cx="11" cy="11" r="1" fill="#FFFFFF" />
+    <circle cx="11" cy="11" r="1" fill="#F8FAFC" />
+  </svg>
+);
+
+/** 1v1 VS Expressive 3D Emote Emblem */
+export const VsEmoteArt: React.FC<IconProps & { emoteId: 'applause' | 'fire' | 'sweat' | 'gg' }> = ({
+  size = 20,
+  emoteId,
+  className,
+  style,
+}) => {
+  if (emoteId === 'applause') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+        <circle cx="12" cy="12.5" r="8.5" fill="#38BDF8" stroke={OUTLINE} strokeWidth="1.9" />
+        <path d="M8.2 12.2L10.8 14.8L16.2 9.4" stroke="#F8FAFC" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M12 2.4V4.4M5.2 5.2L6.6 6.6M18.8 5.2L17.4 6.6" stroke="#FDE047" strokeWidth="2.1" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (emoteId === 'fire') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+        <path
+          d="M12.4 2.6C13.3 6.2 18.8 8.2 18.8 13.8C18.8 17.9 15.8 21 12 21C8.2 21 5.2 17.9 5.2 13.8C5.2 10.6 7.1 8.4 8.5 7C8.4 9.1 9.4 10.2 10.5 10.4C9.8 7.4 10.8 4.4 12.4 2.6Z"
+          fill="#F97316"
+          stroke={OUTLINE}
+          strokeWidth="1.9"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M12 11.4C13.4 12.8 15 14 15 16.2C15 18 13.7 19.2 12 19.2C10.3 19.2 9 18 9 16.2C9 14.4 10.4 12.9 12 11.4Z"
+          fill="#FDE047"
+          stroke={OUTLINE}
+          strokeWidth="1.3"
+        />
+      </svg>
+    );
+  }
+  if (emoteId === 'sweat') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+        <circle cx="11.5" cy="13" r="8.2" fill="#FBBF24" stroke={OUTLINE} strokeWidth="1.9" />
+        <circle cx="8.8" cy="11.5" r="1.3" fill={OUTLINE} />
+        <circle cx="14.2" cy="11.5" r="1.3" fill={OUTLINE} />
+        <path d="M8.5 16.2C9.6 14.9 13.4 14.9 14.5 16.2" stroke={OUTLINE} strokeWidth="2" strokeLinecap="round" />
+        <path
+          d="M18.6 3.5C20.2 6.1 21.2 7.8 21.2 9.4C21.2 10.9 20 12.1 18.6 12.1C17.2 12.1 16 10.9 16 9.4C16 7.8 17 6.1 18.6 3.5Z"
+          fill="#38BDF8"
+          stroke={OUTLINE}
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+      <rect x="2.8" y="5.5" width="18.4" height="13" rx="4.2" fill="#4ADE80" stroke={OUTLINE} strokeWidth="1.9" />
+      <path d="M5.5 8H14" stroke="#BBF7D0" strokeWidth="1.5" strokeLinecap="round" />
+      <path
+        d="M10.2 10.2H7.8C6.9 10.2 6.3 10.9 6.3 12C6.3 13.1 6.9 13.8 7.8 13.8H9.8V12.2H8.4M17.5 10.2H15.1C14.2 10.2 13.6 10.9 13.6 12C13.6 13.1 14.2 13.8 15.1 13.8H17.1V12.2H15.7"
+        stroke={OUTLINE}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+};
+
+/** 1v1 Emote Chat Mute Toggle 3D Icon */
+export const EmoteBubbleToggleIcon: React.FC<IconProps & { muted?: boolean }> = ({
+  size = 18,
+  muted = false,
+  className,
+  style,
+}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+    <path
+      d="M4 6.8C4 5.3 5.2 4 6.8 4H17.2C18.8 4 20 5.3 20 6.8V13.8C20 15.3 18.8 16.6 17.2 16.6H11.2L7 20V16.6H6.8C5.2 16.6 4 15.3 4 13.8V6.8Z"
+      fill={muted ? '#94A3B8' : '#BAE6FD'}
+      stroke={OUTLINE}
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+    />
+    <circle cx="9" cy="10.4" r="1.3" fill={OUTLINE} />
+    <circle cx="12" cy="10.4" r="1.3" fill={OUTLINE} />
+    <circle cx="15" cy="10.4" r="1.3" fill={OUTLINE} />
+    {muted && (
+      <>
+        <path d="M4.2 4.2L19.8 19.8" stroke={OUTLINE} strokeWidth="3.8" strokeLinecap="round" />
+        <path d="M4.2 4.2L19.8 19.8" stroke="#FB7185" strokeWidth="2.1" strokeLinecap="round" />
+      </>
+    )}
+  </svg>
+);
+
+/** Sculpted 3D Royal Treasure Chest Icon */
+export const TreasureChestIcon: React.FC<IconProps & { opened?: boolean }> = ({
+  size = 20,
+  opened = false,
+  className,
+  style,
+}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+    <rect x="3" y="10.2" width="18" height="10.2" rx="2.8" fill="#B45309" stroke={OUTLINE} strokeWidth="1.9" />
+    <path
+      d={opened ? 'M3 8.2C3 5.3 5.5 3.4 12 3.4C18.5 3.4 21 5.3 21 8.2V9.4H3V8.2Z' : 'M3 10C3 6.8 5.5 4.8 12 4.8C18.5 4.8 21 6.8 21 10V11.2H3V10Z'}
+      fill="#F59E0B"
+      stroke={OUTLINE}
+      strokeWidth="1.9"
+    />
+    <path d="M12 4.8V20.4" stroke="#FDE047" strokeWidth="2.8" />
+    <rect x="9.6" y="9.2" width="4.8" height="4.8" rx="1.4" fill="#FEF08A" stroke={OUTLINE} strokeWidth="1.6" />
+    <circle cx="12" cy="11.6" r="0.9" fill={OUTLINE} />
+    <path d="M5.5 7.3C7.2 6.2 9.2 5.9 11 5.8" stroke="#FEF9C3" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+/** Sculpted 3D Adventure Star Icon */
+export const StarRatingIcon: React.FC<IconProps & { filled?: boolean }> = ({
+  size = 16,
+  filled = true,
+  className,
+  style,
+}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+    <path
+      d="M12 2.6L14.8 8.3L21.1 9.2L16.5 13.7L17.6 20L12 17L6.4 20L7.5 13.7L2.9 9.2L9.2 8.3L12 2.6Z"
+      fill={filled ? '#FACC15' : '#334155'}
+      stroke={OUTLINE}
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+    />
+    {filled && (
+      <path d="M12 5.2L10.3 8.8L6.6 9.4" stroke="#FEF9C3" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    )}
+  </svg>
+);
+
+/** Sculpted 3D Onboarding Pointer Hand Icon */
+export const HandGuideIcon: React.FC<IconProps> = ({ size = 28, className, style, color = '#FDE047' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} style={style} aria-hidden="true">
+    <circle cx="10.5" cy="5.5" r="3.6" stroke="#38BDF8" strokeWidth="1.8" strokeDasharray="2.5 2.5" />
+    <path
+      d="M10.5 5.2C11.5 5.2 12.3 6 12.3 7V11.2H15.8C17.6 11.2 19 12.6 19 14.4V17.4C19 19.8 17 21.6 14.5 21.6H10.6C8.6 21.6 7.1 20.4 6.2 18.7L4.4 15.2C3.9 14.3 4.3 13.2 5.2 12.8C6 12.4 7 12.8 7.5 13.6L8.7 15.6V7C8.7 6 9.5 5.2 10.5 5.2Z"
+      fill={color}
+      stroke={OUTLINE}
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+    />
   </svg>
 );

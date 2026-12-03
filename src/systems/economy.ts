@@ -1,5 +1,6 @@
 import { calculateSeasonSoftResetMmr, getLeagueForRating } from '../engine/scoring';
 import { AbilityType, LeagueTier } from '../engine/types';
+import { createInitialDailyState, DailyProgressState, syncDailyState } from './dailyQuests';
 import { BlockSkinStyle, normalizeThemeId } from './themes';
 
 export interface AbilityCatalogItem {
@@ -89,6 +90,10 @@ export interface PlayerProfile {
   activeBlockSkin: BlockSkinStyle;
   abilities: Record<AbilityType, number>;
   completedLevels: number[];
+  adventureStars?: Record<number, number>;
+  claimedStarChests?: number[];
+  dailyState?: DailyProgressState;
+  tutorialCompleted?: boolean;
   unlockedAchievements: string[];
   featuredAchievements: string[];
   unlockedCrowns: string[];
@@ -249,6 +254,10 @@ export function createDefaultProfile(): PlayerProfile {
       bomb: 1,
     },
     completedLevels: [],
+    adventureStars: {},
+    claimedStarChests: [],
+    dailyState: createInitialDailyState(),
+    tutorialCompleted: false,
     unlockedAchievements: [],
     featuredAchievements: [],
     unlockedCrowns: [],
@@ -365,6 +374,12 @@ export function loadProfile(): {
       vsSeasonId: parsed.vsSeasonId ?? currentVsSeason,
       friends: Array.isArray(parsed.friends) ? parsed.friends : [],
       pastSeasonBadges: Array.isArray(parsed.pastSeasonBadges) ? parsed.pastSeasonBadges : [],
+      adventureStars: parsed.adventureStars && typeof parsed.adventureStars === 'object' ? parsed.adventureStars : {},
+      claimedStarChests: Array.isArray(parsed.claimedStarChests) ? parsed.claimedStarChests : [],
+      dailyState: syncDailyState(parsed.dailyState),
+      tutorialCompleted: Boolean(
+        parsed.tutorialCompleted ?? ((parsed.bestClassicScore ?? 0) > 0 || (parsed.vsWins ?? 0) > 0)
+      ),
       activeTheme: normalizeThemeId(parsed.activeTheme ?? 'classic-arena'),
       unlockedThemes: Array.from(
         new Set(['classic-arena', ...(parsed.unlockedThemes ?? []).map(normalizeThemeId)])

@@ -2,6 +2,30 @@ import { VsRoomMode } from '../engine/types';
 
 export type MmrFilterMode = 'same_league' | 'any' | 'higher_challenge';
 
+export type VsEmoteId = 'applause' | 'fire' | 'sweat' | 'gg';
+
+export interface VsEmoteSpec {
+  id: VsEmoteId;
+  label: string;
+  shortLabel: string;
+  accent: string;
+}
+
+export const VS_EMOTES: readonly VsEmoteSpec[] = [
+  { id: 'applause', label: 'İyi Hamle!', shortLabel: 'İyi!', accent: '#38bdf8' },
+  { id: 'fire', label: 'Alev Aldı!', shortLabel: 'Alev!', accent: '#f59e0b' },
+  { id: 'sweat', label: 'Az Kaldı!', shortLabel: 'Eyvah!', accent: '#fb7185' },
+  { id: 'gg', label: 'GG!', shortLabel: 'GG', accent: '#4ade80' },
+];
+
+export function isValidVsEmoteId(raw: unknown): raw is VsEmoteId {
+  return raw === 'applause' || raw === 'fire' || raw === 'sweat' || raw === 'gg';
+}
+
+export function getVsEmoteById(id: VsEmoteId): VsEmoteSpec {
+  return VS_EMOTES.find((e) => e.id === id) ?? VS_EMOTES[0];
+}
+
 export interface VsArenaTier {
   id: 'blitz_1000' | 'standard_1500' | 'master_2500' | 'legend_4000';
   name: string;

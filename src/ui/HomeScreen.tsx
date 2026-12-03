@@ -2,11 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { resolveCuratedThemeId } from '../design/tokens';
 import { getLeagueForRating } from '../engine/scoring';
 import { formatCountdown, getWeeklyResetDate, PlayerProfile } from '../systems/economy';
-import { ADVENTURE_LEVELS } from '../systems/levels';
+import { countClaimableDailyRewards } from '../systems/dailyQuests';
+import {
+  ADVENTURE_LEVELS,
+  ADVENTURE_STAR_CHESTS,
+  ADVENTURE_WORLDS,
+  AdventureWorldId,
+  getAdventureLevel,
+  getLevelStars,
+  getTotalAdventureStars,
+} from '../systems/levels';
 import { getCuratedThemes, getThemeById } from '../systems/themes';
 import {
   AdventureMapIcon,
   AwardMedalIcon,
+  CalendarGiftIcon,
   CheckTickIcon,
   ChevronRightIcon,
   ClassicInfiniteIcon,
@@ -15,8 +25,10 @@ import {
   LeagueShieldArt,
   LockPadIcon,
   SparkleMagicIcon,
+  StarRatingIcon,
   SwordsArt,
   TimerClockIcon,
+  TreasureChestIcon,
   TrophyArt,
 } from './GameIcons';
 
@@ -28,6 +40,8 @@ interface HomeScreenProps {
   onOpenLeaderboard: () => void;
   onOpenRankRoadmap: () => void;
   onOpenShop: () => void;
+  onOpenDailyHub: () => void;
+  onClaimStarChest: (starsRequired: number) => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -38,6 +52,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenLeaderboard,
   onOpenRankRoadmap,
   onOpenShop,
+  onOpenDailyHub,
+  onClaimStarChest,
 }) => {
   const [countdown, setCountdown] = useState(() =>
     formatCountdown(getWeeklyResetDate().getTime() - Date.now())
@@ -63,10 +79,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ADVENTURE_LEVELS.length,
     Math.max(1, ...profile.completedLevels.map((n) => n + 1))
   );
+  const [selectedWorld, setSelectedWorld] = useState<AdventureWorldId>(
+    () => getAdventureLevel(highestUnlocked).worldId
+  );
+  const totalStars = getTotalAdventureStars(profile);
+  const maxStars = ADVENTURE_LEVELS.length * 3;
+  const claimedChests = profile.claimedStarChests ?? [];
+  const hasReadyStarChest = ADVENTURE_STAR_CHESTS.some(
+    (c) => totalStars >= c.starsRequired && !claimedChests.includes(c.starsRequired)
+  );
+  const worldLevels = ADVENTURE_LEVELS.filter((l) => l.worldId === selectedWorld);
+  const claimableDaily = countClaimableDailyRewards(profile);
 
   return (
     <div className="home-stage">
-      {/* Airy Royal Blue Top Lockup: Crest + Wordmark + Single Weekly League Pill */}
+      {/* Airy Royal Blue Top Lockup: Crest + Wordmark + Weekly & Daily Ribbons */}
       <div className="home-logo-lockup">
         <div className="home-crest-stage">
           <span className="home-float-cube cube-sky" aria-hidden="true" />
@@ -80,11 +107,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <span className="kubo">KUBO</span>
           <span className="clash">CLASH</span>
         </h1>
-        <button type="button" className="weekly-ribbon" onClick={onOpenLeaderboard}>
-          <TimerClockIcon size={15} color="#F59E0B" />
-          <span>Haftalık Lig</span>
-          <strong>{countdown}</strong>
-        </button>
+        <div className="home-top-ribbons">
+          <button type="button" className="weekly-ribbon" onClick={onOpenLeaderboard}>
+            <TimerClockIcon size={14} color="#F59E0B" />
+            <span>Haftalık</span>
+            <strong>{countdown}</strong>
+          </button>
+          <button type="button" className="daily-hub-ribbon" onClick={onOpenDailyHub}>
+            <CalendarGiftIcon size={15} color="#38BDF8" />
+            <span>Günlük</span>
+            {claimableDaily > 0 && <span className="daily-claim-badge tabular-nums">{claimableDaily}</span>}
+          </button>
+        </div>
       </div>
 
       {/* Unified 2-Region Center Hub: Sibling Showcase Controls + Curated .jpg Arena Window + Docked Stats */}
@@ -151,28 +185,63 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </div>
 
-      {/* Expandable Adventure Level Map (Mat Slate-Stone Panel) */}
+      {/* Expandable 3-World Adventure Map & Star Chests */}
       {showLevels && (
-        <div className="game-panel studio-panel">
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 10,
-            }}
-          >
+        <div className="game-panel studio-panel adventure-map-panel">
+          <div className="adventure-map-header">
             <span className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
-              Bölüm Seç
+              Macera Haritası
             </span>
-            <span className="tabular-nums" style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 800 }}>
-              {profile.completedLevels.length}/{ADVENTURE_LEVELS.length} Tamamlandı
+            <span className="adventure-star-counter tabular-nums">
+              <StarRatingIcon size={14} filled /> {totalStars}/{maxStars} Yıldız
             </span>
           </div>
-          <div className="level-grid">
-            {ADVENTURE_LEVELS.map((lvl) => {
+
+          {/* Star Milestone Chest Strip */}
+          <div className="star-chest-strip">
+            {ADVENTURE_STAR_CHESTS.map((chest) => {
+              const claimed = claimedChests.includes(chest.starsRequired);
+              const ready = !claimed && totalStars >= chest.starsRequired;
+              return (
+                <button
+                  key={chest.starsRequired}
+                  type="button"
+                  className={`star-chest-pill ${claimed ? 'claimed' : ready ? 'ready' : ''}`}
+                  disabled={!ready}
+                  title={`${chest.title}: +${chest.rewardTrophies} Kupa ${chest.rewardAbilityLabel}`}
+                  onClick={() => onClaimStarChest(chest.starsRequired)}
+                >
+                  {claimed ? (
+                    <CheckTickIcon size={15} color="#16A34A" />
+                  ) : (
+                    <TreasureChestIcon size={17} />
+                  )}
+                  <span className="tabular-nums">{chest.starsRequired}★</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 3 Themed Worlds Selector */}
+          <div className="tab-bar" style={{ marginBottom: 10 }}>
+            {ADVENTURE_WORLDS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                className={`tab-btn ${selectedWorld === w.id ? 'active' : ''}`}
+                style={{ fontSize: 11.5, padding: '8px 6px' }}
+                onClick={() => setSelectedWorld(w.id)}
+              >
+                {w.shortTitle}
+              </button>
+            ))}
+          </div>
+
+          <div key={selectedWorld} className="level-grid tab-stage">
+            {worldLevels.map((lvl) => {
               const done = profile.completedLevels.includes(lvl.id);
               const unlocked = lvl.id <= highestUnlocked;
+              const stars = getLevelStars(profile, lvl.id);
               return (
                 <button
                   key={lvl.id}
@@ -181,29 +250,44 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   disabled={!unlocked}
                   onClick={() => onStartLevel(lvl.id)}
                 >
-                  <span style={{ fontSize: 16, fontWeight: 700 }}>
-                    {done ? (
-                      <CheckTickIcon size={17} color="#22C55E" />
-                    ) : unlocked ? (
-                      lvl.id
-                    ) : (
-                      <LockPadIcon size={15} color="#94A3B8" />
-                    )}
-                  </span>
+                  {lvl.maxMoves && (
+                    <span className="level-moves-chip tabular-nums">{lvl.maxMoves}H</span>
+                  )}
                   <span
                     className="tabular-nums"
                     style={{
+                      fontSize: 14.5,
+                      fontWeight: 700,
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 2,
-                      fontSize: 10,
-                      color: '#b45309',
-                      fontWeight: 800,
+                      gap: 3,
                     }}
                   >
-                    +{lvl.rewardTrophies}
-                    <TrophyArt size={11} />
+                    {!unlocked && <LockPadIcon size={12} color="#64748B" />}
+                    {lvl.id}
                   </span>
+                  {done ? (
+                    <span className="level-stars-row" aria-label={`${stars} yıldız`}>
+                      {[1, 2, 3].map((i) => (
+                        <StarRatingIcon key={i} size={10} filled={i <= stars} />
+                      ))}
+                    </span>
+                  ) : (
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 2,
+                        fontSize: 10,
+                        color: '#b45309',
+                        fontWeight: 800,
+                      }}
+                    >
+                      +{lvl.rewardTrophies}
+                      <TrophyArt size={11} />
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -226,9 +310,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </button>
 
           <button type="button" className="mode-tile-adventure" onClick={() => setShowLevels((v) => !v)}>
+            {hasReadyStarChest && <span className="mode-tile-alert-dot" aria-hidden="true" />}
             <AdventureMapIcon size={22} color="#FEF08A" />
             <div className="mode-tile-title">MACERA</div>
-            <div className="mode-tile-sub tabular-nums">Bölüm {highestUnlocked}/{ADVENTURE_LEVELS.length}</div>
+            <div className="mode-tile-sub tabular-nums">
+              Bölüm {highestUnlocked}/{ADVENTURE_LEVELS.length} • {totalStars}★
+            </div>
           </button>
         </div>
       </div>

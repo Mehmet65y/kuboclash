@@ -5,6 +5,20 @@ import { sound } from '../render/audio';
 import { evaluateAchievements, getCrownById } from '../systems/achievements';
 import { billing, BillingProviderMode } from '../systems/billing';
 import { ABILITY_CATALOG, loadProfile, normalizePlayerId, PlayerProfile, saveProfile } from '../systems/economy';
+import {
+  claimDailyAllQuestsChest,
+  claimDailyQuestReward,
+  claimLoginStreakReward,
+  DAILY_ALL_QUESTS_CHEST,
+  DailyGameplayEvent,
+  recordDailyGameplayEvent,
+} from '../systems/dailyQuests';
+import {
+  ADVENTURE_LEVELS,
+  claimAdventureStarChest,
+  getAdventureLevel,
+  getLevelStars,
+} from '../systems/levels';
 import { haptics } from '../systems/haptics';
 import { initMobilePlatform } from '../systems/mobilePlatform';
 import { LiveFriendInfo, multiplayer, RoomInvitePayload } from '../systems/multiplayer';
@@ -26,6 +40,7 @@ import {
   SwordsArt,
   TrophyArt,
 } from './GameIcons';
+import { DailyHubModal, DailyHubTab } from './DailyHubModal';
 import { HomeScreen } from './HomeScreen';
 import { LeaderboardScreen } from './LeaderboardScreen';
 import { PlayArena } from './PlayArena';
@@ -68,6 +83,8 @@ const MainGameApp: React.FC = () => {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileInitialTab, setProfileInitialTab] = useState<ProfileTab>('overview');
   const [rankModalOpen, setRankModalOpen] = useState(false);
+  const [dailyModalOpen, setDailyModalOpen] = useState(false);
+  const [dailyInitialTab, setDailyInitialTab] = useState<DailyHubTab>('quests');
   const [billingMode, setBillingMode] = useState<BillingProviderMode>(() => billing.getMode());
   const [billingBusy, setBillingBusy] = useState(false);
   const [remainingAds, setRemainingAds] = useState<number>(() => getRemainingRewardedAds());
@@ -226,7 +243,13 @@ const MainGameApp: React.FC = () => {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const theme = getThemeById(screen === 'theme_trial' && trialThemeId ? trialThemeId : profile.activeTheme);
+  const theme = getThemeById(
+    screen === 'theme_trial' && trialThemeId
+      ? trialThemeId
+      : screen === 'adventure'
+        ? getAdventureLevel(adventureLevelId).themeId
+        : profile.activeTheme
+  );
   const league = getLeagueForRating(profile.vsRating);
   const equippedCrown = getCrownById(profile.equippedCrown);
 
@@ -260,6 +283,10 @@ const MainGameApp: React.FC = () => {
   useEffect(() => {
     let cleanup = () => {};
     void initMobilePlatform(() => {
+      if (dailyModalOpen) {
+        setDailyModalOpen(false);
+        return;
+      }
       if (rankModalOpen) {
         setRankModalOpen(false);
         return;
@@ -279,7 +306,54 @@ const MainGameApp: React.FC = () => {
       cleanup = fn;
     });
     return () => cleanup();
-  }, [rankModalOpen, profileModalOpen, screen]);
+  }, [dailyModalOpen, rankModalOpen, profileModalOpen, screen]);
+
+  const handleSessionProgress = (ev: DailyGameplayEvent) => {
+    setProfile((prev) => {
+      const { nextProfile, newlyCompletedQuests } = recordDailyGameplayEvent(prev, ev);
+      if (newlyCompletedQuests.length > 0) {
+        showToast(`Günlük Görev Tamamlandı: ${newlyCompletedQuests[0].title}!`);
+      }
+      return nextProfile;
+    });
+  };
+
+  const handleClaimLoginStreak = () => {
+    setProfile((prev) => {
+      const claimed = claimLoginStreakReward(prev);
+      if (!claimed) return prev;
+      sound.playUnlock();
+      void haptics.medium();
+      const extra = claimed.reward.abilityLabel ? ` + ${claimed.reward.abilityLabel}` : '';
+      showToast(`${claimed.reward.label} Giriş Ödülü: +${claimed.reward.trophies} Kupa${extra}!`);
+      return claimed.nextProfile;
+    });
+  };
+
+  const handleClaimDailyQuest = (questId: string) => {
+    setProfile((prev) => {
+      const claimed = claimDailyQuestReward(prev, questId);
+      if (!claimed) return prev;
+      sound.playUnlock();
+      void haptics.medium();
+      const extra = claimed.quest.rewardAbilityLabel ? ` ${claimed.quest.rewardAbilityLabel}` : '';
+      showToast(`${claimed.quest.title}: +${claimed.quest.rewardTrophies} Kupa${extra}!`);
+      return claimed.nextProfile;
+    });
+  };
+
+  const handleClaimDailyAllQuestsChest = () => {
+    setProfile((prev) => {
+      const claimed = claimDailyAllQuestsChest(prev);
+      if (!claimed) return prev;
+      sound.playNewRecord();
+      void haptics.heavy();
+      showToast(
+        `Günlük Büyük Sandık Açıldı: +${DAILY_ALL_QUESTS_CHEST.trophies} Kupa + ${DAILY_ALL_QUESTS_CHEST.abilityLabel}!`
+      );
+      return claimed.nextProfile;
+    });
+  };
 
   const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile, checkAch = false) => {
     setProfile((prev) => {
@@ -319,19 +393,39 @@ const MainGameApp: React.FC = () => {
     );
   };
 
-  const handleAdventureWin = (levelId: number, rewardTrophies: number) => {
+  const handleAdventureWin = (levelId: number, rewardTrophies: number, stars: 1 | 2 | 3) => {
     updateProfile(
       (prev) => {
         const alreadyDone = prev.completedLevels.includes(levelId);
-        const payout = alreadyDone ? 2 : rewardTrophies;
+        const prevStars = getLevelStars(prev, levelId);
+        const starBonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
+        const improvedStars = Math.max(0, stars - prevStars);
+        const payout = alreadyDone ? Math.max(2, improvedStars * 5) : rewardTrophies + starBonus;
         return {
           ...prev,
           trophies: prev.trophies + payout,
           completedLevels: alreadyDone ? prev.completedLevels : [...prev.completedLevels, levelId],
+          adventureStars: {
+            ...(prev.adventureStars ?? {}),
+            [levelId]: Math.max(prevStars, stars),
+          },
         };
       },
       true
     );
+  };
+
+  const handleClaimStarChest = (starsRequired: number) => {
+    setProfile((prev) => {
+      const claimed = claimAdventureStarChest(prev, starsRequired);
+      if (!claimed) return prev;
+      sound.playNewRecord();
+      void haptics.heavy();
+      showToast(
+        `${claimed.chest.title}: +${claimed.chest.rewardTrophies} Kupa ${claimed.chest.rewardAbilityLabel}!`
+      );
+      return claimed.nextProfile;
+    });
   };
 
   const handleVsFinish = (
@@ -837,6 +931,12 @@ const MainGameApp: React.FC = () => {
                     setShopTab('themes');
                     setScreen('shop');
                   }}
+                  onOpenDailyHub={() => {
+                    sound.playClick();
+                    setDailyInitialTab('quests');
+                    setDailyModalOpen(true);
+                  }}
+                  onClaimStarChest={handleClaimStarChest}
                 />
               )}
 
@@ -960,6 +1060,11 @@ const MainGameApp: React.FC = () => {
                 onClassicFinish={handleClassicFinish}
                 onAdventureWin={handleAdventureWin}
                 onVsFinish={handleVsFinish}
+                onSessionProgress={handleSessionProgress}
+                onCompleteTutorial={() =>
+                  updateProfile((prev) => ({ ...prev, tutorialCompleted: true }))
+                }
+                onShowToast={showToast}
                 onNextLevel={(nextId) => setAdventureLevelId(nextId)}
               />
             </div>
@@ -1018,6 +1123,33 @@ const MainGameApp: React.FC = () => {
               <span className="nav-label">Mağaza</span>
             </button>
           </nav>
+        )}
+
+        {dailyModalOpen && (
+          <DailyHubModal
+            profile={profile}
+            initialTab={dailyInitialTab}
+            onClose={() => setDailyModalOpen(false)}
+            onClaimStreak={handleClaimLoginStreak}
+            onClaimQuest={handleClaimDailyQuest}
+            onClaimDailyChest={handleClaimDailyAllQuestsChest}
+            onJumpToAction={(target) => {
+              sound.playClick();
+              setDailyModalOpen(false);
+              if (target === 'classic') {
+                setScreen('classic');
+              } else if (target === 'vs') {
+                setScreen('vs_lobby');
+              } else {
+                const nextLvl = Math.min(
+                  ADVENTURE_LEVELS.length,
+                  Math.max(1, ...profile.completedLevels.map((n) => n + 1))
+                );
+                setAdventureLevelId(nextLvl);
+                setScreen('adventure');
+              }
+            }}
+          />
         )}
 
         {rankModalOpen && (

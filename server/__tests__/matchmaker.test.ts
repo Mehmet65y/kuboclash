@@ -141,4 +141,49 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
+
+  it('relays live 1v1 emotes with anti-spam rate limit and coordinates instant rematch', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-emote-'));
+    const lb = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+    const mm = new Matchmaker(lb, path.join(tmpDir, 'players.json'));
+
+    const wsA = new MockSocket();
+    const wsB = new MockSocket();
+    const sessA = mm.registerSocket(wsA as unknown as WebSocket);
+    const sessB = mm.registerSocket(wsB as unknown as WebSocket);
+
+    mm.handleMessage(sessA, JSON.stringify({ type: 'hello', playerId: 'KC-EMO111', username: 'Kaan', vsRating: 520 }));
+    mm.handleMessage(sessB, JSON.stringify({ type: 'hello', playerId: 'KC-EMO222', username: 'Zeynep', vsRating: 540 }));
+
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+
+    const matchFound = [...wsA.sent].reverse().find((m) => m.type === 'vs:match_found') as { matchId: string };
+    expect(matchFound?.matchId).toBeTruthy();
+
+    // A sends 'fire' emote + immediate spam -> B receives only 1 emote
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:emote', emoteId: 'fire' }));
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:emote', emoteId: 'gg' }));
+    const emotesOnB = wsB.sent.filter((m) => m.type === 'vs:opponent_emote');
+    expect(emotesOnB.length).toBe(1);
+    expect(emotesOnB[0].emoteId).toBe('fire');
+
+    // Finish match
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:progress', score: 1000, eliminated: false, linesCleared: 3 }));
+    const lastProgressOnB = [...wsB.sent].reverse().find((m) => m.type === 'vs:opponent_progress') as { linesCleared?: number };
+    expect(lastProgressOnB?.linesCleared).toBe(3);
+
+    // A requests rematch -> B gets vs:rematch_offered -> B accepts -> both receive fresh vs:match_found
+    mm.handleMessage(sessA, JSON.stringify({ type: 'vs:rematch_request', matchId: matchFound.matchId }));
+    const offeredOnB = [...wsB.sent].reverse().find((m) => m.type === 'vs:rematch_offered') as { matchId: string; fromName: string };
+    expect(offeredOnB?.matchId).toBe(matchFound.matchId);
+    expect(offeredOnB?.fromName).toBe('Kaan');
+
+    mm.handleMessage(sessB, JSON.stringify({ type: 'vs:rematch_request', matchId: matchFound.matchId }));
+    const rematchA = [...wsA.sent].reverse().find((m) => m.type === 'vs:match_found') as { matchId: string };
+    expect(rematchA?.matchId).toBeTruthy();
+    expect(rematchA.matchId).not.toBe(matchFound.matchId);
+
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
 });

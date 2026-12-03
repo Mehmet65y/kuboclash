@@ -28,32 +28,50 @@ import { BoardCanvas, BoardEffectEvent } from '../render/BoardCanvas';
 import { fitPieceCellSize, PieceMini } from '../render/PieceMini';
 import { PlayerProfile } from '../systems/economy';
 import { haptics } from '../systems/haptics';
-import { AdventureLevel, getAdventureLevel } from '../systems/levels';
+import {
+  ADVENTURE_LEVELS,
+  AdventureLevel,
+  calculateAdventureStars,
+  getAdventureLevel,
+} from '../systems/levels';
 import { multiplayer } from '../systems/multiplayer';
+import { shareOrDownloadScoreCard } from '../systems/shareScoreCard';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
-import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
+import {
+  getMmrOptionById,
+  getVsEmoteById,
+  getVsTierById,
+  VS_EMOTES,
+  VsEmoteId,
+  VsMatchConfig,
+} from '../systems/vsModes';
 import { GameButton, RankTagPill, StudioModalHeader } from './components/StudioUI';
 import {
   AbilityIconArt,
   ArrowBackIcon,
   CrownArt,
   CrownTierIcon,
+  EmoteBubbleToggleIcon,
   FilmRewardIcon,
   FlameStreakIcon,
+  HandGuideIcon,
   LeagueShieldArt,
   MusicNoteIcon,
   PauseBarsIcon,
   PlayArrowIcon,
   RefreshTrayIcon,
+  ShareNodesIcon,
   ShieldProtectIcon,
   SoundOffIcon,
   SoundOnIcon,
   SparkleMagicIcon,
+  StarRatingIcon,
   SwordsArt,
   TimerClockIcon,
   TrophyArt,
   VibrateIcon,
+  VsEmoteArt,
 } from './GameIcons';
 
 interface PlayArenaProps {
@@ -72,11 +90,20 @@ interface PlayArenaProps {
   onSpendTrophiesForRevive?: (cost: number) => boolean;
   onWatchReviveAd?: () => Promise<boolean>;
   onClassicFinish: (score: number, earnedTrophies: number) => void;
-  onAdventureWin: (levelId: number, rewardTrophies: number) => void;
+  onAdventureWin: (levelId: number, rewardTrophies: number, stars: 1 | 2 | 3) => void;
   onVsFinish: (
     reward: VsRewardResult,
     meta: { targetScore: number; maxSpeedMultiplier: number; remainingSeconds: number; totalSeconds: number }
   ) => void;
+  onSessionProgress?: (ev: {
+    mode: 'classic' | 'adventure' | 'vs';
+    score: number;
+    linesCleared: number;
+    maxStreak: number;
+    won?: boolean;
+  }) => void;
+  onCompleteTutorial?: () => void;
+  onShowToast?: (msg: string) => void;
   onNextLevel?: (nextLevelId: number) => void;
 }
 
@@ -106,6 +133,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   onClassicFinish,
   onAdventureWin,
   onVsFinish,
+  onSessionProgress,
+  onCompleteTutorial,
+  onShowToast,
   onNextLevel,
 }) => {
   const activeVsTier = vsConfig?.tier ?? getVsTierById('standard_1500');
@@ -114,9 +144,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const vsTargetScore = activeVsTier.targetScore;
   const isTrialMode = Boolean(trialThemeId);
 
-  const theme = getThemeById(trialThemeId ?? profile.activeTheme);
-  const skin = getBlockSkinById(profile.activeBlockSkin);
   const level: AdventureLevel | null = mode === 'adventure' ? getAdventureLevel(levelId) : null;
+  const theme = getThemeById(
+    trialThemeId ?? (mode === 'adventure' && level ? level.themeId : profile.activeTheme)
+  );
+  const skin = getBlockSkinById(profile.activeBlockSkin);
 
   const boardRef = useRef<HTMLCanvasElement | null>(null);
   const traySlotsRef = useRef<HTMLDivElement | null>(null);
@@ -153,6 +185,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const gainTimerRef = useRef<number | null>(null);
   const [linesTotal, setLinesTotal] = useState(0);
   const [iceBrokenTotal, setIceBrokenTotal] = useState(0);
+  const [movesUsed, setMovesUsed] = useState(0);
+  const [tutorialStep, setTutorialStep] = useState<0 | 1 | 2>(() =>
+    mode === 'classic' && !trialThemeId && !profile.tutorialCompleted ? 1 : 0
+  );
+  const [shareBusy, setShareBusy] = useState(false);
 
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hoverCoord, setHoverCoord] = useState<Coord | null>(null);
@@ -179,6 +216,27 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [vsRescuesLeft, setVsRescuesLeft] = useState(1);
   const [vsEliminated, setVsEliminated] = useState(false);
   const [vsRescueBanner, setVsRescueBanner] = useState<string | null>(null);
+  const liveMatchIdRef = useRef<string | null>(vsConfig?.liveMatch?.matchId ?? null);
+  const [emotesMuted, setEmotesMuted] = useState<boolean>(false);
+  const emotesMutedRef = useRef(false);
+  emotesMutedRef.current = emotesMuted;
+  const [emoteCooldown, setEmoteCooldown] = useState<boolean>(false);
+  const emoteCooldownTimerRef = useRef<number | null>(null);
+  const [selfEmoteBubble, setSelfEmoteBubble] = useState<{ id: number; emoteId: VsEmoteId } | null>(null);
+  const [oppEmoteBubble, setOppEmoteBubble] = useState<{ id: number; emoteId: VsEmoteId } | null>(null);
+  const selfEmoteTimerRef = useRef<number | null>(null);
+  const oppEmoteTimerRef = useRef<number | null>(null);
+  const [oppRadarAlert, setOppRadarAlert] = useState<{
+    id: number;
+    label: string;
+    kind: 'combo' | 'rescue' | 'danger';
+  } | null>(null);
+  const oppRadarTimerRef = useRef<number | null>(null);
+  const oppDangerAlertedRef = useRef(false);
+  const [rematchState, setRematchState] = useState<'idle' | 'waiting' | 'offered' | 'declined'>('idle');
+  const [rematchFromName, setRematchFromName] = useState<string>('Rakip');
+  const [rematchMessage, setRematchMessage] = useState<string | null>(null);
+  const rematchBotTimerRef = useRef<number | null>(null);
   const [pauseOpen, setPauseOpen] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(() => haptics.enabled);
   const [trayBatchSeq, setTrayBatchSeq] = useState(1);
@@ -193,12 +251,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [endState, setEndState] = useState<
     | null
     | { kind: 'classic_over'; earnedTrophies: number; isNewRecord: boolean }
-    | { kind: 'adventure_win'; earnedTrophies: number }
-    | { kind: 'adventure_lose' }
+    | { kind: 'adventure_win'; earnedTrophies: number; stars: 1 | 2 | 3 }
+    | { kind: 'adventure_lose'; outOfMoves?: boolean }
   >(null);
 
   const scoreRef = useRef(score);
   scoreRef.current = score;
+  const linesTotalRef = useRef(0);
+  const maxStreakRef = useRef(0);
+  const sessionReportedRef = useRef(false);
   const oppScoreRef = useRef(oppScore);
   oppScoreRef.current = oppScore;
   const vsRemainingRef = useRef(vsRemaining);
@@ -250,98 +311,133 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     return () => clearTimeout(t);
   }, [vsRescueBanner]);
 
-  const initSession = useCallback((forceFreshQueue = false) => {
-    vsFinishedRef.current = false;
-    vsRescuesLeftRef.current = 1;
-    previousBestRef.current = profile.bestClassicScore;
-    setVsRescuesLeft(1);
-    setVsEliminated(false);
-    setVsRescueBanner(null);
-    setPauseOpen(false);
-    setClassicRevivesLeft(1);
-    setClassicRevivePrompt(false);
-    setReviveBusy(false);
-    setRecordLivePassed(false);
-    setRecordBannerVisible(false);
-    recordCelebratedRef.current = false;
-    setTrayBatchSeq((n) => n + 1);
-    setEndState(null);
-    setVsResult(null);
-    setActiveAbility(null);
-    setHoldPiece(null);
-    setScore(0);
-    setStreak(0);
-    setStreakGraceUsed(0);
-    setPhaseBanner(null);
-    setLastMoveGain(null);
-    setLinesTotal(0);
-    setIceBrokenTotal(0);
-    setDrag(null);
-    setHoverCoord(null);
+  const showOppEmote = useCallback((emoteId: VsEmoteId) => {
+    if (emotesMutedRef.current) return;
+    if (oppEmoteTimerRef.current) window.clearTimeout(oppEmoteTimerRef.current);
+    setOppEmoteBubble({ id: Date.now() + Math.random(), emoteId });
+    sound.playClick();
+    oppEmoteTimerRef.current = window.setTimeout(() => setOppEmoteBubble(null), 2200);
+  }, []);
 
-    if (mode === 'vs') {
-      const live = forceFreshQueue ? undefined : vsConfig?.liveMatch;
-      const resolvedRoomMode: VsRoomMode = forceFreshQueue
-        ? 'ranked'
-        : (vsConfig?.roomMode ?? (vsConfig?.roomCode ? 'public_room' : 'ranked'));
-      activeRoomModeRef.current = resolvedRoomMode;
-      setActiveRoomMode(resolvedRoomMode);
-      vsBotRoomRef.current = Boolean(!forceFreshQueue && vsConfig?.forcedOpponentName && !live);
-      const seed = live
-        ? live.seed
-        : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+  const triggerRadarAlert = useCallback((label: string, kind: 'combo' | 'rescue' | 'danger') => {
+    if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
+    setOppRadarAlert({ id: Date.now() + Math.random(), label, kind });
+    oppRadarTimerRef.current = window.setTimeout(() => setOppRadarAlert(null), 1500);
+  }, []);
 
-      const opp: VsOpponentProfile = live
-        ? {
-            name: live.opponentName,
-            countryFlag: live.opponentCountry === 'TR' ? '🇹🇷' : '🌍',
-            rating: live.opponentRating,
-            leagueBadge: getLeagueForRating(live.opponentRating).badge,
-            equippedCrown: live.opponentCrown,
-            moveIntervalMs: 0,
-          }
-        : matchOpponentForRating(vsRatingRef.current, {
-            mmrFilter: activeMmrFilter,
-            forcedName: forceFreshQueue ? undefined : vsConfig?.forcedOpponentName,
-            forcedRating: forceFreshQueue ? undefined : vsConfig?.forcedOpponentRating,
-          });
+  const initSession = useCallback(
+    (options: boolean | { rematchSameOpponent?: VsOpponentProfile } = false) => {
+      const forceFreshQueue = options === true;
+      const rematchOpp = typeof options === 'object' ? options.rematchSameOpponent : undefined;
+      vsFinishedRef.current = false;
+      sessionReportedRef.current = false;
+      linesTotalRef.current = 0;
+      maxStreakRef.current = 0;
+      vsRescuesLeftRef.current = 1;
+      oppDangerAlertedRef.current = false;
+      previousBestRef.current = profile.bestClassicScore;
+      setVsRescuesLeft(1);
+      setVsEliminated(false);
+      setVsRescueBanner(null);
+      setSelfEmoteBubble(null);
+      setOppEmoteBubble(null);
+      setOppRadarAlert(null);
+      setRematchState('idle');
+      setRematchMessage(null);
+      setPauseOpen(false);
+      setClassicRevivesLeft(1);
+      setClassicRevivePrompt(false);
+      setReviveBusy(false);
+      setRecordLivePassed(false);
+      setRecordBannerVisible(false);
+      recordCelebratedRef.current = false;
+      setTrayBatchSeq((n) => n + 1);
+      setEndState(null);
+      setVsResult(null);
+      setActiveAbility(null);
+      setHoldPiece(null);
+      setScore(0);
+      setStreak(0);
+      setStreakGraceUsed(0);
+      setPhaseBanner(null);
+      setLastMoveGain(null);
+      setLinesTotal(0);
+      setIceBrokenTotal(0);
+      setMovesUsed(0);
+      setDrag(null);
+      setHoverCoord(null);
 
-      setIsLiveHumanMatch(Boolean(live));
-      setVsOpponent(opp);
-      setVsRemaining(vsTotalSeconds);
-      setOppScore(0);
-      setOppStuck(false);
+      if (mode === 'vs') {
+        const live = forceFreshQueue || rematchOpp ? undefined : vsConfig?.liveMatch;
+        liveMatchIdRef.current = live ? live.matchId : null;
+        const resolvedRoomMode: VsRoomMode = forceFreshQueue
+          ? 'ranked'
+          : rematchOpp
+            ? activeRoomModeRef.current
+            : (vsConfig?.roomMode ?? (vsConfig?.roomCode ? 'public_room' : 'ranked'));
+        activeRoomModeRef.current = resolvedRoomMode;
+        setActiveRoomMode(resolvedRoomMode);
+        vsBotRoomRef.current = Boolean(
+          rematchOpp || (!forceFreshQueue && vsConfig?.forcedOpponentName && !live)
+        );
+        const seed = live
+          ? live.seed
+          : (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
 
-      const initialGrid = createEmptyGrid();
-      const playerRng = createRng(seed);
-      rngRef.current = playerRng;
-      const firstTray = generateTray(initialGrid, playerRng, { strictSeeded: true, allowSpecials: false });
+        const opp: VsOpponentProfile = live
+          ? {
+              name: live.opponentName,
+              countryFlag: live.opponentCountry === 'TR' ? '🇹🇷' : '🌍',
+              rating: live.opponentRating,
+              leagueBadge: getLeagueForRating(live.opponentRating).badge,
+              equippedCrown: live.opponentCrown,
+              moveIntervalMs: 0,
+            }
+          : rematchOpp ??
+            matchOpponentForRating(vsRatingRef.current, {
+              mmrFilter: activeMmrFilter,
+              forcedName: forceFreshQueue ? undefined : vsConfig?.forcedOpponentName,
+              forcedRating: forceFreshQueue ? undefined : vsConfig?.forcedOpponentRating,
+            });
 
-      if (live) {
-        botRef.current = null;
-        setOppGrid(createEmptyGrid());
-      } else {
-        botRef.current = new VsBotRunner(seed);
-        setOppGrid(botRef.current.grid);
+        setIsLiveHumanMatch(Boolean(live));
+        setVsOpponent(opp);
+        setVsRemaining(vsTotalSeconds);
+        setOppScore(0);
+        setOppStuck(false);
+
+        const initialGrid = createEmptyGrid();
+        const playerRng = createRng(seed);
+        rngRef.current = playerRng;
+        const firstTray = generateTray(initialGrid, playerRng, { strictSeeded: true, allowSpecials: false });
+
+        if (live) {
+          botRef.current = null;
+          setOppGrid(createEmptyGrid());
+        } else {
+          botRef.current = new VsBotRunner(seed);
+          setOppGrid(botRef.current.grid);
+        }
+        setGrid(initialGrid);
+        setTray(firstTray);
+        setVsStage('matching');
+        return;
       }
+
+      const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+      const rng = createRng(seed);
+      rngRef.current = rng;
+      const initialGrid = level ? level.buildInitialGrid() : createEmptyGrid();
+      const firstTray = generateTray(initialGrid, rng, {
+        allowSpecials: level ? level.allowSpecials : false,
+        specialChance: 0.16,
+      });
       setGrid(initialGrid);
       setTray(firstTray);
-      setVsStage('matching');
-      return;
-    }
-
-    const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-    const rng = createRng(seed);
-    rngRef.current = rng;
-    const initialGrid = level ? level.buildInitialGrid() : createEmptyGrid();
-    const firstTray = generateTray(initialGrid, rng, {
-      allowSpecials: level ? level.allowSpecials : false,
-      specialChance: 0.16,
-    });
-    setGrid(initialGrid);
-    setTray(firstTray);
-    setVsStage('playing');
-  }, [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds]);
+      setVsStage('playing');
+    },
+    [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds]
+  );
 
   // Run only once per PlayArena mount (App.tsx keys PlayArena by mode/level/room)
   // so finishing a VS match and updating profile.vsRating NEVER auto-restarts a new match!
@@ -370,6 +466,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const unsub = multiplayer.subscribe((ev) => {
       if (ev.type === 'vs:match_found' && !matchedLive) {
         matchedLive = true;
+        liveMatchIdRef.current = ev.matchId;
         setIsLiveHumanMatch(true);
         botRef.current = null;
         setVsOpponent({
@@ -377,6 +474,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           countryFlag: ev.opponent.country === 'TR' ? '🇹🇷' : '🌍',
           rating: ev.opponent.vsRating,
           leagueBadge: getLeagueForRating(ev.opponent.vsRating).badge,
+          equippedCrown: ev.opponent.equippedCrown,
           moveIntervalMs: 0,
         });
         const initialGrid = createEmptyGrid();
@@ -408,6 +506,21 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     };
   }, [mode, vsStage, vsConfig?.liveMatch, activeVsTier.id, activeMmrFilter.id]);
 
+  const reportSessionOnce = useCallback(
+    (modeKey: 'classic' | 'adventure' | 'vs', finalScore: number, won?: boolean) => {
+      if (isTrialMode || sessionReportedRef.current) return;
+      sessionReportedRef.current = true;
+      onSessionProgress?.({
+        mode: modeKey,
+        score: finalScore,
+        linesCleared: linesTotalRef.current,
+        maxStreak: maxStreakRef.current,
+        won,
+      });
+    },
+    [isTrialMode, onSessionProgress]
+  );
+
   const finishVsMatch = useCallback(
     (won: boolean, draw: boolean, remainingOverride?: number) => {
       if (vsFinishedRef.current) return;
@@ -435,6 +548,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setVsResult(reward);
       if (won) sound.playWin();
       else sound.playLose();
+      reportSessionOnce('vs', scoreRef.current, won);
       onVsFinish(reward, {
         targetScore: vsTargetScore,
         maxSpeedMultiplier: activeVsTier.maxSpeedMultiplier,
@@ -442,7 +556,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         totalSeconds: vsTotalSeconds,
       });
     },
-    [onVsFinish, vsTargetScore, vsTotalSeconds, activeVsTier, activeMmrFilter, profile.vsRating, profile.vsLossStreak]
+    [onVsFinish, reportSessionOnce, vsTargetScore, vsTotalSeconds, activeVsTier, activeMmrFilter, profile.vsRating, profile.vsLossStreak]
   );
 
   useEffect(() => {
@@ -469,19 +583,32 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (isLiveHumanMatch) {
       const unsub = multiplayer.subscribe((ev) => {
         if (ev.type === 'vs:opponent_progress') {
+          const prevOpp = oppScoreRef.current;
           setOppScore(ev.score);
           setOppStuck(ev.eliminated);
           if (ev.board) {
             const decoded = decodeMiniBoard(ev.board);
             if (decoded) setOppGrid(decoded);
           }
+          if (ev.rescued) {
+            triggerRadarAlert('KURTARMA!', 'rescue');
+          } else if ((ev.linesCleared ?? 0) >= 2 || ev.score - prevOpp >= 120) {
+            triggerRadarAlert('KOMBO!', 'combo');
+          } else if (ev.score >= vsTargetScore * 0.8 && !oppDangerAlertedRef.current) {
+            oppDangerAlertedRef.current = true;
+            triggerRadarAlert('SON DÜZLÜK!', 'danger');
+          }
+        } else if (ev.type === 'vs:opponent_emote') {
+          showOppEmote(ev.emoteId);
         } else if (ev.type === 'vs:result' && !vsFinishedRef.current) {
           vsFinishedRef.current = true;
+          liveMatchIdRef.current = ev.matchId;
           setOppScore(ev.opponentScore);
           setVsStage('finished');
           setVsResult(ev.reward);
           if (ev.reward.won) sound.playWin();
           else sound.playLose();
+          reportSessionOnce('vs', scoreRef.current, ev.reward.won);
           onVsFinish(ev.reward, {
             targetScore: vsTargetScore,
             maxSpeedMultiplier: activeVsTier.maxSpeedMultiplier,
@@ -498,10 +625,22 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
     const botInterval = window.setInterval(() => {
       if (!botRef.current || vsFinishedRef.current) return;
+      const prevOpp = oppScoreRef.current;
       const stepRes = botRef.current.step();
       setOppScore(stepRes.score);
       setOppGrid(stepRes.grid);
       setOppStuck(stepRes.stuck);
+      if (stepRes.rescued) {
+        triggerRadarAlert('KURTARMA!', 'rescue');
+      } else if (stepRes.linesCleared >= 2 || stepRes.score - prevOpp >= 120) {
+        triggerRadarAlert('KOMBO!', 'combo');
+        if (Math.random() < 0.42) {
+          showOppEmote('fire');
+        }
+      } else if (stepRes.score >= vsTargetScore * 0.8 && !oppDangerAlertedRef.current) {
+        oppDangerAlertedRef.current = true;
+        triggerRadarAlert('SON DÜZLÜK!', 'danger');
+      }
       if (stepRes.score >= vsTargetScore) {
         finishVsMatch(false, false, vsRemainingRef.current);
       }
@@ -522,7 +661,93 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     onVsFinish,
     activeVsTier.maxSpeedMultiplier,
     vsTotalSeconds,
+    showOppEmote,
+    triggerRadarAlert,
   ]);
+
+  useEffect(() => {
+    if (mode !== 'vs' || vsStage !== 'finished' || !isLiveHumanMatch) return;
+    const unsub = multiplayer.subscribe((ev) => {
+      if (ev.type === 'vs:rematch_offered' && (!liveMatchIdRef.current || ev.matchId === liveMatchIdRef.current)) {
+        setRematchFromName(ev.fromName);
+        setRematchState('offered');
+        sound.playClick();
+      } else if (ev.type === 'vs:rematch_declined' && (!liveMatchIdRef.current || ev.matchId === liveMatchIdRef.current)) {
+        setRematchState('declined');
+        setRematchMessage(ev.message);
+      }
+    });
+    return () => unsub();
+  }, [mode, vsStage, isLiveHumanMatch]);
+
+  useEffect(() => {
+    return () => {
+      if (emoteCooldownTimerRef.current) window.clearTimeout(emoteCooldownTimerRef.current);
+      if (selfEmoteTimerRef.current) window.clearTimeout(selfEmoteTimerRef.current);
+      if (oppEmoteTimerRef.current) window.clearTimeout(oppEmoteTimerRef.current);
+      if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
+      if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
+    };
+  }, []);
+
+  const handleSendEmote = useCallback(
+    (emoteId: VsEmoteId) => {
+      if (emoteCooldown || vsStage !== 'playing') return;
+      setEmoteCooldown(true);
+      if (emoteCooldownTimerRef.current) window.clearTimeout(emoteCooldownTimerRef.current);
+      emoteCooldownTimerRef.current = window.setTimeout(() => setEmoteCooldown(false), 2000);
+
+      if (selfEmoteTimerRef.current) window.clearTimeout(selfEmoteTimerRef.current);
+      setSelfEmoteBubble({ id: Date.now() + Math.random(), emoteId });
+      selfEmoteTimerRef.current = window.setTimeout(() => setSelfEmoteBubble(null), 2200);
+
+      sound.playClick();
+      void haptics.light();
+
+      if (isLiveHumanRef.current) {
+        multiplayer.sendEmote(emoteId);
+      } else if (!emotesMutedRef.current) {
+        if (emoteId === 'gg') {
+          window.setTimeout(() => showOppEmote('gg'), 620);
+        } else if (Math.random() < 0.36) {
+          window.setTimeout(() => showOppEmote(emoteId === 'fire' ? 'applause' : 'fire'), 740);
+        }
+      }
+    },
+    [emoteCooldown, vsStage, showOppEmote]
+  );
+
+  const handleRequestRematch = useCallback(() => {
+    if (!vsOpponent || rematchState === 'waiting' || rematchState === 'declined') return;
+    sound.playClick();
+    void haptics.medium();
+
+    if (isLiveHumanRef.current) {
+      if (!liveMatchIdRef.current) {
+        setRematchState('declined');
+        setRematchMessage('Rövanş oturumu bulunamadı.');
+        return;
+      }
+      setRematchState('waiting');
+      multiplayer.requestRematch(liveMatchIdRef.current);
+      return;
+    }
+
+    setRematchState('waiting');
+    if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
+    rematchBotTimerRef.current = window.setTimeout(() => {
+      const nextBotRating = Math.max(
+        50,
+        vsOpponent.rating + (vsResult?.won ? -10 : 12)
+      );
+      const nextOpponent: VsOpponentProfile = {
+        ...vsOpponent,
+        rating: nextBotRating,
+        leagueBadge: getLeagueForRating(nextBotRating).badge,
+      };
+      initSession({ rematchSameOpponent: nextOpponent });
+    }, 560);
+  }, [vsOpponent, rematchState, vsResult, initSession]);
 
   const getDropCoord = useCallback((piece: Piece, clientX: number, clientY: number, isTouch: boolean): Coord | null => {
     const canvas = boardRef.current;
@@ -550,7 +775,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   }, [drag, hoverCoord, grid]);
 
   const checkAdventureVictory = useCallback(
-    (newScore: number, newLines: number, newIceBroken: number, nextGrid: Grid): boolean => {
+    (newScore: number, newLines: number, newIceBroken: number, nextGrid: Grid, usedMoves: number): boolean => {
       if (mode !== 'adventure' || !level) return false;
       const scoreMet = newScore >= level.targetScore;
       const linesMet = newLines >= level.targetLines;
@@ -559,14 +784,18 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         newIceBroken >= level.targetIceBreak ||
         countRemainingIce(nextGrid) === 0;
       if (scoreMet && linesMet && iceMet) {
+        const stars = calculateAdventureStars(level, newScore, usedMoves);
+        const bonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
+        const totalReward = level.rewardTrophies + bonus;
         sound.playWin();
-        setEndState({ kind: 'adventure_win', earnedTrophies: level.rewardTrophies });
-        onAdventureWin(level.id, level.rewardTrophies);
+        setEndState({ kind: 'adventure_win', earnedTrophies: totalReward, stars });
+        reportSessionOnce('adventure', newScore, true);
+        onAdventureWin(level.id, level.rewardTrophies, stars);
         return true;
       }
       return false;
     },
-    [mode, level, onAdventureWin]
+    [mode, level, onAdventureWin, reportSessionOnce]
   );
 
   const commitPlacement = useCallback(
@@ -591,6 +820,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       const nextScore = score + breakdown.total;
       const nextLines = linesTotal + linesCleared;
       const nextIceBroken = iceBrokenTotal + resolved.iceBroken;
+      const nextMoves = movesUsed + 1;
+      linesTotalRef.current = nextLines;
+      maxStreakRef.current = Math.max(maxStreakRef.current, breakdown.newStreak);
 
       setGrid(resolved.nextGrid);
       setScore(nextScore);
@@ -598,6 +830,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setStreakGraceUsed(breakdown.newGraceUsed);
       setLinesTotal(nextLines);
       setIceBrokenTotal(nextIceBroken);
+      setMovesUsed(nextMoves);
+
+      if (tutorialStep === 1) {
+        setTutorialStep(2);
+      } else if (tutorialStep === 2 && (linesCleared > 0 || nextMoves >= 3)) {
+        setTutorialStep(0);
+        onCompleteTutorial?.();
+      }
 
       const nextVisual = getStreakTierVisual(breakdown.newStreak);
       const crossedPhase = linesCleared > 0 && nextVisual.tier > prevPhase && nextVisual.tier >= 2;
@@ -736,9 +976,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       if (mode === 'vs') {
         const boardSnap = encodeMiniBoard(resolved.nextGrid);
+        if (!isLiveHumanRef.current && linesCleared >= 3 && Math.random() < 0.55) {
+          window.setTimeout(() => showOppEmote(linesCleared >= 4 ? 'sweat' : 'applause'), 560);
+        }
         if (nextScore >= vsTargetScore) {
           if (isLiveHumanRef.current) {
-            multiplayer.sendProgress(nextScore, false, false, boardSnap);
+            multiplayer.sendProgress(nextScore, false, false, boardSnap, linesCleared);
           } else {
             finishVsMatch(true, false, vsRemainingRef.current);
           }
@@ -766,14 +1009,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           haptics.heavy();
           setVsRescueBanner(`Acil Kurtarma! Tahta temizlendi (-${VS_RESCUE_SCORE_PENALTY} Puan • Son Şans)`);
           if (isLiveHumanRef.current) {
-            multiplayer.sendProgress(rescuedScore, false, true, encodeMiniBoard(cleanGrid));
+            multiplayer.sendProgress(rescuedScore, false, true, encodeMiniBoard(cleanGrid), 0);
           }
           return true;
         }
 
         // 2nd Deadlock: Knockout!
         if (isLiveHumanRef.current) {
-          multiplayer.sendProgress(nextScore, stuck, false, boardSnap);
+          multiplayer.sendProgress(nextScore, stuck, false, boardSnap, linesCleared);
           if (stuck) {
             sound.playLose();
             haptics.heavy();
@@ -800,7 +1043,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         return true;
       }
 
-      if (checkAdventureVictory(nextScore, nextLines, nextIceBroken, resolved.nextGrid)) {
+      if (checkAdventureVictory(nextScore, nextLines, nextIceBroken, resolved.nextGrid, nextMoves)) {
+        return true;
+      }
+
+      if (mode === 'adventure' && level?.maxMoves && nextMoves >= level.maxMoves) {
+        sound.playLose();
+        effectSeqRef.current += 1;
+        setEffectEvent({
+          id: effectSeqRef.current,
+          clearedCoords: [],
+          bombExplosions: [],
+          prismChains: [],
+          shake: true,
+          gameOver: true,
+        });
+        reportSessionOnce('adventure', nextScore, false);
+        setEndState({ kind: 'adventure_lose', outOfMoves: true });
         return true;
       }
 
@@ -829,6 +1088,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             const earnedTrophies = calculateClassicTrophies(nextScore);
             const isNewRecord = nextScore > previousBestRef.current && nextScore > 0;
             setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+            reportSessionOnce('classic', nextScore);
             onClassicFinish(nextScore, earnedTrophies);
           }
         } else {
@@ -842,6 +1102,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             shake: true,
             gameOver: true,
           });
+          reportSessionOnce('adventure', nextScore, false);
           setEndState({ kind: 'adventure_lose' });
         }
       }
@@ -855,6 +1116,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       score,
       linesTotal,
       iceBrokenTotal,
+      movesUsed,
       theme.accentSecondary,
       skin.id,
       tray,
@@ -866,7 +1128,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       finishVsMatch,
       checkAdventureVictory,
       onClassicFinish,
+      reportSessionOnce,
+      tutorialStep,
+      onCompleteTutorial,
       vsTargetScore,
+      showOppEmote,
     ]
   );
 
@@ -1061,7 +1327,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     });
     setActiveAbility(null);
     setBombHoverCoord(null);
-    checkAdventureVictory(score, linesTotal, nextIce, res.nextGrid);
+    checkAdventureVictory(score, linesTotal, nextIce, res.nextGrid, movesUsed);
   };
 
   const boardCellEstimate = useMemo(() => {
@@ -1202,6 +1468,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const earnedTrophies = calculateClassicTrophies(score);
     const isNewRecord = score > previousBestRef.current && score > 0;
     setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+    reportSessionOnce('classic', score);
     onClassicFinish(score, earnedTrophies);
   };
 
@@ -1341,6 +1608,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               Buz {iceBrokenTotal}/{level.targetIceBreak}
             </span>
           )}
+          {level.maxMoves && (
+            <span className={`goal-pill ${level.maxMoves - movesUsed <= 3 ? 'warn' : ''}`}>
+              Hamle {Math.max(0, level.maxMoves - movesUsed)}
+            </span>
+          )}
         </div>
       )}
 
@@ -1383,9 +1655,16 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           {(() => {
             const selfLeague = getLeagueForRating(profile.vsRating);
             const oppLeague = getLeagueForRating(vsOpponent.rating);
+            const oppInDanger = oppScore >= vsTargetScore * 0.8 && !oppStuck;
             return (
               <div className="vs-bars">
                 <div className="vs-player-col">
+                  {selfEmoteBubble && (
+                    <div key={selfEmoteBubble.id} className="vs-emote-bubble self">
+                      <VsEmoteArt emoteId={selfEmoteBubble.emoteId} size={15} />
+                      <span>{getVsEmoteById(selfEmoteBubble.emoteId).label}</span>
+                    </div>
+                  )}
                   <div className="vs-player-rank-row">
                     <LeagueShieldArt size={15} color={selfLeague.color} tierId={selfLeague.id} />
                     <RankTagPill league={selfLeague} crownId={profile.equippedCrown} compact />
@@ -1407,23 +1686,39 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                 </div>
 
-                <div className="mini-board" title={`${vsOpponent.name} canlı tahtası`}>
-                  {oppGrid.flatMap((row, r) =>
-                    row.map((cell, c) => (
-                      <div
-                        key={`${r}-${c}`}
-                        className="mini-cell"
-                        style={
-                          cell.filled
-                            ? { background: skin.palette[cell.colorIndex % skin.palette.length] }
-                            : undefined
-                        }
-                      />
-                    ))
+                <div className="mini-board-wrap">
+                  <div
+                    className={`mini-board ${oppRadarAlert?.kind === 'combo' ? 'combo-flash' : ''} ${oppInDanger ? 'danger-zone' : ''}`}
+                    title={`${vsOpponent.name} canlı tahtası`}
+                  >
+                    {oppGrid.flatMap((row, r) =>
+                      row.map((cell, c) => (
+                        <div
+                          key={`${r}-${c}`}
+                          className="mini-cell"
+                          style={
+                            cell.filled
+                              ? { background: skin.palette[cell.colorIndex % skin.palette.length] }
+                              : undefined
+                          }
+                        />
+                      ))
+                    )}
+                  </div>
+                  {oppRadarAlert && (
+                    <span key={oppRadarAlert.id} className={`mini-radar-alert kind-${oppRadarAlert.kind}`}>
+                      {oppRadarAlert.label}
+                    </span>
                   )}
                 </div>
 
                 <div className="vs-player-col">
+                  {oppEmoteBubble && (
+                    <div key={oppEmoteBubble.id} className="vs-emote-bubble opp">
+                      <VsEmoteArt emoteId={oppEmoteBubble.emoteId} size={15} />
+                      <span>{getVsEmoteById(oppEmoteBubble.emoteId).label}</span>
+                    </div>
+                  )}
                   <div className="vs-player-rank-row is-right">
                     <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
                     <LeagueShieldArt size={15} color={oppLeague.color} tierId={oppLeague.id} />
@@ -1496,8 +1791,38 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
+      {/* First-Time Interactive 2-Step Onboarding Coach */}
+      {tutorialStep > 0 && !endState && !pauseOpen && (
+        <div className="tutorial-coach-strip" role="status">
+          <div className="tutorial-coach-text">
+            <span className="tutorial-step-pill">{tutorialStep}/2</span>
+            <span>
+              {tutorialStep === 1
+                ? 'Alttaki bir parçayı sürükleyip 8×8 tahtaya bırak!'
+                : 'Tam satır/sütun sil! 3 hamlelik Seri Kalkanı kombonu korur.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn-game btn-slate tutorial-dismiss-btn"
+            onClick={() => {
+              sound.playClick();
+              setTutorialStep(0);
+              onCompleteTutorial?.();
+            }}
+          >
+            {tutorialStep === 1 ? 'Geç' : 'Tamam'}
+          </button>
+        </div>
+      )}
+
       {/* 8x8 Canvas Board */}
       <div className="board-wrap">
+        {tutorialStep === 1 && !drag && !endState && (
+          <div className="tutorial-floating-hand" aria-hidden="true">
+            <HandGuideIcon size={34} />
+          </div>
+        )}
         {lastMoveGain && (
           <div key={lastMoveGain.id} className="score-delta-pill">
             +{lastMoveGain.points.toLocaleString('tr-TR')} Puan
@@ -1587,6 +1912,41 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               <span style={{ fontSize: 11, fontWeight: 800 }}>{ab.label}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {/* 1v1 VS Quick-Emote & Mute Bar */}
+      {mode === 'vs' && vsStage === 'playing' && (
+        <div className="vs-emote-bar" role="group" aria-label="Canlı İfadeler">
+          {VS_EMOTES.map((emote) => (
+            <button
+              key={emote.id}
+              type="button"
+              className="vs-emote-btn"
+              disabled={emoteCooldown}
+              title={emote.label}
+              onClick={() => handleSendEmote(emote.id)}
+            >
+              <VsEmoteArt emoteId={emote.id} size={20} />
+              <span>{emote.shortLabel}</span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`vs-emote-mute-btn ${emotesMuted ? 'muted' : ''}`}
+            title={emotesMuted ? 'Rakip ifadelerini aç' : 'Rakip ifadelerini sustur'}
+            aria-label={emotesMuted ? 'Rakip ifadelerini aç' : 'Rakip ifadelerini sustur'}
+            onClick={() => {
+              sound.playClick();
+              setEmotesMuted((m) => {
+                const next = !m;
+                if (next) setOppEmoteBubble(null);
+                return next;
+              });
+            }}
+          >
+            <EmoteBubbleToggleIcon muted={emotesMuted} size={19} />
+          </button>
         </div>
       )}
 
@@ -1725,6 +2085,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 style={{ flex: 1, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
+                  if (mode === 'classic' && scoreRef.current > 0) {
+                    reportSessionOnce('classic', scoreRef.current);
+                  }
                   setPauseOpen(false);
                   onBack();
                 }}
@@ -1893,20 +2256,86 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               </div>
             </div>
 
+            {rematchState === 'offered' && (
+              <div className="vs-rematch-offer-banner">
+                <SwordsArt size={16} />
+                <span>
+                  <strong>{rematchFromName}</strong> rövanş istiyor!
+                </span>
+              </div>
+            )}
+
+            {rematchState === 'declined' && rematchMessage && (
+              <div className="vs-rematch-declined-note">{rematchMessage}</div>
+            )}
+
+            <GameButton
+              variant={rematchState === 'offered' ? 'green' : 'gold'}
+              disabled={rematchState === 'waiting' || rematchState === 'declined'}
+              style={{ width: '100%', padding: '12px 16px', fontSize: 15.5 }}
+              onClick={handleRequestRematch}
+            >
+              <RefreshTrayIcon size={18} />
+              {rematchState === 'offered'
+                ? 'Rövanşı Kabul Et!'
+                : rematchState === 'waiting'
+                  ? 'Rövanş Bekleniyor...'
+                  : rematchState === 'declined'
+                    ? 'Rövanş Kapatıldı'
+                    : 'Rövanş İste'}
+            </GameButton>
+
+            <button
+              type="button"
+              className="btn-game btn-slate share-score-btn"
+              disabled={shareBusy}
+              onClick={async () => {
+                if (shareBusy) return;
+                sound.playClick();
+                setShareBusy(true);
+                try {
+                  const res = await shareOrDownloadScoreCard({
+                    kind: 'vs',
+                    profile,
+                    score,
+                    vsOpponentName: vsOpponent.name,
+                    vsOpponentScore: oppScore,
+                    vsWon: vsResult.won,
+                  });
+                  onShowToast?.(res.message);
+                } finally {
+                  setShareBusy(false);
+                }
+              }}
+            >
+              <ShareNodesIcon size={16} color="#0284c7" />
+              {shareBusy ? 'Kart Hazırlanıyor...' : 'Düello Kartını Paylaş'}
+            </button>
+
             <div style={{ display: 'flex', gap: 10, width: '100%' }}>
               <button
                 className="btn-game btn-slate"
                 style={{ flex: 1 }}
-                onClick={onBack}
+                onClick={() => {
+                  if (isLiveHumanRef.current && liveMatchIdRef.current && (rematchState === 'offered' || rematchState === 'waiting')) {
+                    multiplayer.declineRematch(liveMatchIdRef.current);
+                  }
+                  onBack();
+                }}
               >
                 Ayrıl
               </button>
               <button
                 className="btn-game btn-battle"
-                style={{ flex: 1.35, padding: '12px 14px', fontSize: 16 }}
-                onClick={() => initSession(true)}
+                style={{ flex: 1.35, padding: '12px 14px', fontSize: 15 }}
+                onClick={() => {
+                  if (isLiveHumanRef.current && liveMatchIdRef.current && (rematchState === 'offered' || rematchState === 'waiting')) {
+                    multiplayer.declineRematch(liveMatchIdRef.current);
+                  }
+                  initSession(true);
+                }}
               >
-                <SwordsArt size={18} /> Devam Et
+                <SwordsArt size={18} /> Yeni Rakip
               </button>
             </div>
           </div>
@@ -1997,19 +2426,34 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 <TrophyArt size={48} />
               </div>
             )}
+            {endState.kind === 'adventure_win' && (
+              <div className="adventure-win-stars" aria-label={`${endState.stars} Yıldız`}>
+                {[1, 2, 3].map((idx) => (
+                  <StarRatingIcon
+                    key={idx}
+                    size={idx === 2 ? 34 : 28}
+                    filled={idx <= endState.stars}
+                  />
+                ))}
+              </div>
+            )}
             <h2 className="font-display" style={{ margin: 0, fontSize: 25 }}>
               {endState.kind === 'adventure_win'
                 ? `Bölüm ${level?.id} Tamamlandı!`
-                : endState.kind === 'classic_over' && endState.isNewRecord
-                  ? 'Yeni Rekor Kırdın!'
-                  : 'Hamle Kalmadı!'}
+                : endState.kind === 'adventure_lose' && endState.outOfMoves
+                  ? 'Hamle Hakkı Bitti!'
+                  : endState.kind === 'classic_over' && endState.isNewRecord
+                    ? 'Yeni Rekor Kırdın!'
+                    : 'Hamle Kalmadı!'}
             </h2>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 600 }}>
               {endState.kind === 'classic_over'
                 ? 'Skorun Haftalık ve Global sıralamalarına işlendi.'
                 : endState.kind === 'adventure_win'
-                  ? 'Kupa ödülün cüzdanına eklendi.'
-                  : 'Yeteneklerini kullanarak tekrar deneyebilirsin.'}
+                  ? `${endState.stars}/3 Yıldız • Kupa ödülün cüzdanına eklendi.`
+                  : endState.outOfMoves
+                    ? 'Daha yüksek kombolarla daha az hamlede bitirmeyi dene!'
+                    : 'Yeteneklerini kullanarak tekrar deneyebilirsin.'}
             </p>
 
             <div className="modal-stats">
@@ -2051,11 +2495,48 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               </div>
             )}
 
+            {(endState.kind === 'classic_over' || endState.kind === 'adventure_win') && score > 0 && (
+              <button
+                type="button"
+                className="btn-game btn-slate share-score-btn"
+                disabled={shareBusy}
+                onClick={async () => {
+                  if (shareBusy) return;
+                  sound.playClick();
+                  setShareBusy(true);
+                  try {
+                    const res = await shareOrDownloadScoreCard(
+                      endState.kind === 'adventure_win'
+                        ? {
+                            kind: 'adventure',
+                            profile,
+                            score,
+                            adventureLevelId: level?.id ?? 1,
+                            adventureStars: endState.stars,
+                          }
+                        : {
+                            kind: 'classic',
+                            profile,
+                            score,
+                            isNewRecord: endState.isNewRecord,
+                          }
+                    );
+                    onShowToast?.(res.message);
+                  } finally {
+                    setShareBusy(false);
+                  }
+                }}
+              >
+                <ShareNodesIcon size={16} color="#0284c7" />
+                {shareBusy ? 'Kart Hazırlanıyor...' : 'Skor Kartını Paylaş'}
+              </button>
+            )}
+
             <div style={{ display: 'flex', gap: 10, width: '100%' }}>
               <GameButton variant="slate" style={{ flex: 1 }} onClick={onBack}>
                 Ana Menü
               </GameButton>
-              {endState.kind === 'adventure_win' && level && level.id < 8 && onNextLevel ? (
+              {endState.kind === 'adventure_win' && level && level.id < ADVENTURE_LEVELS.length && onNextLevel ? (
                 <GameButton
                   variant="green"
                   style={{ flex: 1.35, padding: '12px 14px', fontSize: 15 }}
