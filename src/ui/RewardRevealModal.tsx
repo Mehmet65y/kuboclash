@@ -107,16 +107,18 @@ export const RewardRevealModal: React.FC<RewardRevealModalProps> = ({ payload, o
           )}
         </div>
 
-        <GameButton
-          variant="gold"
-          style={{ width: '100%', padding: '13px 18px', fontSize: 16 }}
-          onClick={() => {
-            sound.playClick();
-            onClose();
-          }}
-        >
-          Harika! Topla
-        </GameButton>
+        <div className="modal-sticky-footer slate">
+          <GameButton
+            variant="gold"
+            style={{ width: '100%', minHeight: 48, padding: '13px 18px', fontSize: 16 }}
+            onClick={() => {
+              sound.playClick();
+              onClose();
+            }}
+          >
+            Harika! Topla
+          </GameButton>
+        </div>
       </div>
     </div>
   );

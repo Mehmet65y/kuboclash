@@ -153,7 +153,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                     Oyuncu Bekleniyor...
                   </span>
                 </div>
-                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700 }}>
+                <div style={{ fontSize: 11.5, color: '#e0f2fe', fontWeight: 700 }}>
                   {room.isFriend
                     ? 'Oda kodunu paylaş veya arkadaş davet et • %40 Kupa (0 MMR)'
                     : 'Açık odalar listesinde yayınlandı • %50 Kupa (0 MMR)'}
@@ -229,7 +229,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
               }}
               onClick={onStartLiveMatch}
             >
-              <PlayArrowIcon size={18} color={hasGuest ? '#FEF08A' : '#94A3B8'} />
+              <PlayArrowIcon size={18} color={hasGuest ? '#FEF08A' : '#334e86'} />
               {hasGuest ? 'OYUNU BAŞLAT' : 'OYUNU BAŞLAT (Oyuncu Bekleniyor)'}
             </button>
 
@@ -251,7 +251,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                 </div>
 
                 {profile.friends.length === 0 ? (
-                  <div style={{ fontSize: 11, color: '#cbd5e1', fontWeight: 700, textAlign: 'left' }}>
+                  <div style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 700, textAlign: 'left' }}>
                     Arkadaş listesi boş; kodu kopyalayıp paylaşabilir veya arkadaş ekleyebilirsin.
                   </div>
                 ) : (
@@ -272,7 +272,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                               <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--kc-ink-on-dark, #f8fafc)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {fr.username}
                               </div>
-                              <div style={{ fontSize: 10, color: '#bfdbfe', fontWeight: 700 }}>
+                              <div style={{ fontSize: 11, color: '#cbd5e1', fontWeight: 700 }}>
                                 {isInMatch ? 'Maçta' : isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}
                               </div>
                             </div>
@@ -297,13 +297,15 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
         )}
 
         {/* Footer Minimize + Cancel */}
-        <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-          <button className="btn-game btn-slate" style={{ flex: 1, fontSize: 12, padding: '9px 10px' }} onClick={onMinimize}>
-            <MinimizeWindowIcon size={14} color="#111e42" /> Küçült &amp; Gezin
-          </button>
-          <button className="btn-game btn-danger" style={{ flex: 1, fontSize: 12, padding: '9px 10px' }} onClick={onCancelRoom}>
-            <CloseCrossIcon size={14} /> {isHost ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
-          </button>
+        <div className="modal-sticky-footer">
+          <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+            <button className="btn-game btn-slate" style={{ flex: 1, minHeight: 44, fontSize: 12, padding: '9px 10px' }} onClick={onMinimize}>
+              <MinimizeWindowIcon size={14} color="#111e42" /> Küçült &amp; Gezin
+            </button>
+            <button className="btn-game btn-danger" style={{ flex: 1, minHeight: 44, fontSize: 12, padding: '9px 10px' }} onClick={onCancelRoom}>
+              <CloseCrossIcon size={14} /> {isHost ? 'Odayı İptal Et' : 'Odadan Ayrıl'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

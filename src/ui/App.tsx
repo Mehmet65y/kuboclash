@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
@@ -52,7 +53,15 @@ import {
   StoreBundle,
   TL_STORE_BUNDLES,
 } from '../systems/storeBundles';
-import { BLOCK_SKINS, BlockSkinStyle, GAME_THEMES, getBlockSkinById, getThemeById } from '../systems/themes';
+import {
+  BLOCK_SKINS,
+  BlockSkinStyle,
+  GAME_THEMES,
+  getBlockSkinById,
+  getThemeById,
+  preloadActiveTheme,
+  prewarmShowcaseThemesIdle,
+} from '../systems/themes';
 import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
 import {
   CloseCrossIcon,
@@ -68,28 +77,48 @@ import {
   SwordsArt,
   TrophyArt,
 } from './GameIcons';
-import { ClubModal } from './ClubModal';
-import { BundleInspectorModal } from './BundleInspectorModal';
-import { DailyHubModal, DailyHubTab } from './DailyHubModal';
+import type { DailyHubTab } from './DailyHubModal';
 import { HomeScreen } from './HomeScreen';
-import { KuboPassModal } from './KuboPassModal';
 import {
   addPiggyBankTrophies,
   breakPiggyBank,
   KUBO_PIGGY_BANK_BUNDLE,
 } from '../systems/piggyBank';
 import { applyLuckyWheelSpin, WheelWedge } from '../systems/luckyWheel';
-import { PiggyBankModal } from './PiggyBankModal';
-import { LuckyWheelModal } from './LuckyWheelModal';
-import { RewardRevealItem, RewardRevealModal, RewardRevealPayload } from './RewardRevealModal';
+import type { RewardRevealItem, RewardRevealPayload } from './RewardRevealModal';
 import { LeaderboardScreen } from './LeaderboardScreen';
 import { PlayArena } from './PlayArena';
-import { ProfileModal, ProfileTab } from './ProfileModal';
-import { RankRoadmapModal } from './RankRoadmapModal';
-import { ActiveRoomSession, RoomWaitingModal } from './RoomWaitingModal';
+import type { ProfileTab } from './ProfileModal';
+import type { ActiveRoomSession } from './RoomWaitingModal';
 import { ShopScreen, ShopTab } from './ShopScreen';
 import { StylePreviewScene } from './StylePreviewScene';
 import { VsLobbyScreen } from './VsLobbyScreen';
+
+const ClubModal = lazy(() => import('./ClubModal').then((m) => ({ default: m.ClubModal })));
+const BundleInspectorModal = lazy(() =>
+  import('./BundleInspectorModal').then((m) => ({ default: m.BundleInspectorModal }))
+);
+const DailyHubModal = lazy(() => import('./DailyHubModal').then((m) => ({ default: m.DailyHubModal })));
+const KuboPassModal = lazy(() => import('./KuboPassModal').then((m) => ({ default: m.KuboPassModal })));
+const PiggyBankModal = lazy(() => import('./PiggyBankModal').then((m) => ({ default: m.PiggyBankModal })));
+const LuckyWheelModal = lazy(() => import('./LuckyWheelModal').then((m) => ({ default: m.LuckyWheelModal })));
+const RewardRevealModal = lazy(() => import('./RewardRevealModal').then((m) => ({ default: m.RewardRevealModal })));
+const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default: m.ProfileModal })));
+const RankRoadmapModal = lazy(() => import('./RankRoadmapModal').then((m) => ({ default: m.RankRoadmapModal })));
+const RoomWaitingModal = lazy(() => import('./RoomWaitingModal').then((m) => ({ default: m.RoomWaitingModal })));
+
+const prefetchModals = () => {
+  void import('./ClubModal');
+  void import('./BundleInspectorModal');
+  void import('./DailyHubModal');
+  void import('./KuboPassModal');
+  void import('./PiggyBankModal');
+  void import('./LuckyWheelModal');
+  void import('./RewardRevealModal');
+  void import('./ProfileModal');
+  void import('./RankRoadmapModal');
+  void import('./RoomWaitingModal');
+};
 
 type Screen = 'home' | 'vs_lobby' | 'leaderboard' | 'shop' | 'classic' | 'adventure' | 'vs' | 'theme_trial';
 
@@ -106,12 +135,31 @@ const AMBIENT_SEEDS = Array.from({ length: 14 }, (_, i) => ({
   delay: `${(i * 0.65).toFixed(2)}s`,
 }));
 
+const NAV_TAB_INDEX: Partial<Record<Screen, number>> = {
+  home: 0,
+  vs_lobby: 1,
+  leaderboard: 2,
+  shop: 3,
+};
+
 const MainGameApp: React.FC = () => {
   const [initialLoad] = useState(() => loadProfile());
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     return evaluateAchievements(initialLoad.profile).nextProfile;
   });
   const [screen, setScreen] = useState<Screen>('home');
+  const prevScreenRef = useRef<Screen>('home');
+  const screenTransitionClass = useMemo(() => {
+    const prevIdx = NAV_TAB_INDEX[prevScreenRef.current];
+    const nextIdx = NAV_TAB_INDEX[screen];
+    if (prevIdx !== undefined && nextIdx !== undefined && prevIdx !== nextIdx) {
+      return nextIdx > prevIdx ? 'dir-right' : 'dir-left';
+    }
+    return 'dir-fade';
+  }, [screen]);
+  useEffect(() => {
+    prevScreenRef.current = screen;
+  }, [screen]);
   const [shopTab, setShopTab] = useState<ShopTab>('bundles');
   const [trialThemeId, setTrialThemeId] = useState<string | null>(null);
   const [adventureLevelId, setAdventureLevelId] = useState<number>(1);
@@ -119,7 +167,7 @@ const MainGameApp: React.FC = () => {
     tier: getVsTierById('standard_1500'),
     mmrFilter: getMmrOptionById('same_league'),
   }));
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'success' | 'error' | 'warning' } | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileInitialTab, setProfileInitialTab] = useState<ProfileTab>('overview');
   const [rankModalOpen, setRankModalOpen] = useState(false);
@@ -158,8 +206,18 @@ const MainGameApp: React.FC = () => {
   const [activeRoom, setActiveRoom] = useState<ActiveRoomSession | null>(null);
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [invitedFriendIds, setInvitedFriendIds] = useState<string[]>([]);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
+  const screenStageRef = useRef<HTMLDivElement | null>(null);
 
-  const showToast = (msg: string) => setToast(msg);
+  const showToast = (msg: string, explicitTone?: 'success' | 'error' | 'warning') => {
+    const normalized = msg.toLocaleLowerCase('tr-TR');
+    const isError =
+      /(kilit|açılır|yetersiz|bulunamadı|geçerli|bağlan|hata|iptal|dolu|uyarı|gerekli|gerekiyor|olmaz|ekleyemezsin|olmalısın|en fazla)/.test(
+        normalized
+      );
+    const tone: 'success' | 'error' | 'warning' = explicitTone ?? (isError ? 'error' : 'success');
+    setToast({ message: msg, tone });
+  };
 
   useEffect(() => {
     void billing.initialize(TL_STORE_BUNDLES).then((mode) => setBillingMode(mode));
@@ -320,7 +378,12 @@ const MainGameApp: React.FC = () => {
     root.style.setProperty('--panel-bg', theme.panelBg);
     root.style.setProperty('--panel-border', theme.panelBorder);
     root.style.setProperty('--panel-shadow', theme.panelShadow);
+    void preloadActiveTheme(theme.id);
   }, [theme]);
+
+  useEffect(() => {
+    prewarmShowcaseThemesIdle(profile.activeTheme, false);
+  }, []);
 
   useEffect(() => {
     sound.enabled = profile.soundEnabled;
@@ -336,48 +399,125 @@ const MainGameApp: React.FC = () => {
   useEffect(() => {
     sound.setMusicMode(screen === 'vs' ? 'versus' : 'calm');
     window.scrollTo({ top: 0, behavior: 'auto' });
+    screenStageRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [screen]);
 
-  // Android hardware Back button integration via Capacitor App plugin
+  // Idle-time prefetch of lazy-loaded modals so opening them has zero perceptible delay
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => prefetchModals(), { timeout: 2200 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetchModals, 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const hasAnyModalOpen = Boolean(
+    rewardReveal ||
+      homeFlashBundle ||
+      (activeRoom && roomModalOpen) ||
+      wheelModalOpen ||
+      piggyModalOpen ||
+      clubModalOpen ||
+      kuboPassModalOpen ||
+      dailyModalOpen ||
+      rankModalOpen ||
+      profileModalOpen ||
+      exitConfirmOpen
+  );
+
+  useEffect(() => {
+    document.body.style.overflow = hasAnyModalOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [hasAnyModalOpen]);
+
+  // Android hardware Back button & browser popstate integration
+  const hardwareBackRef = useRef<() => void>(() => {});
+  hardwareBackRef.current = () => {
+    if (rewardReveal) {
+      setRewardReveal(null);
+      return;
+    }
+    if (homeFlashBundle) {
+      setHomeFlashBundle(null);
+      return;
+    }
+    if (activeRoom && roomModalOpen) {
+      setRoomModalOpen(false);
+      return;
+    }
+    if (wheelModalOpen) {
+      setWheelModalOpen(false);
+      return;
+    }
+    if (piggyModalOpen) {
+      setPiggyModalOpen(false);
+      return;
+    }
+    if (clubModalOpen) {
+      setClubModalOpen(false);
+      return;
+    }
+    if (kuboPassModalOpen) {
+      setKuboPassModalOpen(false);
+      return;
+    }
+    if (dailyModalOpen) {
+      setDailyModalOpen(false);
+      return;
+    }
+    if (rankModalOpen) {
+      setRankModalOpen(false);
+      return;
+    }
+    if (profileModalOpen) {
+      setProfileModalOpen(false);
+      return;
+    }
+    if (exitConfirmOpen) {
+      setExitConfirmOpen(false);
+      return;
+    }
+    if (screen === 'classic' || screen === 'adventure' || screen === 'vs' || screen === 'theme_trial') {
+      window.dispatchEvent(new CustomEvent('kuboclash:hardware-back'));
+      return;
+    }
+    if (screen !== 'home') {
+      setScreen('home');
+      return;
+    }
+    setExitConfirmOpen(true);
+  };
+
   useEffect(() => {
     let cleanup = () => {};
-    void initMobilePlatform(() => {
-      if (rewardReveal) {
-        setRewardReveal(null);
-        return;
-      }
-      if (clubModalOpen) {
-        setClubModalOpen(false);
-        return;
-      }
-      if (kuboPassModalOpen) {
-        setKuboPassModalOpen(false);
-        return;
-      }
-      if (dailyModalOpen) {
-        setDailyModalOpen(false);
-        return;
-      }
-      if (rankModalOpen) {
-        setRankModalOpen(false);
-        return;
-      }
-      if (profileModalOpen) {
-        setProfileModalOpen(false);
-        return;
-      }
-      if (screen === 'classic' || screen === 'adventure' || screen === 'vs' || screen === 'theme_trial') {
-        window.dispatchEvent(new CustomEvent('kuboclash:hardware-back'));
-        return;
-      }
-      if (screen !== 'home') {
-        setScreen('home');
-      }
-    }).then((fn) => {
+    void initMobilePlatform(() => hardwareBackRef.current()).then((fn) => {
       cleanup = fn;
     });
     return () => cleanup();
-  }, [rewardReveal, clubModalOpen, kuboPassModalOpen, dailyModalOpen, rankModalOpen, profileModalOpen, screen]);
+  }, []);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
+    if (hasAnyModalOpen || screen !== 'home') {
+      window.history.pushState({ kcNav: true }, '');
+    }
+  }, [hasAnyModalOpen, screen]);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
+    const onPopState = () => {
+      hardwareBackRef.current();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleSessionProgress = (ev: DailyGameplayEvent) => {
     setProfile((prev) => {
@@ -1128,7 +1268,15 @@ const MainGameApp: React.FC = () => {
         )}
 
         <div className="shell-content">
-          {toast && <div className="toast-banner">{toast}</div>}
+          {toast && (
+            <div
+              className={`toast-banner toast-banner--${toast.tone}`}
+              role={toast.tone === 'error' || toast.tone === 'warning' ? 'alert' : 'status'}
+              aria-live={toast.tone === 'error' ? 'assertive' : 'polite'}
+            >
+              {toast.message}
+            </div>
+          )}
 
           {incomingInvite && !isInGame && (
             <div className="invite-toast-card">
@@ -1276,7 +1424,7 @@ const MainGameApp: React.FC = () => {
           )}
 
           {!isInGame && (
-            <div key={screen} className="screen-stage">
+            <div ref={screenStageRef} key={screen} className={`screen-stage ${screenTransitionClass}`}>
               {screen === 'home' && (
                 <HomeScreen
                   profile={profile}
@@ -1576,6 +1724,7 @@ const MainGameApp: React.FC = () => {
           </nav>
         )}
 
+        <Suspense fallback={null}>
         {clubModalOpen && (
           <ClubModal
             profile={profile}
@@ -1709,6 +1858,60 @@ const MainGameApp: React.FC = () => {
             }}
             onShowToast={showToast}
           />
+        )}
+        </Suspense>
+
+        {exitConfirmOpen && (
+          <div className="modal-backdrop" onClick={() => setExitConfirmOpen(false)}>
+            <div className="modal-card modal-enter" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header-row">
+                <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+                  Uygulamadan Çık
+                </span>
+                <button
+                  type="button"
+                  className="modal-inline-close"
+                  onClick={() => setExitConfirmOpen(false)}
+                  aria-label="Kapat"
+                >
+                  <CloseCrossIcon size={18} />
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.45 }}>
+                KuboClash&apos;ten çıkmak istediğine emin misin?
+              </p>
+              <div className="modal-actions" style={{ display: 'flex', gap: 10, width: '100%' }}>
+                <button
+                  type="button"
+                  className="btn-game btn-slate"
+                  style={{ flex: 1, minHeight: 46 }}
+                  onClick={() => setExitConfirmOpen(false)}
+                >
+                  Devam Et
+                </button>
+                <button
+                  type="button"
+                  className="btn-game btn-danger"
+                  style={{ flex: 1, minHeight: 46 }}
+                  onClick={async () => {
+                    setExitConfirmOpen(false);
+                    if (Capacitor.isNativePlatform()) {
+                      try {
+                        const { App: CapApp } = await import('@capacitor/app');
+                        await CapApp.exitApp();
+                      } catch {
+                        // Ignore if plugin unavailable
+                      }
+                    } else {
+                      window.history.back();
+                    }
+                  }}
+                >
+                  Çıkış Yap
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>

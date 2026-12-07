@@ -119,7 +119,15 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                     type="search"
                     className="club-search-input"
                     placeholder="Kulüp adı veya kodu ara..."
+                    inputMode="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    enterKeyHint="search"
                     value={searchQuery}
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 180);
+                    }}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     aria-label="Kulüp ara"
                   />
@@ -144,7 +152,7 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                           <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: '#f8fafc', lineHeight: 1.2 }}>
                             {preset.name}
                           </div>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#bae6fd' }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#cbd5e1' }}>
                             {preset.motto}
                           </div>
                           <div className="club-browse-head-row">
@@ -160,7 +168,7 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                             <div className="club-mini-track">
                               <div className="club-mini-fill" style={{ width: `${presetPct}%` }} />
                             </div>
-                            <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: '#fde047', whiteSpace: 'nowrap' }}>
+                            <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#fde047', whiteSpace: 'nowrap' }}>
                               {startLines}/140 İlerleme
                             </span>
                           </div>
@@ -199,7 +207,16 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                     className="club-name-input"
                     maxLength={24}
                     placeholder="Ör. Kubo Efsaneleri"
+                    inputMode="text"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="words"
+                    enterKeyHint="done"
                     value={clubNameInput}
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 180);
+                    }}
                     onChange={(e) => setClubNameInput(e.target.value)}
                   />
                 </div>
@@ -269,7 +286,7 @@ export const ClubModal: React.FC<ClubModalProps> = ({
               <div className="pass-xp-tube" style={{ marginTop: 4 }}>
                 <div className="pass-xp-tube-fill" style={{ width: `${Math.max(4, pct)}%` }} />
               </div>
-              <div style={{ marginTop: 6, fontSize: 11, fontWeight: 700, color: '#fde68a', textAlign: 'left', lineHeight: 1.35 }}>
+              <div style={{ marginTop: 6, fontSize: 11.5, fontWeight: 700, color: '#fde68a', textAlign: 'left', lineHeight: 1.38 }}>
                 Nasıl katkı verilir? Klasik, 1v1 VS veya Macera oynarken temizlediğin her satır/sütun kulüp sandığına +1 İlerleme ekler!
               </div>
             </div>
@@ -312,7 +329,7 @@ export const ClubModal: React.FC<ClubModalProps> = ({
             </div>
 
             <div className="club-footer-row">
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#93c5fd' }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#cbd5e1' }}>
                 Her temizlenen satır/sütun +1 İlerleme!
               </span>
               <GameButton

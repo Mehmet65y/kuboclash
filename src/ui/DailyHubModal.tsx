@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { sound } from '../render/audio';
 import {
   canClaimDailyAllQuestsChest,
@@ -167,7 +167,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                       border: completedCount > 0 ? '2px solid #d97706' : '2px solid #93add8',
                       boxShadow: completedCount > 0 ? '0 2px 0 #92400e' : '0 2px 0 #6c89bd',
                       color: completedCount > 0 ? '#78350f' : '#1e3a8a',
-                      fontFamily: "'Fredoka', sans-serif",
+                      fontFamily: "'Baloo 2', sans-serif",
                       fontSize: 13,
                       fontWeight: 700,
                       flexShrink: 0,
@@ -211,7 +211,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                             <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700 }}>
                               {q.title}
                             </div>
-                            <div style={{ fontSize: 11.5, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                            <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700 }}>
                               {q.subtitle}
                             </div>
                           </div>
@@ -238,7 +238,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <div className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--ink-mid)', marginTop: 3 }}>
+                          <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#334e86', marginTop: 3 }}>
                             {prog.toLocaleString('tr-TR')} / {q.target.toLocaleString('tr-TR')}
                           </div>
                         </div>
@@ -281,7 +281,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                     Aktif Giriş Serisi: {daily.loginStreak}/7 Gün
                   </span>
                 </div>
-                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-mid)' }}>
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: '#334e86' }}>
                   Her gün gir, 7. gün kasayı aç!
                 </span>
               </div>

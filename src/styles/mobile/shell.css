@@ -1,0 +1,518 @@
+﻿/* KuboClash mobile overrides: shell (owned by mobile-shell agent). Loaded after styles.css. */
+
+/* ==========================================
+   1. SELF-HOSTED STATIC FONTS (Baloo 2 500-800 + Nunito 400-900, latin-ext + latin)
+   ========================================== */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-ext-500-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-ext-800-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/baloo-2-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext-800-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-ext-900-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/nunito-latin-900-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==========================================
+   2. SAFE AREA & CAPACITOR STATUS BAR CONSISTENCY
+   ========================================== */
+:root {
+  --kc-safe-top: env(safe-area-inset-top, 0px);
+  --kc-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --kc-safe-left: env(safe-area-inset-left, 0px);
+  --kc-safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* StatusBar overlaysWebView: false already reserves status bar height on native Android */
+html[data-statusbar-overlay='false'] {
+  --kc-safe-top: 0px;
+}
+
+/* ==========================================
+   3. TOUCH SHELL, VIEWPORT & OVERSCROLL HARDENING
+   ========================================== */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+*,
+*::before,
+*::after {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
+}
+
+img,
+svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* ==========================================
+   4. FULLSCREEN VIEWPORT & SAFE-AREA PADDING
+   ========================================== */
+.app-backdrop {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior: none;
+  overflow-x: hidden;
+}
+
+.phone-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior: none;
+  padding-bottom: calc(82px + var(--kc-safe-bottom));
+}
+
+.phone-shell.in-game {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  padding-bottom: calc(8px + var(--kc-safe-bottom));
+}
+
+.top-bar {
+  padding: calc(10px + var(--kc-safe-top)) max(14px, var(--kc-safe-right)) 10px max(14px, var(--kc-safe-left));
+}
+
+.bottom-nav {
+  height: calc(74px + var(--kc-safe-bottom));
+  padding: 7px max(10px, var(--kc-safe-right)) calc(9px + var(--kc-safe-bottom)) max(10px, var(--kc-safe-left));
+}
+
+.toast-banner {
+  top: calc(74px + var(--kc-safe-top));
+}
+
+.toast-banner--success {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  border-color: #bbf7d0;
+  color: var(--kc-ink-on-dark, #f8fafc);
+}
+
+.toast-banner--error {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border: 2px solid #fecaca;
+  box-shadow: 0 4px 0 #7f1d1d, 0 10px 22px rgba(9, 16, 42, 0.45);
+  color: #fff1f2;
+}
+
+.toast-banner--warning {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  border-color: #fef08a;
+  box-shadow: 0 4px 0 #78350f, 0 10px 22px rgba(9, 16, 42, 0.45);
+  color: #451a03;
+}
+
+/* ==========================================
+   5. RESPONSIVE SHELL (360x640 -> 430x932 & TABLET)
+   ========================================== */
+@media (min-width: 480px) {
+  .phone-shell {
+    border-left: 1px solid rgba(96, 165, 250, 0.22);
+    border-right: 1px solid rgba(96, 165, 250, 0.22);
+  }
+}
+
+@media (max-width: 375px) {
+  .top-bar {
+    padding: calc(8px + var(--kc-safe-top)) max(10px, var(--kc-safe-right)) 8px max(10px, var(--kc-safe-left));
+    gap: 6px;
+  }
+
+  .bottom-nav {
+    padding-left: max(6px, var(--kc-safe-left));
+    padding-right: max(6px, var(--kc-safe-right));
+    gap: 4px;
+  }
+
+  .nav-item {
+    font-size: clamp(10px, 2.8vw, 11px);
+  }
+}
+
+@media (max-height: 700px) {
+  .phone-shell {
+    padding-bottom: calc(70px + var(--kc-safe-bottom));
+  }
+
+  .top-bar {
+    padding-top: calc(7px + var(--kc-safe-top));
+    padding-bottom: 7px;
+  }
+
+  .bottom-nav {
+    height: calc(64px + var(--kc-safe-bottom));
+    padding: 5px max(10px, var(--kc-safe-right)) calc(6px + var(--kc-safe-bottom)) max(10px, var(--kc-safe-left));
+  }
+
+  .nav-item {
+    gap: 1px;
+    padding: 2px;
+    font-size: 10.5px;
+  }
+
+  .nav-icon-wrap {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pass-pedestal.ready {
+    animation: none !important;
+  }
+}
+
+/* ==========================================
+   6. MOBILE TYPOGRAPHY SYSTEM (0-ERROR POLISH)
+   - Display ('Baloo 2'): Headings, hero CTAs, card titles, scores (700-800)
+   - Body ('Nunito'): Micro-badges, subtitles, descriptions, nav labels (600-800)
+   ========================================== */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.font-display,
+.modal-title,
+.btn-game,
+.pack-title,
+.vs-tier-payout,
+.arena-showcase-title {
+  font-family: var(--kc-font-display, 'Baloo 2', 'Nunito', sans-serif);
+  line-height: 1.16;
+}
+
+.club-you-tag,
+.bonus-chip,
+.pack-badge,
+.pack-preview-hint,
+.rank-tag-pill,
+.mini-radar-alert,
+.hold-label,
+.vs-tier-tag,
+.home-live-tag,
+.home-flash-offer-tag,
+.nav-label {
+  font-family: var(--kc-font-body, 'Nunito', system-ui, -apple-system, sans-serif);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.club-you-tag,
+.rank-tag-pill.is-compact,
+.mini-radar-alert,
+.hold-label {
+  font-size: 10.5px;
+}
+
+.bonus-chip,
+.pack-badge,
+.pack-preview-hint,
+.vs-tier-tag,
+.home-live-tag,
+.home-flash-offer-tag {
+  font-size: 11px;
+}
+
+.nav-item .nav-label {
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+/* ==========================================
+   7. MODAL READABILITY, CONTRAST & TYPOGRAPHIC BALANCE
+   ========================================== */
+.modal-inline-close,
+.pin-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Clear heading / eyebrow / label hierarchy */
+.modal-card .score-label {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: #1e3a8a;
+}
+
+.vault-modal .score-label {
+  color: #cbd5e1;
+}
+
+.vault-eyebrow {
+  font-size: 11px;
+  line-height: 1.25;
+  letter-spacing: 0.07em;
+  color: #fde047;
+}
+
+.vault-title {
+  line-height: 1.12;
+  color: #f8fafc;
+}
+
+.pass-xp-bar-labels {
+  font-size: 11px;
+  color: #e0f2fe;
+}
+
+.pass-col-spine-label,
+.club-roster-head {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.pass-pedestal-name {
+  font-size: 11.5px;
+  line-height: 1.22;
+}
+
+.pass-claim-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+.club-member-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.club-you-tag {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+
+.rank-status-pill {
+  font-size: 11px;
+  padding: 3px 9px;
+  color: #1e3a8a;
+}
+
+.rank-status-pill.current {
+  color: #fef08a;
+}
+
+.rank-status-pill.passed {
+  color: #f8fafc;
+}
+
+.lucky-wheel-label span {
+  font-size: 11px;
+  color: #f8fafc;
+  text-shadow: 0 1.5px 0 #09102a;
+}
+
+.reward-reveal-subtitle {
+  font-size: 13px;
+  color: #e0f2fe;
+  line-height: 1.42;
+}
+
+/* RankTagPill readability */
+.rank-tag-pill {
+  font-size: 11px;
+  padding: 3.5px 9px;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 rgba(9, 16, 42, 0.72);
+}
+
+.rank-tag-pill.is-compact {
+  font-size: 10.5px;
+  padding: 2.5px 7px;
+}
+
+/* Breathing room in modal info cards & stat rows */
+.modal-stats {
+  gap: 11px;
+}
+
+.modal-stat-box {
+  padding: 12px 12px;
+  line-height: 1.38;
+  color: #1e3a8a;
+}
+
+.friend-row-card,
+.ach-row,
+.rank-tier-row {
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.bundle-item-row {
+  gap: 11px;
+  padding: 10px 12px;
+}

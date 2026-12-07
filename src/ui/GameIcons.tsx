@@ -1109,3 +1109,144 @@ export const ClubCrestArt: React.FC<IconProps & { clubId?: string }> = ({
     </svg>
   );
 };
+
+/* ==========================================
+   1v1 VS ARENA 3D OBJECTS (Padlock, Chain Links, Tier Emblems)
+   ========================================== */
+export const Padlock3DArt: React.FC<IconProps> = ({ size = 34, className, style }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40" fill="none" className={className} style={style} aria-hidden="true">
+    <defs>
+      <linearGradient id="kcLockShackle" x1="10" y1="4" x2="30" y2="20" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#f1f5f9" />
+        <stop offset="48%" stopColor="#94a3b8" />
+        <stop offset="100%" stopColor="#475569" />
+      </linearGradient>
+      <linearGradient id="kcLockBody" x1="8" y1="16" x2="32" y2="36" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#fef08a" />
+        <stop offset="42%" stopColor="#f59e0b" />
+        <stop offset="100%" stopColor="#b45309" />
+      </linearGradient>
+    </defs>
+    {/* Ground drop shadow */}
+    <ellipse cx="20" cy="36.5" rx="11" ry="2.6" fill="rgba(9, 16, 42, 0.45)" />
+    {/* 3D Steel Shackle */}
+    <path
+      d="M12.5 18V12.5C12.5 8.1 15.8 5 20 5C24.2 5 27.5 8.1 27.5 12.5V18"
+      stroke={OUTLINE}
+      strokeWidth="6.8"
+      strokeLinecap="round"
+    />
+    <path
+      d="M12.5 18V12.5C12.5 8.1 15.8 5 20 5C24.2 5 27.5 8.1 27.5 12.5V18"
+      stroke="url(#kcLockShackle)"
+      strokeWidth="3.8"
+      strokeLinecap="round"
+    />
+    <path d="M13.6 13.5C13.8 9.6 16.5 7 20 7" stroke="#f8fafc" strokeWidth="1.2" strokeLinecap="round" opacity="0.8" />
+    {/* 3D Gold Padlock Body */}
+    <rect x="8.5" y="16" width="23" height="19" rx="5.5" fill="#78350f" stroke={OUTLINE} strokeWidth="2.4" />
+    <rect x="8.5" y="15" width="23" height="17.5" rx="5.2" fill="url(#kcLockBody)" stroke={OUTLINE} strokeWidth="2.2" />
+    {/* Top-left 135deg bevel highlight */}
+    <path d="M12 17.5H27" stroke="#fef9c3" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+    {/* Keyhole */}
+    <circle cx="20" cy="22.5" r="2.6" fill={OUTLINE} />
+    <path d="M18.7 23.5H21.3L22 28.5H18L18.7 23.5Z" fill={OUTLINE} />
+  </svg>
+);
+
+export const ChainBand3D: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 220 24"
+    preserveAspectRatio="none"
+    className={className}
+    aria-hidden="true"
+  >
+    <defs>
+      <linearGradient id="kcChainLink" x1="0" y1="2" x2="0" y2="22" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#e2e8f0" />
+        <stop offset="45%" stopColor="#94a3b8" />
+        <stop offset="100%" stopColor="#334155" />
+      </linearGradient>
+    </defs>
+    {[0, 22, 44, 66, 88, 110, 132, 154, 176, 198].map((x, idx) => (
+      <g key={x} transform={`translate(${x}, 0)`}>
+        {idx % 2 === 0 ? (
+          <>
+            <rect x="1" y="4" width="24" height="16" rx="8" fill="none" stroke={OUTLINE} strokeWidth="6.5" />
+            <rect x="1" y="4" width="24" height="16" rx="8" fill="none" stroke="url(#kcChainLink)" strokeWidth="3.6" />
+            <path d="M6 6.2H18" stroke="#f8fafc" strokeWidth="1.1" strokeLinecap="round" opacity="0.72" />
+          </>
+        ) : (
+          <>
+            <rect x="2" y="8.5" width="20" height="7" rx="3.5" fill="#475569" stroke={OUTLINE} strokeWidth="2.1" />
+            <path d="M5 10.5H17" stroke="#e2e8f0" strokeWidth="1.3" strokeLinecap="round" opacity="0.8" />
+          </>
+        )}
+      </g>
+    ))}
+  </svg>
+);
+
+export const VsTierEmblem3D: React.FC<IconProps & { tierId: string; locked?: boolean }> = ({
+  tierId,
+  locked = false,
+  size = 28,
+  className,
+  style,
+}) => {
+  if (tierId === 'quick_1000') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 36 36" fill="none" className={className} style={style} aria-hidden="true">
+        <rect x="4" y="6" width="28" height="26" rx="8" fill="#0369a1" stroke={OUTLINE} strokeWidth="2.2" />
+        <rect x="4" y="4" width="28" height="25" rx="8" fill="#38bdf8" stroke={OUTLINE} strokeWidth="2.2" />
+        <path d="M8 7.5H20" stroke="#e0f2fe" strokeWidth="1.8" strokeLinecap="round" />
+        <path
+          d="M20.5 8.5L13 18.2H18L15.5 25.5L23.5 15.8H18.5L20.5 8.5Z"
+          fill="#fde047"
+          stroke={OUTLINE}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (tierId === 'standard_1500') {
+    return <SwordsArt size={size} className={className} style={style} />;
+  }
+  if (tierId === 'pro_2500') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 36 36"
+        fill="none"
+        className={className}
+        style={{ opacity: locked ? 0.72 : 1, ...style }}
+        aria-hidden="true"
+      >
+        <path
+          d="M18 3.5L30.5 8.5V17.5C30.5 25 25.2 30.8 18 33C10.8 30.8 5.5 25 5.5 17.5V8.5L18 3.5Z"
+          fill="#1e40af"
+          stroke={OUTLINE}
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M18 5.8L28 9.8V17.2C28 23.4 23.8 28.2 18 30.2C12.2 28.2 8 23.4 8 17.2V9.8L18 5.8Z"
+          fill="#60a5fa"
+          stroke="#bfdbfe"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M18 10.5L23 17L18 24.5L13 17L18 10.5Z"
+          fill="#e0f2fe"
+          stroke={OUTLINE}
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return <CrownArt size={size} className={className} style={{ opacity: locked ? 0.72 : 1, ...style }} color="#facc15" />;
+};

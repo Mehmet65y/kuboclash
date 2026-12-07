@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   ANIMATION_TOKENS,
   AnimationEventKey,
@@ -15,7 +15,7 @@ import {
   TypeScaleKey,
 } from '../design/tokens';
 import '../design/stylePreview.css';
-import { getThemeById } from '../systems/themes';
+import { getThemeById, getThemeThumbnailUrl } from '../systems/themes';
 import { CrownArt, KuboCrest, LeagueShieldArt, SwordsArt, TrophyArt } from './GameIcons';
 
 const renderMicroEmblemSvg = (kind: MicroEmblemKind): React.ReactNode => {
@@ -348,7 +348,7 @@ export const StylePreviewScene: React.FC = () => {
         {/* 4. Tipografi Ölçeği */}
         <section className="kc-stone-card">
           <div className="kc-section-head">
-            <h2 className="kc-section-title">4. Tipografi (Fredoka + Nunito)</h2>
+            <h2 className="kc-section-title">4. Tipografi (Baloo 2 + Nunito)</h2>
             <span className="kc-section-badge">{TYPOGRAPHY_TOKENS.numericVariant}</span>
           </div>
 
@@ -382,7 +382,7 @@ export const StylePreviewScene: React.FC = () => {
                       fontWeight: `var(--kc-text-${key}-weight)`,
                     }}
                   >
-                    {isDisplay ? 'Fredoka Başlık' : 'Nunito Gövde Metni'}
+                    {isDisplay ? 'Baloo 2 Başlık' : 'Nunito Gövde Metni'}
                   </span>
                   <span className="kc-block-sub">
                     {key} • {spec.sizePx}px / {spec.lineHeight}
@@ -471,7 +471,7 @@ export const StylePreviewScene: React.FC = () => {
               const theme = getThemeById(themeId);
               return (
                 <div key={themeId} className="kc-theme-thumb">
-                  <img src={`/themes/${themeId}.jpg`} alt={theme.name} loading="lazy" />
+                  <img src={getThemeThumbnailUrl(theme)} alt={theme.name} loading="lazy" decoding="async" />
                   <span>{theme.name}</span>
                 </div>
               );

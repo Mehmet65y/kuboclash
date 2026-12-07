@@ -1,4 +1,4 @@
-import { AbilityType } from '../engine/types';
+﻿import { AbilityType } from '../engine/types';
 import { BlockSkinStyle } from './themes';
 
 export interface StoreBundle {
@@ -36,7 +36,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 79.99,
     badge: '%50 İndirim',
     accentGradient: 'linear-gradient(135deg, #16a34a 0%, #0284c7 100%)',
-    artworkUrl: '/themes/crafted-wood.jpg',
+    artworkUrl: '/themes/crafted-wood.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['crafted-wood'],
@@ -55,7 +55,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 139.99,
     badge: 'En Popüler',
     accentGradient: 'linear-gradient(135deg, #0284c7 0%, #ea580c 100%)',
-    artworkUrl: '/themes/volcanic-core.jpg',
+    artworkUrl: '/themes/volcanic-core.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['glacier-peak', 'volcanic-core'],
@@ -74,7 +74,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 219.99,
     badge: 'Efsane Değer',
     accentGradient: 'linear-gradient(135deg, #059669 0%, #7c3aed 100%)',
-    artworkUrl: '/themes/sky-citadel.jpg',
+    artworkUrl: '/themes/sky-citadel.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['emerald-palace', 'sky-citadel'],
@@ -154,7 +154,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 119.99,
     badge: 'Özel Set',
     accentGradient: 'linear-gradient(135deg, #0d9488 0%, #d97706 100%)',
-    artworkUrl: '/themes/desert-mirage.jpg',
+    artworkUrl: '/themes/desert-mirage.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['bamboo-zen', 'desert-mirage'],
@@ -173,7 +173,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 169.99,
     badge: 'Çok Satan',
     accentGradient: 'linear-gradient(135deg, #0284c7 0%, #0f172a 100%)',
-    artworkUrl: '/themes/cyber-tokyo.jpg',
+    artworkUrl: '/themes/cyber-tokyo.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['cyber-tokyo', 'pirate-cove'],
@@ -273,7 +273,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 159.99,
     badge: 'Yeni 3D Efektli',
     accentGradient: 'linear-gradient(135deg, #1d4ed8 0%, #f59e0b 100%)',
-    artworkUrl: '/themes/royal-observatory.jpg',
+    artworkUrl: '/themes/royal-observatory.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['royal-observatory'],
@@ -292,7 +292,7 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     originalPriceTRY: 179.99,
     badge: 'Özel Sesli 3D',
     accentGradient: 'linear-gradient(135deg, #059669 0%, #ea580c 100%)',
-    artworkUrl: '/themes/aurora-forge.jpg',
+    artworkUrl: '/themes/aurora-forge.webp',
     oneTimeOnly: true,
     contents: {
       themes: ['aurora-forge'],
@@ -313,7 +313,7 @@ export const KUBO_PASS_GOLD_BUNDLE: StoreBundle = {
   originalPriceTRY: 119.99,
   badge: 'Sezon Bileti',
   accentGradient: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)',
-  artworkUrl: '/themes/golden-empire.jpg',
+  artworkUrl: '/themes/golden-empire.webp',
   oneTimeOnly: false,
   contents: {
     trophies: 50,

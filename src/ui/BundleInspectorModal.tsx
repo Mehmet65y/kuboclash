@@ -108,7 +108,7 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
           </button>
         </div>
 
-        <p style={{ margin: 0, fontSize: 12, color: '#cbd5e1', fontWeight: 700, textAlign: 'left', width: '100%' }}>
+        <p style={{ margin: 0, fontSize: 12.5, color: '#cbd5e1', fontWeight: 700, textAlign: 'left', width: '100%', lineHeight: 1.4 }}>
           {bundle.tagline}
         </p>
 
@@ -119,12 +119,19 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
             const t = getThemeById(resolvedId);
             return (
               <div key={resolvedId} className="bundle-item-row">
-                <div
-                  className="bundle-item-thumb"
-                  style={{ backgroundImage: `url('${t.imageUrl}')` }}
-                />
+                <div className="bundle-item-thumb">
+                  <img
+                    src={t.imageUrl}
+                    alt={t.name}
+                    className="bundle-item-thumb-img"
+                    loading="lazy"
+                    decoding="async"
+                    width={52}
+                    height={52}
+                  />
+                </div>
                 <div style={{ flex: 1, textAlign: 'left' }}>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#1e3a8a', textTransform: 'uppercase' }}>
                     Özel Tema Paketi
                   </div>
                   <div className="font-display" style={{ fontSize: 15 }}>
@@ -163,7 +170,7 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
                   <PieceMini piece={SAMPLE_PIECES[1]} skin={s} cellSize={14} />
                 </div>
                 <div style={{ flex: 1, textAlign: 'left' }}>
-                  <div style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
                     Özel Blok Seti
                   </div>
                   <div className="font-display" style={{ fontSize: 15 }}>
@@ -200,7 +207,7 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
                 <SparkleMagicIcon size={22} color="#fbbf24" />
               </div>
               <div style={{ flex: 1, textAlign: 'left' }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: '#15803d', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#15803d', textTransform: 'uppercase' }}>
                   Bölüm Yetenekleri
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
@@ -241,7 +248,7 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
                 <TrophyArt size={26} />
               </div>
               <div style={{ flex: 1, textAlign: 'left' }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
                   Bonus Kupa
                 </div>
                 <div className="font-display tabular-nums" style={{ fontSize: 17, color: '#b45309' }}>
@@ -252,40 +259,42 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
           )}
         </div>
 
-        {bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id) ? (
-          <button className="btn-game btn-green" style={{ width: '100%' }} onClick={onClose}>
-            <CheckTickIcon size={18} color="#f8fafc" /> Bu Pakete Zaten Sahipsin
-          </button>
-        ) : (
-          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {getBundleSavingsTRY(bundle) > 0 && (
-              <div
-                className="tabular-nums"
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 800,
-                  color: '#86efac',
-                  textAlign: 'center',
+        <div className="modal-sticky-footer">
+          {bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id) ? (
+            <button className="btn-game btn-green" style={{ width: '100%', minHeight: 48 }} onClick={onClose}>
+              <CheckTickIcon size={18} color="#f8fafc" /> Bu Pakete Zaten Sahipsin
+            </button>
+          ) : (
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {getBundleSavingsTRY(bundle) > 0 && (
+                <div
+                  className="tabular-nums"
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 800,
+                    color: '#86efac',
+                    textAlign: 'center',
+                  }}
+                >
+                  {formatTRY(getBundleSavingsTRY(bundle))} Tasarruf (-%{getBundleSavingsPct(bundle)}) • Anında Teslimat
+                </div>
+              )}
+              <button
+                className="btn-game btn-green tabular-nums"
+                style={{ width: '100%', minHeight: 48 }}
+                disabled={billingBusy}
+                onClick={async () => {
+                  const chosen = bundle;
+                  onClose();
+                  await onPurchaseBundle(chosen);
                 }}
               >
-                {formatTRY(getBundleSavingsTRY(bundle))} Tasarruf (-%{getBundleSavingsPct(bundle)}) • Anında Teslimat
-              </div>
-            )}
-            <button
-              className="btn-game btn-green tabular-nums"
-              style={{ width: '100%' }}
-              disabled={billingBusy}
-              onClick={async () => {
-                const chosen = bundle;
-                onClose();
-                await onPurchaseBundle(chosen);
-              }}
-            >
-              <ShopBagGameIcon size={18} />
-              {billingBusy ? 'İşleniyor...' : `Satın Al • ${billing.getDisplayPrice(bundle)}`}
-            </button>
-          </div>
-        )}
+                <ShopBagGameIcon size={18} />
+                {billingBusy ? 'İşleniyor...' : `Satın Al • ${billing.getDisplayPrice(bundle)}`}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>,
     document.body

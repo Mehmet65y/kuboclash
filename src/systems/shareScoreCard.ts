@@ -1,4 +1,4 @@
-import { getLeagueForRating } from '../engine/scoring';
+﻿import { getLeagueForRating } from '../engine/scoring';
 import { getCrownById } from './achievements';
 import { copyPlainText } from './clipboard';
 import { PlayerProfile } from './economy';
@@ -85,7 +85,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
 
   // Brand header
   ctx.textAlign = 'center';
-  ctx.font = "800 54px 'Fredoka', 'Nunito', sans-serif";
+  ctx.font = "800 54px 'Baloo 2', 'Nunito', sans-serif";
   ctx.fillStyle = '#f8fafc';
   ctx.fillText('KUBO CLASH', W / 2, 118);
 
@@ -123,7 +123,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
   ctx.stroke();
 
   // Player Name & Prestige League Plate
-  ctx.font = "800 34px 'Fredoka', 'Nunito', sans-serif";
+  ctx.font = "800 34px 'Baloo 2', 'Nunito', sans-serif";
   ctx.fillStyle = '#111e42';
   ctx.fillText(payload.profile.username, W / 2, 288);
 
@@ -134,7 +134,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.font = "800 20px 'Fredoka', 'Nunito', sans-serif";
+  ctx.font = "800 20px 'Baloo 2', 'Nunito', sans-serif";
   ctx.fillStyle = league.color;
   const crownSuffix = crown ? ` • ${crown.name}` : '';
   ctx.fillText(`${league.name.toUpperCase()} (${payload.profile.vsRating} MMR)${crownSuffix ? ' ★' : ''}`, W / 2, 338);
@@ -144,12 +144,12 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
   ctx.fillStyle = '#475569';
   ctx.fillText(payload.kind === 'vs' ? 'DÜELLO SKORU' : 'TOPLAM SKOR', W / 2, 412);
 
-  ctx.font = "800 88px 'Fredoka', 'Nunito', sans-serif";
+  ctx.font = "800 88px 'Baloo 2', 'Nunito', sans-serif";
   ctx.fillStyle = '#1d4ed8';
   ctx.fillText(payload.score.toLocaleString('tr-TR'), W / 2, 502);
 
   if (payload.kind === 'vs') {
-    ctx.font = "800 26px 'Fredoka', 'Nunito', sans-serif";
+    ctx.font = "800 26px 'Baloo 2', 'Nunito', sans-serif";
     ctx.fillStyle = payload.vsWon ? '#15803d' : '#be123c';
     ctx.fillText(
       `Rakip (${payload.vsOpponentName ?? 'Oyuncu'}): ${(payload.vsOpponentScore ?? 0).toLocaleString('tr-TR')}`,
@@ -194,7 +194,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
   ctx.font = "800 20px 'Nunito', sans-serif";
   ctx.fillStyle = '#451a03';
   ctx.fillText('BENİ ARKADAŞ EKLE & MEYDAN OKU!', W / 2, 762);
-  ctx.font = "800 28px 'Fredoka', 'Nunito', sans-serif";
+  ctx.font = "800 28px 'Baloo 2', 'Nunito', sans-serif";
   ctx.fillText(`OYUNCU ID: ${payload.profile.id}`, W / 2, 798);
 
   return new Promise((resolve) => {

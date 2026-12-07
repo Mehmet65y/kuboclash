@@ -120,7 +120,7 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
           </div>
         </div>
 
-        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="modal-sticky-footer">
           {freeReady && (
             <button
               type="button"

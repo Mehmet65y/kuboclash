@@ -272,6 +272,10 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
     let destroyed = false;
     let dirty = true;
     let lastPassiveFrameMs = 0;
+    let lastHighFreqFrameMs = 0;
+    let lastObservedW = 0;
+    let lastObservedH = 0;
+    let resizeThrottleTimer: number | null = null;
 
     const scheduleFrame = () => {
       if (!destroyed && rafId === 0) {
@@ -327,6 +331,13 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
 
       dirty = false;
       lastPassiveFrameMs = timeMs;
+      const frameStartMs = performance.now();
+      const frameDeltaMs = highFreq && lastHighFreqFrameMs > 0 ? timeMs - lastHighFreqFrameMs : 16.67;
+      if (highFreq) {
+        lastHighFreqFrameMs = timeMs;
+      } else {
+        lastHighFreqFrameMs = 0;
+      }
 
       const canvas = boardRef.current;
       if (canvas) {
@@ -612,6 +623,11 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
         }
       }
 
+      if (highFreq) {
+        const renderWorkMs = performance.now() - frameStartMs;
+        vfxRef.current.reportFramePerformance(renderWorkMs, frameDeltaMs);
+      }
+
       if (needsHighFreqAnimation() || needsPassivePulse()) {
         scheduleFrame();
       } else {
@@ -621,12 +637,30 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
     };
 
     const canvasEl = boardRef.current;
+    const scheduleThrottledResize = () => {
+      if (destroyed || resizeThrottleTimer !== null) return;
+      resizeThrottleTimer = window.setTimeout(() => {
+        resizeThrottleTimer = null;
+        if (!destroyed) requestRender();
+      }, 90);
+    };
+
     let resizeObserver: ResizeObserver | null = null;
     if (canvasEl && typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(() => requestRender());
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (entry) {
+          const w = Math.round(entry.contentRect.width);
+          const h = Math.round(entry.contentRect.height);
+          if (w === lastObservedW && h === lastObservedH) return;
+          lastObservedW = w;
+          lastObservedH = h;
+        }
+        scheduleThrottledResize();
+      });
       resizeObserver.observe(canvasEl);
     }
-    const onResize = () => requestRender();
+    const onResize = () => scheduleThrottledResize();
     window.addEventListener('resize', onResize);
 
     const onVisibility = () => {
@@ -648,6 +682,9 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
       destroyed = true;
       if (rafId !== 0) {
         cancelAnimationFrame(rafId);
+      }
+      if (resizeThrottleTimer !== null) {
+        window.clearTimeout(resizeThrottleTimer);
       }
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
@@ -676,6 +713,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
     <canvas
       ref={boardRef}
       className={`board-canvas ${bombTargetMode ? 'bomb-cursor' : ''}`}
+      style={{ touchAction: 'none' }}
       onPointerMove={(e) => {
         if (!bombTargetMode || !onBombHoverChange) return;
         onBombHoverChange(getCoordFromEvent(e));

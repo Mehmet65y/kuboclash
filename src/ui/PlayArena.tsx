@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { ANIMATION_TOKENS, getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
 import {
   applyAbilityBomb,
@@ -116,12 +117,21 @@ interface PlayArenaProps {
 }
 
 interface DragState {
+  pointerId: number;
   source: 'tray' | 'hold';
   trayIndex: number;
   piece: Piece;
   pointerX: number;
   pointerY: number;
   isTouch: boolean;
+}
+
+/**
+ * Computes touch drag lift offset (~1.7x board cell size, minimum 62px)
+ * so the dragged piece stays clearly visible above the player's finger.
+ */
+function getTouchLiftOffsetPx(cellSize: number): number {
+  return Math.round(Math.max(SPACING_TOKENS.touchLiftOffsetPx, cellSize * 1.7));
 }
 
 export const PlayArena: React.FC<PlayArenaProps> = ({
@@ -165,6 +175,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const skin = getBlockSkinById(profile.activeBlockSkin);
 
   const boardRef = useRef<HTMLCanvasElement | null>(null);
+  const boardWrapRef = useRef<HTMLDivElement | null>(null);
   const traySlotsRef = useRef<HTMLDivElement | null>(null);
   const holdSlotRef = useRef<HTMLDivElement | null>(null);
   const [traySlotInnerBox, setTraySlotInnerBox] = useState<{ w: number; h: number }>({ w: 68, h: 68 });
@@ -313,15 +324,73 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       }
     };
     updateSlotBoxes();
+    let throttleTimer: number | null = null;
+    const scheduleUpdate = () => {
+      if (throttleTimer !== null) return;
+      throttleTimer = window.setTimeout(() => {
+        throttleTimer = null;
+        updateSlotBoxes();
+      }, 60);
+    };
     if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateSlotBoxes);
-      return () => window.removeEventListener('resize', updateSlotBoxes);
+      window.addEventListener('resize', scheduleUpdate);
+      return () => {
+        if (throttleTimer !== null) window.clearTimeout(throttleTimer);
+        window.removeEventListener('resize', scheduleUpdate);
+      };
     }
-    const ro = new ResizeObserver(updateSlotBoxes);
+    const ro = new ResizeObserver(scheduleUpdate);
     if (traySlotsRef.current) ro.observe(traySlotsRef.current);
     if (holdSlotRef.current) ro.observe(holdSlotRef.current);
-    return () => ro.disconnect();
+    return () => {
+      if (throttleTimer !== null) window.clearTimeout(throttleTimer);
+      ro.disconnect();
+    };
   }, [mode]);
+
+  // Dynamic board size calculation inside available flex height/width (360x640 -> 430x932, zero scroll)
+  useEffect(() => {
+    const wrapEl = boardWrapRef.current;
+    if (!wrapEl) return;
+    let lastSize = 0;
+    let throttleTimer: number | null = null;
+
+    const applyBoardSize = () => {
+      const w = wrapEl.clientWidth;
+      const h = wrapEl.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const maxCap = mode === 'vs' ? 372 : 408;
+      const nextSize = Math.max(240, Math.floor(Math.min(w - 16, h - 6, maxCap)));
+      if (nextSize !== lastSize) {
+        lastSize = nextSize;
+        wrapEl.style.setProperty('--arena-board-size', `${nextSize}px`);
+      }
+    };
+
+    applyBoardSize();
+    const scheduleResize = () => {
+      if (throttleTimer !== null) return;
+      throttleTimer = window.setTimeout(() => {
+        throttleTimer = null;
+        applyBoardSize();
+      }, 60);
+    };
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', scheduleResize);
+      return () => {
+        if (throttleTimer !== null) window.clearTimeout(throttleTimer);
+        window.removeEventListener('resize', scheduleResize);
+      };
+    }
+
+    const ro = new ResizeObserver(scheduleResize);
+    ro.observe(wrapEl);
+    return () => {
+      if (throttleTimer !== null) window.clearTimeout(throttleTimer);
+      ro.disconnect();
+    };
+  }, [mode, vsStage]);
 
   useEffect(() => {
     if (!vsRescueBanner) return;
@@ -708,6 +777,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (oppEmoteTimerRef.current) window.clearTimeout(oppEmoteTimerRef.current);
       if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
       if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
+      if (phaseTimerRef.current) window.clearTimeout(phaseTimerRef.current);
+      if (gainTimerRef.current) window.clearTimeout(gainTimerRef.current);
+      if (recordTimerRef.current) window.clearTimeout(recordTimerRef.current);
+      if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
     };
   }, []);
 
@@ -776,7 +849,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const rect = canvas.getBoundingClientRect();
     const pad = SPACING_TOKENS.boardPaddingPx;
     const cellSize = (rect.width - pad * 2) / GRID_SIZE;
-    const liftY = isTouch ? SPACING_TOKENS.touchLiftOffsetPx : 0;
+    const liftY = isTouch ? getTouchLiftOffsetPx(cellSize) : 0;
 
     const piecePxW = piece.width * cellSize;
     const piecePxH = piece.height * cellSize;
@@ -1202,11 +1275,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     }
 
     const handleMove = (e: PointerEvent) => {
-      if (e.cancelable) e.preventDefault();
       const activeDrag = dragRef.current;
-      if (!activeDrag) return;
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      if (e.cancelable) e.preventDefault();
 
-      setDrag((prev) => (prev ? { ...prev, pointerX: e.clientX, pointerY: e.clientY } : null));
+      setDrag((prev) => (prev && prev.pointerId === e.pointerId ? { ...prev, pointerX: e.clientX, pointerY: e.clientY } : prev));
       const nextCoord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
       setHoverCoord(nextCoord);
 
@@ -1223,7 +1296,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
     const handleUp = (e: PointerEvent) => {
       const activeDrag = dragRef.current;
-      if (activeDrag) {
+      if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+      if (e.type === 'pointerup') {
         const coord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
         if (coord) {
           commitPlacementRef.current(activeDrag.piece, activeDrag.source, activeDrag.trayIndex, coord);
@@ -1233,17 +1307,27 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setHoverCoord(null);
     };
 
+    const handleCancelAll = () => {
+      setDrag(null);
+      setHoverCoord(null);
+    };
+
     window.addEventListener('pointermove', handleMove, { passive: false });
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('pointercancel', handleUp);
+    window.addEventListener('blur', handleCancelAll);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('blur', handleCancelAll);
     };
   }, [isDragging, getDropCoord]);
 
   const handleTrayPointerDown = (e: React.PointerEvent, idx: number) => {
+    sound.unlock();
+    if (dragRef.current) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     const piece = tray[idx];
     if (!piece || endState || vsStage !== 'playing') return;
 
@@ -1289,6 +1373,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     void haptics.light();
     const isTouch = e.pointerType === 'touch';
     setDrag({
+      pointerId: e.pointerId,
       source: 'tray',
       trayIndex: idx,
       piece,
@@ -1300,6 +1385,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   };
 
   const handleHoldPointerDown = (e: React.PointerEvent) => {
+    sound.unlock();
+    if (dragRef.current) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (!holdPiece || endState || vsStage !== 'playing') return;
     if (activeAbility === 'rotate') {
       if (onConsumeAbility('rotate')) {
@@ -1319,6 +1407,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     void haptics.light();
     const isTouch = e.pointerType === 'touch';
     setDrag({
+      pointerId: e.pointerId,
       source: 'hold',
       trayIndex: -1,
       piece: holdPiece,
@@ -1362,7 +1451,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const nextIce = iceBrokenTotal + res.iceBroken;
     setIceBrokenTotal(nextIce);
     sound.playBomb();
-    sound.vibrate([25, 30, 45]);
+    void haptics.heavy();
     effectSeqRef.current += 1;
     setEffectEvent({
       id: effectSeqRef.current,
@@ -1405,6 +1494,51 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     window.addEventListener('kuboclash:hardware-back', onHwBack);
     return () => window.removeEventListener('kuboclash:hardware-back', onHwBack);
   }, [handleHeaderBack]);
+
+  // Auto-pause & cancel active drag when app/tab goes to background
+  useEffect(() => {
+    const handleBackground = () => {
+      setDrag(null);
+      setHoverCoord(null);
+      if (mode !== 'vs' && !endState && !classicRevivePrompt) {
+        setPauseOpen(true);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        handleBackground();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    let appHandle: { remove: () => Promise<void> } | null = null;
+    let cancelled = false;
+    if (Capacitor.isNativePlatform()) {
+      void import('@capacitor/app')
+        .then(async ({ App }) => {
+          const handle = await App.addListener('appStateChange', ({ isActive }) => {
+            if (!isActive) {
+              handleBackground();
+            }
+          });
+          if (cancelled) {
+            void handle.remove();
+          } else {
+            appHandle = handle;
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (appHandle) {
+        void appHandle.remove();
+      }
+    };
+  }, [mode, endState, classicRevivePrompt]);
 
   // Smooth easeOutCubic score roll-up (240-320ms) + scoreTick vertical pulse class trigger
   useEffect(() => {
@@ -1632,8 +1766,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 {recordLivePassed ? 'YENİ REKOR' : 'REKOR'}
               </div>
               <div
-                className={`score-value tabular-nums ${recordLivePassed && scoreTickActive ? 'is-ticking' : ''}`}
-                style={{ fontSize: 20, color: recordLivePassed ? '#fef08a' : '#fde047' }}
+                className={`score-value score-value-record tabular-nums ${recordLivePassed && scoreTickActive ? 'is-ticking' : ''}`}
+                style={{ color: recordLivePassed ? '#fef08a' : '#fde047' }}
               >
                 {Math.max(profile.bestClassicScore, displayScore).toLocaleString('tr-TR')}
               </div>
@@ -1759,7 +1893,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                   <div className="vs-player-meta">
                     <span className="vs-player-name-ellipsis">{profile.username}</span>
-                    <span className="tabular-nums" style={{ color: '#7dd3fc', flexShrink: 0 }}>
+                    <span className="vs-player-score tabular-nums" style={{ color: '#7dd3fc', flexShrink: 0 }}>
                       {displayScore.toLocaleString('tr-TR')}
                     </span>
                   </div>
@@ -1813,7 +1947,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                   <div className="vs-player-meta">
                     <span className="vs-player-name-ellipsis">{vsOpponent.name}</span>
-                    <span className="tabular-nums" style={{ color: '#fda4af', flexShrink: 0 }}>
+                    <span className="vs-player-score tabular-nums" style={{ color: '#fda4af', flexShrink: 0 }}>
                       {oppStuck ? 'ELENDİ' : oppScore.toLocaleString('tr-TR')}
                     </span>
                   </div>
@@ -1910,7 +2044,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       )}
 
       {/* 8x8 Canvas Board */}
-      <div className="board-wrap">
+      <div className="board-wrap" ref={boardWrapRef}>
         {tutorialStep === 1 && !drag && !endState && (
           <div className="tutorial-floating-hand" aria-hidden="true">
             <HandGuideIcon size={34} />
@@ -2014,7 +2148,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   <span className="ability-plus-badge" aria-label="Stok al">+</span>
                 )}
                 <AbilityIconArt type={ab.id} size={24} />
-                <span style={{ fontSize: 11, fontWeight: 800 }}>{ab.label}</span>
+                <span className="ability-label">{ab.label}</span>
               </button>
             );
           })}
@@ -2059,7 +2193,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       {/* Floating Dragged Piece (Scaled up + Touch Finger Lift Offset, GPU translate3d) */}
       {drag && (() => {
         const dragX = drag.pointerX;
-        const dragY = drag.pointerY - (drag.isTouch ? SPACING_TOKENS.touchLiftOffsetPx : 0);
+        const dragY = drag.pointerY - (drag.isTouch ? getTouchLiftOffsetPx(boardCellEstimate) : 0);
         return (
           <div
             className="drag-overlay lifted"
@@ -2148,7 +2282,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 className={`pause-toggle-btn ${hapticsEnabled ? 'on' : 'off'}`}
                 onClick={() => {
                   const next = !hapticsEnabled;
-                  haptics.enabled = next;
+                  haptics.setEnabled(next);
                   setHapticsEnabled(next);
                   sound.playClick();
                   if (next) void haptics.light();
@@ -2415,7 +2549,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     {vsResult.won ? 'KAZANAN • SEN' : 'SEN'}
                   </div>
                   <RankTagPill league={selfLeague} crownId={profile.equippedCrown} compact />
-                  <div className="font-display" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                  <div className="font-display vs-faceoff-name" style={{ fontSize: 13.5, fontWeight: 700 }}>
                     {profile.username}
                   </div>
                   <div className="font-display tabular-nums" style={{ fontSize: 20, fontWeight: 700, color: '#7dd3fc' }}>
@@ -2435,7 +2569,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     {!vsResult.won && !vsResult.draw ? 'KAZANAN • RAKİP' : 'RAKİP'}
                   </div>
                   <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
-                  <div className="font-display" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                  <div className="font-display vs-faceoff-name" style={{ fontSize: 13.5, fontWeight: 700 }}>
                     {vsOpponent.name}
                   </div>
                   <div className="font-display tabular-nums" style={{ fontSize: 20, fontWeight: 700, color: '#fda4af' }}>

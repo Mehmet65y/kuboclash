@@ -69,7 +69,7 @@ export const PiggyBankModal: React.FC<PiggyBankModalProps> = ({
             <TrophyArt size={30} />
             {piggy.storedTrophies.toLocaleString('tr-TR')}
           </div>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#bae6fd', marginTop: 2 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#e0f2fe', marginTop: 4 }}>
             {isFull
               ? 'Kumbara tamamen doldu! Maksimum değerde kırabilirsin.'
               : ready
@@ -91,37 +91,39 @@ export const PiggyBankModal: React.FC<PiggyBankModalProps> = ({
         <div
           style={{
             width: '100%',
-            padding: '9px 12px',
+            padding: '11px 13px',
             borderRadius: 14,
             background: 'rgba(12, 24, 62, 0.72)',
             border: '1.5px solid rgba(96, 165, 250, 0.35)',
             fontSize: 11.5,
             fontWeight: 700,
-            color: '#dbeafe',
+            color: '#f8fafc',
             textAlign: 'left',
-            lineHeight: 1.4,
+            lineHeight: 1.45,
           }}
         >
           Her Klasik, Macera ve 1v1 VS oyunundan sonra kupalarına ek olarak kumbarana bonus kupa birikir.
         </div>
 
-        <button
-          type="button"
-          className="btn-game btn-green tabular-nums"
-          style={{ width: '100%', minHeight: 50, fontSize: 15.5 }}
-          disabled={!ready || billingBusy}
-          onClick={() => {
-            sound.playClick();
-            void onBreakPiggyBank();
-          }}
-        >
-          <SparkleMagicIcon size={18} color="#fef08a" />
-          {billingBusy
-            ? 'İşleniyor...'
-            : ready
-              ? `Kumbarayı Kır (+${piggy.storedTrophies} Kupa) • ${formatTRY(KUBO_PIGGY_BANK_BUNDLE.priceTRY)}`
-              : `En az ${PIGGY_BANK_MIN_BREAK} Kupa Gerekli`}
-        </button>
+        <div className="modal-sticky-footer">
+          <button
+            type="button"
+            className="btn-game btn-green tabular-nums"
+            style={{ width: '100%', minHeight: 50, fontSize: 15.5 }}
+            disabled={!ready || billingBusy}
+            onClick={() => {
+              sound.playClick();
+              void onBreakPiggyBank();
+            }}
+          >
+            <SparkleMagicIcon size={18} color="#fef08a" />
+            {billingBusy
+              ? 'İşleniyor...'
+              : ready
+                ? `Kumbarayı Kır (+${piggy.storedTrophies} Kupa) • ${formatTRY(KUBO_PIGGY_BANK_BUNDLE.priceTRY)}`
+                : `En az ${PIGGY_BANK_MIN_BREAK} Kupa Gerekli`}
+          </button>
+        </div>
       </div>
     </div>
   );

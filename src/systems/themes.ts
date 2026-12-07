@@ -30,6 +30,7 @@ export interface GameTheme {
   /** When set, cannot be bought with trophies or TL — earned exclusively by achievement/ranking */
   exclusiveReward?: 'weekly_first';
   imageUrl: string;
+  thumbnailUrl?: string;
   ambientEffect: AmbientEffectType;
   includedItems: string[];
   scrimTop: string;
@@ -88,7 +89,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Taş sütunlar, meşaleler ve gece gökyüzü',
     description: 'Klasik rekabet arenası. Taş kemerler, sıcak meşale ışığı ve yüksek kontrastlı koyu safir tahta.',
     price: 0,
-    imageUrl: '/themes/classic-arena.jpg',
+    imageUrl: '/themes/classic-arena.webp',
+    thumbnailUrl: '/themes/thumbs/classic-arena.webp',
     ambientEffect: 'sparkles',
     includedItems: ['Arena Arka Planı', 'Safir Taş Tahta', 'Altın Kıvılcımlar'],
     scrimTop: 'rgba(11, 20, 50, 0.45)',
@@ -115,7 +117,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Kuzey ışıkları, donmuş kristaller ve kar yağışı',
     description: 'Kutup gecesi altında parlayan buzul kayalıkları, buz çerçeveli tahta ve süzülen kar taneleri.',
     price: 750,
-    imageUrl: '/themes/glacier-peak.jpg',
+    imageUrl: '/themes/glacier-peak.webp',
+    thumbnailUrl: '/themes/thumbs/glacier-peak.webp',
     ambientEffect: 'snow',
     includedItems: ['Buzul Sahnesi', 'Kristal Çerçeve', 'Kar Efekti'],
     scrimTop: 'rgba(6, 24, 52, 0.34)',
@@ -142,7 +145,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'El işçiliği sıcak ceviz masa ve gün ışığı',
     description: 'Doğal ahşap doku, yumuşak güneş süzmeleri ve göz yormayan organik bulmaca tahtası.',
     price: 1100,
-    imageUrl: '/themes/crafted-wood.jpg',
+    imageUrl: '/themes/crafted-wood.webp',
+    thumbnailUrl: '/themes/thumbs/crafted-wood.webp',
     ambientEffect: 'dust',
     includedItems: ['Ceviz Masa Sahnesi', 'Oyma Ahşap Tahta', 'Gün Işığı Tozları'],
     scrimTop: 'rgba(42, 23, 9, 0.38)',
@@ -169,7 +173,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Obsidyen kayalar, kor lavlar ve yükselen kıvılcım',
     description: 'Lav nehirleriyle çevrili bazalt kanyon, alev kenarlı obsidyen tahta ve yükselen kor parçacıkları.',
     price: 1800,
-    imageUrl: '/themes/volcanic-core.jpg',
+    imageUrl: '/themes/volcanic-core.webp',
+    thumbnailUrl: '/themes/thumbs/volcanic-core.webp',
     ambientEffect: 'embers',
     includedItems: ['Volkan Kanyonu', 'Obsidyen Tahta', 'Kor Kıvılcımları'],
     scrimTop: 'rgba(28, 10, 10, 0.36)',
@@ -196,7 +201,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Turkuaz su altı tapınağı ve güneş huzmeleri',
     description: 'Berrak okyanus derinliklerinde parlayan güneş ışıkları, mercan resifleri ve yükselen baloncuklar.',
     price: 2500,
-    imageUrl: '/themes/ocean-reef.jpg',
+    imageUrl: '/themes/ocean-reef.webp',
+    thumbnailUrl: '/themes/thumbs/ocean-reef.webp',
     ambientEffect: 'bubbles',
     includedItems: ['Mercan Resifi', 'Turkuaz Tahta', 'Su Baloncukları'],
     scrimTop: 'rgba(5, 36, 54, 0.34)',
@@ -223,7 +229,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Altın kemerli zümrüt saray ve asil ışıklar',
     description: 'Altın varaklı kemerler, zümrüt sütunlar ve kraliyet mücevheri hissi veren özel arena.',
     price: 3600,
-    imageUrl: '/themes/emerald-palace.jpg',
+    imageUrl: '/themes/emerald-palace.webp',
+    thumbnailUrl: '/themes/thumbs/emerald-palace.webp',
     ambientEffect: 'sparkles',
     includedItems: ['Zümrüt Saray', 'Altın Kenarlı Tahta', 'Kraliyet Parıltısı'],
     scrimTop: 'rgba(3, 35, 28, 0.36)',
@@ -250,7 +257,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Bulutların üzerinde yükselen yıldızlı tapınak',
     description: 'Mor şafak bulutları, göksel halkalar ve mermer sütunlar arasında süzülen efsanevi arena.',
     price: 5500,
-    imageUrl: '/themes/sky-citadel.jpg',
+    imageUrl: '/themes/sky-citadel.webp',
+    thumbnailUrl: '/themes/thumbs/sky-citadel.webp',
     ambientEffect: 'sparkles',
     includedItems: ['Gökyüzü Tapınağı', 'Ametist Tahta', 'Yıldız Parıltısı'],
     scrimTop: 'rgba(26, 16, 62, 0.34)',
@@ -278,7 +286,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     description: 'Mağazada satılmaz! Haftalık sıralamayı 1. sırada tamamlayan şampiyonlara verilen en prestijli altın arena.',
     price: 0,
     exclusiveReward: 'weekly_first',
-    imageUrl: '/themes/golden-empire.jpg',
+    imageUrl: '/themes/golden-empire.webp',
+    thumbnailUrl: '/themes/thumbs/golden-empire.webp',
     ambientEffect: 'sparkles',
     includedItems: ['Şampiyon Arenası', 'Saf Altın Tahta', 'İmparator Kıvılcımı'],
     scrimTop: 'rgba(34, 16, 2, 0.34)',
@@ -331,7 +340,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Gün batımı kumları ve vaha kemerleri',
     description: 'Sıcak kumtaşı kemerler, çöl güneşi ve yüksek kontrastlı tarçın tahtası.',
     price: 1500,
-    imageUrl: '/themes/desert-mirage.jpg',
+    imageUrl: '/themes/desert-mirage.webp',
+    thumbnailUrl: '/themes/thumbs/desert-mirage.webp',
     ambientEffect: 'dust',
     includedItems: ['Altın Çöl Sahnesi', 'Kumtaşı Tahta', 'Gün Işığı Taneleri'],
     scrimTop: 'rgba(54, 21, 7, 0.36)',
@@ -384,7 +394,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Gece kulesi, holografik köprüler ve ışık huzmeleri',
     description: 'Fütüristik gece metropolü, elektrik cyan çerçeveli koyu karbon ızgara.',
     price: 2600,
-    imageUrl: '/themes/cyber-tokyo.jpg',
+    imageUrl: '/themes/cyber-tokyo.webp',
+    thumbnailUrl: '/themes/thumbs/cyber-tokyo.webp',
     ambientEffect: 'sparkles',
     includedItems: ['Siber Kule Sahnesi', 'Karbon Cyan Tahta', 'Işık Parıltısı'],
     scrimTop: 'rgba(9, 15, 38, 0.36)',
@@ -411,7 +422,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Çilek kreması, nane şekeri ve karamel tepeler',
     description: 'Tatlı jöle kemerler, çilekli şeker çerçeve ve canlı şekerleme arenası.',
     price: 2900,
-    imageUrl: '/themes/candy-kingdom.jpg',
+    imageUrl: '/themes/candy-kingdom.webp',
+    thumbnailUrl: '/themes/thumbs/candy-kingdom.webp',
     ambientEffect: 'sparkles',
     includedItems: ['Şeker Kalesi', 'Frambuaz Tahta', 'Şeker Parıltısı'],
     scrimTop: 'rgba(68, 8, 36, 0.35)',
@@ -568,7 +580,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Altın usturlab halkaları, yıldız haritası ve prizma efektleri',
     description: 'Altın pirinç kubbeli kraliyet rasathanesi, yıldız patlama efektleri ve göksel parıltılar.',
     price: 3200,
-    imageUrl: '/themes/royal-observatory.jpg',
+    imageUrl: '/themes/royal-observatory.webp',
+    thumbnailUrl: '/themes/thumbs/royal-observatory.webp',
     ambientEffect: 'sparkles',
     includedItems: ['3D Rasathane Sahnesi', 'Altın Pirinç Tahta', 'Yıldız Kırılma Efekti'],
     scrimTop: 'rgba(10, 22, 62, 0.36)',
@@ -595,7 +608,8 @@ export const GAME_THEMES: readonly GameTheme[] = [
     tagline: 'Zümrüt aurora ışıkları, kor kıvılcımları ve örs efektleri',
     description: 'Kuzey ışıklarıyla aydınlanan kadim rün demirhanesi, sıcak kor kıvılcımları ve elmas kırılma dalgaları.',
     price: 3800,
-    imageUrl: '/themes/aurora-forge.jpg',
+    imageUrl: '/themes/aurora-forge.webp',
+    thumbnailUrl: '/themes/thumbs/aurora-forge.webp',
     ambientEffect: 'embers',
     includedItems: ['3D Demirhane Sahnesi', 'Rünlü Taş Tahta', 'Aurora & Kor Efekti'],
     scrimTop: 'rgba(8, 28, 42, 0.34)',
@@ -879,4 +893,81 @@ export function getThemeById(id: string): GameTheme {
 
 export function getBlockSkinById(id: string): BlockSkin {
   return BLOCK_SKINS.find((s) => s.id === id) ?? BLOCK_SKINS[0];
+}
+
+export function getThemeThumbnailUrl(theme: GameTheme): string {
+  return theme.thumbnailUrl ?? theme.imageUrl;
+}
+
+const decodedImageCache = new Map<string, Promise<void>>();
+
+/**
+ * Loads and decodes a theme image off the main paint path via `img.decode()`.
+ * Deduplicates concurrent/repeated requests and never rejects.
+ */
+export function preloadThemeImage(url: string): Promise<void> {
+  if (!url || typeof window === 'undefined' || typeof Image === 'undefined') {
+    return Promise.resolve();
+  }
+  const existing = decodedImageCache.get(url);
+  if (existing) return existing;
+
+  const promise = new Promise<void>((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    if (typeof img.decode === 'function') {
+      img.decode().then(resolve, resolve);
+    } else {
+      img.onload = () => resolve();
+      img.onerror = () => resolve();
+    }
+  });
+
+  decodedImageCache.set(url, promise);
+  return promise;
+}
+
+/**
+ * Immediately loads and decodes the active theme's full background image
+ * so it is ready for the first frame.
+ */
+export function preloadActiveTheme(themeId: string): Promise<void> {
+  const theme = getThemeById(themeId);
+  return preloadThemeImage(theme.imageUrl);
+}
+
+/**
+ * Sequentially pre-decodes showcase theme thumbnails during browser idle time
+ * to keep shop transitions smooth without contending with initial startup.
+ */
+export function prewarmShowcaseThemesIdle(activeThemeId?: string, includeReserve = false): void {
+  if (typeof window === 'undefined') return;
+  const activeId = activeThemeId ? normalizeThemeId(activeThemeId) : undefined;
+  const queue = getShowcaseThemes(includeReserve)
+    .filter((t) => t.id !== activeId)
+    .map((t) => getThemeThumbnailUrl(t));
+
+  const scheduleIdle = (cb: () => void) => {
+    const win = window as Window & {
+      requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(cb, { timeout: 1500 });
+    } else {
+      window.setTimeout(cb, 250);
+    }
+  };
+
+  const step = () => {
+    const nextUrl = queue.shift();
+    if (!nextUrl) return;
+    void preloadThemeImage(nextUrl).then(() => {
+      if (queue.length > 0) scheduleIdle(step);
+    });
+  };
+
+  if (queue.length > 0) {
+    scheduleIdle(step);
+  }
 }

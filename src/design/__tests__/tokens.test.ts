@@ -72,9 +72,9 @@ describe('Studio Design Tokens & Art Bible invariants (GATE 2)', () => {
     assertNoPureBlack(toCssTokenEntries().map(([, v]) => v));
   });
 
-  it('enforces Fredoka + Nunito only (no Plus Jakarta Sans / 3rd font) and tabular-nums', () => {
-    expect(TYPOGRAPHY_TOKENS.allowedFontFamilies).toEqual(['Fredoka', 'Nunito']);
-    expect(TYPOGRAPHY_TOKENS.displayFont).toContain('Fredoka');
+  it('enforces Baloo 2 + Nunito only (no Plus Jakarta Sans / 3rd font) and tabular-nums', () => {
+    expect(TYPOGRAPHY_TOKENS.allowedFontFamilies).toEqual(['Baloo 2', 'Nunito']);
+    expect(TYPOGRAPHY_TOKENS.displayFont).toContain('Baloo 2');
     expect(TYPOGRAPHY_TOKENS.displayFont).toContain('Nunito');
     expect(TYPOGRAPHY_TOKENS.bodyFont).toContain('Nunito');
     expect(TYPOGRAPHY_TOKENS.displayFont).not.toContain('Plus Jakarta Sans');
@@ -82,9 +82,15 @@ describe('Studio Design Tokens & Art Bible invariants (GATE 2)', () => {
     expect(TYPOGRAPHY_TOKENS.numericVariant).toBe('tabular-nums');
 
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
-    expect(html).toContain('family=Fredoka');
-    expect(html).toContain('family=Nunito');
+    expect(html).toContain('/fonts/baloo-2-latin-700-normal.woff2');
+    expect(html).toContain('/fonts/nunito-latin-700-normal.woff2');
+    expect(html).not.toContain('fonts.googleapis.com');
     expect(html).not.toContain('Plus+Jakarta+Sans');
+
+    const shellCss = readFileSync(resolve(process.cwd(), 'src/styles/mobile/shell.css'), 'utf8');
+    expect(shellCss).toContain("font-family: 'Baloo 2'");
+    expect(shellCss).toContain("font-family: 'Nunito'");
+    expect(shellCss).toContain('font-display: swap');
   });
 
   it('enforces 80-400ms animation durations, 4/8px spacing, >=44dp touch targets, and differentiated radii', () => {

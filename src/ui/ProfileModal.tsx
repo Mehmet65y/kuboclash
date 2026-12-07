@@ -103,7 +103,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
                 <RankTagPill league={league} crownId={profile.equippedCrown} />
               </div>
-              <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: league.color }}>
+              <div className="tabular-nums" style={{ fontSize: 12.5, fontWeight: 800, color: '#e0f2fe', marginTop: 2 }}>
                 {league.name} • {profile.vsRating} MMR
               </div>
               <button type="button" className="player-id-chip tabular-nums" onClick={handleCopyMyId} title="Oyuncu ID'ni kopyala">
@@ -131,7 +131,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
               ))
             ) : (
-              <span style={{ fontSize: 11, color: '#bfdbfe', fontWeight: 700 }}>
+              <span style={{ fontSize: 11.5, color: '#e0f2fe', fontWeight: 700 }}>
                 Başarımlar sekmesinden 3 özel rozet seçip burada sergileyebilirsin
               </span>
             )}
@@ -190,11 +190,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <div style={{ display: 'flex', gap: 7 }}>
               <input
                 className="nick-input"
-                style={{ flex: 1, textAlign: 'left', padding: '9px 11px', fontSize: 13 }}
+                style={{ flex: 1, textAlign: 'left', padding: '9px 11px', fontSize: 16 }}
                 placeholder="Arkadaş ID Gir (ör. KC-7F4A29)"
                 maxLength={14}
+                inputMode="text"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                enterKeyHint="done"
                 value={friendIdInput}
-                onChange={(e) => setFriendIdInput(e.target.value)}
+                onFocus={(e) => {
+                  const el = e.currentTarget;
+                  window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 180);
+                }}
+                onChange={(e) => setFriendIdInput(e.target.value.toUpperCase())}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleSubmitFriend();
                 }}
@@ -218,7 +228,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <LeagueShieldArt size={24} color={getLeagueForRating(req.vsRating).color} />
                     <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
                       <div style={{ fontWeight: 800, fontSize: 13 }}>{req.username}</div>
-                      <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                      <div className="tabular-nums" style={{ fontSize: 11, color: '#334e86', fontWeight: 700 }}>
                         {req.id} • {req.vsRating} MMR
                       </div>
                     </div>
@@ -267,7 +277,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         <div style={{ fontWeight: 800, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {fr.username}
                         </div>
-                        <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                        <div className="tabular-nums" style={{ fontSize: 11, color: '#334e86', fontWeight: 700 }}>
                           {fr.id} • {frLeague.name} ({fr.vsRating} MMR) •{' '}
                           <span style={{ color: isInMatch ? '#b45309' : isOnline ? '#15803d' : '#475569' }}>
                             {isInMatch ? 'Maçta' : isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}
@@ -327,7 +337,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 GEÇMİŞ SEZON RANK ROZETLERİ ({profile.pastSeasonBadges.length})
               </div>
               {profile.pastSeasonBadges.length === 0 ? (
-                <div className="modal-stat-box" style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, textAlign: 'left' }}>
+                <div className="modal-stat-box" style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, textAlign: 'left' }}>
                   Her ay sonu VS sezonu sıfırlandığında bitirdiğin ligin kalıcı rozeti burada birikir.
                 </div>
               ) : (
@@ -338,8 +348,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       <div className="font-display" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.1 }}>
                         {b.leagueName.replace(' Ligi', '')}
                       </div>
-                      <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8' }}>{b.seasonLabel}</div>
-                      <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)' }}>
+                      <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8' }}>{b.seasonLabel}</div>
+                      <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: '#334e86' }}>
                         {b.finalMmr.toLocaleString('tr-TR')} MMR
                       </div>
                     </div>
@@ -355,10 +365,25 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
                   className="nick-input"
-                  style={{ flex: 1, textAlign: 'left', padding: '9px 12px' }}
+                  style={{ flex: 1, textAlign: 'left', padding: '9px 12px', fontSize: 16 }}
                   maxLength={16}
+                  inputMode="text"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="words"
+                  enterKeyHint="done"
                   value={nameDraft}
+                  onFocus={(e) => {
+                    const el = e.currentTarget;
+                    window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 180);
+                  }}
                   onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const trimmed = nameDraft.trim();
+                      if (trimmed.length >= 2) onSaveUsername(trimmed);
+                    }
+                  }}
                 />
                 <button
                   className="btn-game btn-green"
@@ -378,7 +403,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* TAB 2: Collectible Crowns Showcase */}
         {tab === 'crowns' && (
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'left', fontWeight: 700 }}>
+            <div style={{ fontSize: 11.5, color: '#334e86', textAlign: 'left', fontWeight: 700 }}>
               Kazandığın taçlardan birini takarak hem profilinde hem sıralamada adının yanında sergileyebilirsin.
             </div>
             <div className="crown-grid">
@@ -394,11 +419,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   >
                     <span
                       style={{
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: 800,
                         textTransform: 'uppercase',
-                        color: owned ? crown.color : 'var(--muted)',
-                        letterSpacing: '0.05em',
+                        color: owned ? '#1e3a8a' : '#334e86',
+                        letterSpacing: '0.04em',
                       }}
                     >
                       {crown.rarity}
@@ -407,7 +432,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <div className="font-display" style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.15 }}>
                       {crown.name}
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 700 }}>
+                    <div style={{ fontSize: 11, color: '#334e86', fontWeight: 700 }}>
                       {crown.requirementLabel}
                     </div>
                     {equipped ? (
@@ -452,8 +477,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           padding: '4px 10px',
                           borderRadius: 999,
                           background: '#e2e8f0',
-                          border: '1.5px solid #94a3b8',
-                          color: '#475569',
+                          border: '1.5px solid #64748b',
+                          color: '#1e3a8a',
                           fontSize: 11,
                           fontWeight: 800,
                           display: 'inline-flex',
@@ -461,7 +486,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           gap: 4,
                         }}
                       >
-                        <LockPadIcon size={11} color="#64748B" /> Kilitli
+                        <LockPadIcon size={11} color="#334e86" /> Kilitli
                       </span>
                     )}
                   </button>
@@ -474,7 +499,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* TAB 3: Special Achievements + Pin to Profile Showcase */}
         {tab === 'achievements' && (
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="tabular-nums" style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'left', fontWeight: 700 }}>
+            <div className="tabular-nums" style={{ fontSize: 11.5, color: '#334e86', textAlign: 'left', fontWeight: 700 }}>
               Açtığın başarımları <strong>Vitrinde Göster</strong> ile profil kartına sabitleyebilirsin ({profile.featuredAchievements.length}/3).
             </div>
 
@@ -494,7 +519,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         {ach.rewardCrownId && <CrownArt size={13} color="#f59e0b" />}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginTop: 2 }}>{ach.description}</div>
+                    <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 2 }}>{ach.description}</div>
                     <div className="ach-bar-wrap">
                       <div className="ach-bar-fill" style={{ width: `${pct}%` }} />
                     </div>
@@ -510,7 +535,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       <span>{pinned ? 'Vitrinde' : 'Göster'}</span>
                     </button>
                   ) : (
-                    <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', minWidth: 34, textAlign: 'right' }}>
+                    <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#1e3a8a', minWidth: 34, textAlign: 'right' }}>
                       {current}/{target}
                     </div>
                   )}

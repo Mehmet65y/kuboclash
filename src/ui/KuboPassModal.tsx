@@ -146,7 +146,7 @@ export const KuboPassModal: React.FC<KuboPassModalProps> = ({
                 <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, color: '#451a03' }}>
                   ALTIN PASS KİLİDİNİ AÇ
                 </div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#78350f' }}>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#78350f' }}>
                   3 blok görünümü, Altın İmparatorluk &amp; +50 Anında Kupa!
                 </div>
               </div>
@@ -258,7 +258,7 @@ export const KuboPassModal: React.FC<KuboPassModalProps> = ({
                       ) : freeReady ? (
                         <span className="pass-claim-pill">AL</span>
                       ) : (
-                        <LockPadIcon size={12} color="#64748B" />
+                        <LockPadIcon size={12} color="#475569" />
                       )}
                     </span>
                   </div>

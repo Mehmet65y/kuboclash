@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { BlockSkinStyle } from '../systems/themes';
 
 export type MusicMode = 'off' | 'calm' | 'versus';
@@ -237,8 +238,92 @@ class SoundEngine {
   private musicMode: MusicMode = 'off';
   private musicTimer: number | null = null;
   private musicStep = 0;
+  private isBackgrounded = false;
+  private lifecycleBound = false;
+  private unlockBound = false;
+
+  constructor() {
+    this.bindLifecycle();
+    this.bindFirstGestureUnlock();
+  }
+
+  private bindFirstGestureUnlock() {
+    if (this.unlockBound || typeof window === 'undefined') return;
+    this.unlockBound = true;
+    const onFirstGesture = () => {
+      this.unlock();
+      if (this.ctx && this.ctx.state === 'running') {
+        window.removeEventListener('pointerdown', onFirstGesture, true);
+        window.removeEventListener('touchstart', onFirstGesture, true);
+        window.removeEventListener('keydown', onFirstGesture, true);
+      }
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true, capture: true });
+    window.addEventListener('touchstart', onFirstGesture, { passive: true, capture: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true, capture: true });
+  }
+
+  private bindLifecycle() {
+    if (this.lifecycleBound || typeof document === 'undefined') return;
+    this.lifecycleBound = true;
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.suspendForBackground();
+      } else {
+        this.resumeFromBackground();
+      }
+    });
+
+    if (Capacitor.isNativePlatform()) {
+      void import('@capacitor/app')
+        .then(({ App }) => {
+          void App.addListener('appStateChange', ({ isActive }) => {
+            if (isActive) {
+              this.resumeFromBackground();
+            } else {
+              this.suspendForBackground();
+            }
+          });
+        })
+        .catch(() => {});
+    }
+  }
+
+  public unlock() {
+    if (!this.enabled && !this.musicEnabled) return;
+    const ctx = this.ensureContext(!this.enabled);
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+  }
+
+  public suspendForBackground() {
+    this.isBackgrounded = true;
+    if (this.musicTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public resumeFromBackground() {
+    this.isBackgrounded = false;
+    if (this.ctx && this.ctx.state === 'suspended' && (this.enabled || this.musicEnabled)) {
+      void this.ctx.resume().catch(() => {});
+    }
+    if (this.musicMode !== 'off' && this.musicEnabled && this.musicTimer === null && typeof window !== 'undefined') {
+      const intervalMs = this.musicMode === 'versus' ? 240 : 460;
+      this.musicTimer = window.setInterval(() => {
+        this.tickMusic();
+      }, intervalMs);
+    }
+  }
 
   private ensureContext(requireMusic = false): AudioContext | null {
+    if (this.isBackgrounded) return null;
     if (requireMusic ? !this.musicEnabled : !this.enabled) return null;
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
@@ -319,7 +404,7 @@ class SoundEngine {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
-    if (mode === 'off' || !this.musicEnabled || typeof window === 'undefined') return;
+    if (mode === 'off' || !this.musicEnabled || this.isBackgrounded || typeof window === 'undefined') return;
 
     this.musicStep = 0;
     const intervalMs = mode === 'versus' ? 240 : 460;

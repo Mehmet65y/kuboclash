@@ -92,7 +92,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
               <LeagueShieldArt size={44} color={currentLeague.color} tierId={currentLeague.id} />
             </div>
             <div style={{ flex: 1, textAlign: 'left' }}>
-              <div style={{ fontSize: 10, fontWeight: 800, color: '#fde047', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#fde047', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Mevcut Ligin
               </div>
               <div className="font-display" style={{ fontSize: 22, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)', lineHeight: 1.1 }}>
@@ -122,7 +122,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
               />
             </div>
             {nextLeague && (
-              <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, color: '#bfdbfe' }}>
+              <div className="tabular-nums" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, color: '#e0f2fe' }}>
                 <span>{currentLeague.minRating.toLocaleString('tr-TR')} MMR</span>
                 <span>{progressPct}%</span>
                 <span>{nextLeague.minRating.toLocaleString('tr-TR')} MMR</span>
@@ -141,7 +141,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
               {seasonCountdown}
             </span>
           </div>
-          <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.4 }}>
+          <div className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: '#334e86', lineHeight: 1.45 }}>
             Sezon bugün biterse: <strong>{currentLeague.name} Rozeti</strong> +{' '}
             <strong style={{ color: '#b45309' }}>+{currentLeague.weeklyRewardTrophies} Kupa</strong> kazanır, yeni sezona{' '}
             <strong style={{ color: '#1d4ed8' }}>{predictedResetMmr.toLocaleString('tr-TR')} MMR</strong> ile başlarsın.
@@ -192,7 +192,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
                         </>
                       ) : (
                         <>
-                          <LockPadIcon size={11} color="#94A3B8" /> +{remaining.toLocaleString('tr-TR')}
+                          <LockPadIcon size={11} color="#334e86" /> +{remaining.toLocaleString('tr-TR')}
                         </>
                       )}
                     </span>
@@ -205,7 +205,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
                     </span>
                   </div>
 
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-mid)', marginTop: 3 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#334e86', marginTop: 3 }}>
                     {LEAGUE_PERKS[tier.id]}
                   </div>
                 </div>
@@ -222,7 +222,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
             </span>
           </div>
           {profile.pastSeasonBadges.length === 0 ? (
-            <div className="modal-stat-box" style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-mid)', textAlign: 'left', lineHeight: 1.4 }}>
+            <div className="modal-stat-box" style={{ fontSize: 11.5, fontWeight: 700, color: '#334e86', textAlign: 'left', lineHeight: 1.45 }}>
               İlk sezonun devam ediyor! Ay sonunda ulaştığın ligin kalıcı rozeti burada ve profil kartında ömür boyu sergilenecek.
             </div>
           ) : (
@@ -233,8 +233,8 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
                   <div className="font-display" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.1 }}>
                     {b.leagueName.replace(' Ligi', '')}
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8' }}>{b.seasonLabel}</div>
-                  <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)' }}>
+                  <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8' }}>{b.seasonLabel}</div>
+                  <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: '#334e86' }}>
                     {b.finalMmr.toLocaleString('tr-TR')} MMR
                   </div>
                 </div>
@@ -248,60 +248,60 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
           <div style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <SparkleMagicIcon size={14} color="#34D399" /> Dengeli MMR &amp; Lig Koruma Kuralları
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             <div
               style={{
-                padding: '7px 6px',
+                padding: '9px 8px',
                 borderRadius: 11,
                 background: 'rgba(34, 197, 94, 0.14)',
                 border: '1.5px solid rgba(22, 163, 74, 0.38)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 3,
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, color: '#15803d' }}>
                 <TrendUpIcon size={13} color="#16a34a" /> Galibiyet
               </span>
-              <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.25 }}>
+              <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: '#334e86', lineHeight: 1.3 }}>
                 +14 ile +40 MMR kazan
               </span>
             </div>
 
             <div
               style={{
-                padding: '7px 6px',
+                padding: '9px 8px',
                 borderRadius: 11,
                 background: 'rgba(59, 130, 246, 0.12)',
                 border: '1.5px solid rgba(37, 99, 235, 0.35)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 3,
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, color: '#1d4ed8' }}>
                 <ShieldProtectIcon size={13} color="#2563eb" /> Koruma
               </span>
-              <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.25 }}>
+              <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: '#334e86', lineHeight: 1.3 }}>
                 %75 hedef &amp; seri kayıp hafifler
               </span>
             </div>
 
             <div
               style={{
-                padding: '7px 6px',
+                padding: '9px 8px',
                 borderRadius: 11,
                 background: 'rgba(245, 158, 11, 0.14)',
                 border: '1.5px solid rgba(217, 119, 6, 0.38)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: 3,
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, color: '#b45309' }}>
                 <SparkleMagicIcon size={13} color="#d97706" /> Düşme Yastığı
               </span>
-              <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.25 }}>
+              <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 700, color: '#334e86', lineHeight: 1.3 }}>
                 İlk kayıpta sınırda kalırsın
               </span>
             </div>
@@ -309,16 +309,18 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
         </div>
 
         {onGoToVs && (
-          <button
-            className="btn-game btn-battle"
-            style={{ width: '100%', padding: '12px 16px', fontSize: 16 }}
-            onClick={() => {
-              onClose();
-              onGoToVs();
-            }}
-          >
-            <SwordsArt size={18} /> 1v1 VS ile Lig Yüksel
-          </button>
+          <div className="modal-sticky-footer slate">
+            <button
+              className="btn-game btn-battle"
+              style={{ width: '100%', minHeight: 48, padding: '12px 16px', fontSize: 16 }}
+              onClick={() => {
+                onClose();
+                onGoToVs();
+              }}
+            >
+              <SwordsArt size={18} /> 1v1 VS ile Lig Yüksel
+            </button>
+          </div>
         )}
       </div>
     </div>

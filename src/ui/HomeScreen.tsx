@@ -109,7 +109,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const curatedThemes = getCuratedThemes();
   const curatedThemeId = resolveCuratedThemeId(profile.activeTheme);
   const resolvedTheme = getThemeById(curatedThemeId);
-  const activeTheme = resolvedTheme.imageUrl.endsWith('.jpg')
+  const activeTheme = resolvedTheme.imageUrl.endsWith('.webp') || resolvedTheme.imageUrl.endsWith('.jpg')
     ? resolvedTheme
     : curatedThemes[0] ?? resolvedTheme;
 
@@ -349,7 +349,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <div className="home-live-strip">
         <button type="button" className="home-live-card club" onClick={onOpenClub}>
           {clubChestReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
-          <UsersDuoIcon size={20} color="#38BDF8" />
+          <div className="home-live-icon-box" aria-hidden="true">
+            <UsersDuoIcon size={19} color="#7DD3FC" />
+          </div>
           <div className="home-live-card-text">
             <span className="home-live-tag">KULÜP</span>
             <strong>{club ? club.name : 'Katıl / Kur'}</strong>
@@ -357,7 +359,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </button>
 
         <button type="button" className="home-live-card event" onClick={onStartLiveEvent}>
-          <FlameStreakIcon size={20} color={liveEvent.accent} />
+          <div className="home-live-icon-box" aria-hidden="true">
+            <FlameStreakIcon size={19} color={liveEvent.accent} />
+          </div>
           <div className="home-live-card-text">
             <span className="home-live-tag">{liveEvent.badgeText}</span>
             <strong>{liveEvent.title}</strong>
@@ -370,7 +374,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {onOpenPiggyBank && (
           <button type="button" className="home-live-card club" onClick={onOpenPiggyBank}>
             {piggyReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
-            <TreasureChestIcon size={20} />
+            <div className="home-live-icon-box" aria-hidden="true">
+              <TreasureChestIcon size={19} />
+            </div>
             <div className="home-live-card-text">
               <span className="home-live-tag">KUMBARA</span>
               <strong className="tabular-nums">{piggy.storedTrophies}/{piggy.capacity}</strong>
@@ -381,7 +387,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {onOpenLuckyWheel && (
           <button type="button" className="home-live-card event" onClick={onOpenLuckyWheel}>
             {freeSpinReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
-            <SparkleMagicIcon size={20} color="#FDE047" />
+            <div className="home-live-icon-box" aria-hidden="true">
+              <SparkleMagicIcon size={19} color="#FDE047" />
+            </div>
             <div className="home-live-card-text">
               <span className="home-live-tag">{freeSpinReady ? 'ÜCRETSİZ!' : 'ÇARK'}</span>
               <strong>Şans Çarkı</strong>
@@ -408,29 +416,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </button>
       )}
 
-      {/* Thumb-Zone Studio Play Deck: Dominant Royal Gold Hero CTA + Secondary Mode Pair */}
+      {/* Thumb-Zone Studio Play Deck: Dominant Royal Gold Hero CTA */}
       <div className="home-action-deck">
         <button type="button" className="btn-game btn-play-hero btn-shine-sweep" onClick={onStartClassic}>
           <ClassicInfiniteIcon size={25} color="#FEF9C3" />
           KLASİK OYNA
         </button>
-
-        <div className="mode-row">
-          <button type="button" className="mode-tile-vs" onClick={onStartVs}>
-            <SwordsArt size={22} />
-            <div className="mode-tile-title">1v1 VS</div>
-            <div className="mode-tile-sub">{league.name}</div>
-          </button>
-
-          <button type="button" className="mode-tile-adventure" onClick={() => setShowLevels((v) => !v)}>
-            {hasReadyStarChest && <span className="mode-tile-alert-dot" aria-hidden="true" />}
-            <AdventureMapIcon size={22} color="#FEF08A" />
-            <div className="mode-tile-title">MACERA</div>
-            <div className="mode-tile-sub tabular-nums">
-              Bölüm {highestUnlocked}/{ADVENTURE_LEVELS.length} • {totalStars}★
-            </div>
-          </button>
-        </div>
       </div>
     </div>
   );

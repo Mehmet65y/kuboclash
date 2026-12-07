@@ -1,4 +1,4 @@
-/**
+﻿/**
  * KuboClash Studio Design Tokens
  * Single source of truth for palette, lighting, spacing, radii, typography,
  * icons, animation curves, theme curation (3B), and 60 FPS VFX budgets.
@@ -6,7 +6,7 @@
  * Visual Direction (GATE 1 Locked):
  *   Mat Stylized 3D ("Toy-Crafted Ceramic & Stone")
  *   Top-left 135 deg key light, palette-tinted navy shadows (zero #000000),
- *   Fredoka + Nunito typography, Gold/Amber Fever phases (zero neon purple/pink).
+ *   Baloo 2 + Nunito typography, Gold/Amber Fever phases (zero neon purple/pink).
  */
 
 export type MicroEmblemKind = 'dot' | 'diamond' | 'bar' | 'ring' | 'cross' | 'chevron' | 'twin';
@@ -201,9 +201,9 @@ export interface TypeScaleEntry {
 export type TypeScaleKey = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'hero';
 
 export const TYPOGRAPHY_TOKENS = {
-  displayFont: "'Fredoka', 'Nunito', sans-serif",
+  displayFont: "'Baloo 2', 'Nunito', sans-serif",
   bodyFont: "'Nunito', system-ui, -apple-system, sans-serif",
-  allowedFontFamilies: ['Fredoka', 'Nunito'] as const,
+  allowedFontFamilies: ['Baloo 2', 'Nunito'] as const,
   calloutStrokeWidth: 5.5,
   numericVariant: 'tabular-nums',
   scale: {

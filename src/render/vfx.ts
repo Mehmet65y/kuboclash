@@ -13,6 +13,59 @@ import { Coord, GRID_SIZE } from '../engine/types';
 import { BlockSkin, GameTheme } from '../systems/themes';
 import { drawRoundedRect, drawStyledBlock } from './drawBlock';
 
+export type VfxQualityTier = 'high' | 'medium' | 'low';
+
+interface QualityBudgetScale {
+  maxParticles: number;
+  particlesPerClearedCell: number;
+  maxCollectors: number;
+  sparkleCap: number;
+  rayScale: number;
+  ringCap: number;
+}
+
+const QUALITY_BUDGET_SCALES: Record<VfxQualityTier, QualityBudgetScale> = {
+  high: {
+    maxParticles: VFX_BUDGET_TOKENS.maxParticles,
+    particlesPerClearedCell: VFX_BUDGET_TOKENS.particlesPerClearedCell,
+    maxCollectors: 16,
+    sparkleCap: 4,
+    rayScale: 1,
+    ringCap: 3,
+  },
+  medium: {
+    maxParticles: Math.round(VFX_BUDGET_TOKENS.maxParticles * 0.65),
+    particlesPerClearedCell: Math.max(2, Math.round(VFX_BUDGET_TOKENS.particlesPerClearedCell * 0.65)),
+    maxCollectors: 10,
+    sparkleCap: 2,
+    rayScale: 0.75,
+    ringCap: 2,
+  },
+  low: {
+    maxParticles: Math.round(VFX_BUDGET_TOKENS.maxParticles * 0.4),
+    particlesPerClearedCell: 2,
+    maxCollectors: 6,
+    sparkleCap: 1,
+    rayScale: 0.55,
+    ringCap: 1,
+  },
+};
+
+export function detectInitialQualityTier(): VfxQualityTier {
+  if (typeof navigator === 'undefined') return 'high';
+  const cores = typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 8;
+  const mem = typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === 'number'
+    ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory!
+    : 8;
+  if (cores <= 4 || mem <= 4) {
+    return 'low';
+  }
+  if (cores <= 6 || mem <= 6) {
+    return 'medium';
+  }
+  return 'high';
+}
+
 export interface BoardEffectEvent {
   id: number;
   placedCoords?: Coord[];
@@ -227,6 +280,26 @@ export class BoardVfxEngine {
   private rimFlashColor = '#fde047';
   private gameOverPulseMs = 0;
   private gameOverPulseDurationMs = 720;
+  private qualityTier: VfxQualityTier = detectInitialQualityTier();
+  private slowFrameStreak = 0;
+
+  public getQualityTier(): VfxQualityTier {
+    return this.qualityTier;
+  }
+
+  public reportFramePerformance(renderWorkMs: number, frameDeltaMs = 16.67) {
+    if (this.qualityTier === 'low') return;
+    const isSlow = renderWorkMs > 12 || (frameDeltaMs > 28 && frameDeltaMs < 200);
+    if (isSlow) {
+      this.slowFrameStreak += 1;
+      if (this.slowFrameStreak >= 6) {
+        this.slowFrameStreak = 0;
+        this.qualityTier = this.qualityTier === 'high' ? 'medium' : 'low';
+      }
+    } else if (this.slowFrameStreak > 0) {
+      this.slowFrameStreak -= 1;
+    }
+  }
 
   public resetFrameClock() {
     this.lastRenderTimeMs = 0;
@@ -298,6 +371,8 @@ export class BoardVfxEngine {
     }
 
     const reducedMotion = prefersReducedMotion();
+    const tierScale = QUALITY_BUDGET_SCALES[this.qualityTier];
+    const maxParticles = reducedMotion ? Math.min(40, tierScale.maxParticles) : tierScale.maxParticles;
     const themeFx = getThemeVfxProfile(theme.id);
     const cellSize = (boardCssSize - pad * 2) / GRID_SIZE;
     const toPx = (c: Coord) => ({
@@ -322,9 +397,9 @@ export class BoardVfxEngine {
         }
         // Subtle theme-specific landing dust/ember/petal/splash sparks on block impact
         const center = toPx(pc);
-        const landingSparkCap = reducedMotion ? 1 : 2;
+        const landingSparkCap = reducedMotion ? 1 : this.qualityTier === 'low' ? 1 : 2;
         for (let i = 0; i < landingSparkCap; i++) {
-          if (this.particles.length >= VFX_BUDGET_TOKENS.maxParticles) break;
+          if (this.particles.length >= maxParticles) break;
           const ang = Math.random() * Math.PI * 2;
           const spd = 0.65 + Math.random() * 1.4;
           this.particles.push({
@@ -401,11 +476,11 @@ export class BoardVfxEngine {
       : { x: boardCssSize / 2, y: boardCssSize / 2 };
     const anchorGrid = event.anchorCoord ?? { r: 3.5, c: 3.5 };
 
-    const remainingBudget = Math.max(0, VFX_BUDGET_TOKENS.maxParticles - this.particles.length);
+    const remainingBudget = Math.max(0, maxParticles - this.particles.length);
     const cellCount = Math.max(1, event.clearedCoords.length);
     const basePerCell = reducedMotion
-      ? 2
-      : VFX_BUDGET_TOKENS.particlesPerClearedCell + (comboLevel >= 3 ? 1 : 0);
+      ? 1
+      : tierScale.particlesPerClearedCell + (comboLevel >= 3 && this.qualityTier === 'high' ? 1 : 0);
     const shardsPerCell = Math.max(
       1,
       Math.min(basePerCell, Math.floor(remainingBudget / cellCount))
@@ -456,7 +531,7 @@ export class BoardVfxEngine {
       const particleReleaseDelayMs = waveDelayMs + flashMs * 0.55;
 
       // Flying mini-block collector motes arcing upward toward HUD Score box
-      if (!reducedMotion && collectorIdx % collectorStep === 0 && this.collectors.length < 16) {
+      if (!reducedMotion && collectorIdx % collectorStep === 0 && this.collectors.length < tierScale.maxCollectors) {
         const tx = boardCssSize * 0.5 + (Math.random() - 0.5) * 34;
         const ty = -18;
         this.collectors.push({
@@ -477,7 +552,7 @@ export class BoardVfxEngine {
       collectorIdx += 1;
 
       for (let i = 0; i < shardsPerCell; i++) {
-        if (this.particles.length >= VFX_BUDGET_TOKENS.maxParticles) break;
+        if (this.particles.length >= maxParticles) break;
         const angle = (Math.PI * 2 * i) / Math.max(1, shardsPerCell) + (Math.random() - 0.5) * 0.55;
         const speed = 1.7 + Math.random() * (3.0 + Math.min(2.3, comboLevel * 0.45));
         const useThemeMotif = i % 2 === 1;
@@ -502,9 +577,9 @@ export class BoardVfxEngine {
       }
 
       // Crisp twinkling 4-point star & orb sparkles scaled per streak tier (strictly inside budget)
-      const sparkleCount = reducedMotion ? 0 : streakTier.sparklesPerCell;
+      const sparkleCount = reducedMotion ? 0 : Math.min(tierScale.sparkleCap, streakTier.sparklesPerCell);
       for (let s = 0; s < sparkleCount; s++) {
-        if (this.particles.length >= VFX_BUDGET_TOKENS.maxParticles) break;
+        if (this.particles.length >= maxParticles) break;
         const angle = Math.random() * Math.PI * 2;
         const speed = 1.1 + Math.random() * (2.4 + streakTier.tier * 0.5);
         const palette = streakTier.sparkleColors;
@@ -568,14 +643,16 @@ export class BoardVfxEngine {
     // 4. Tiered Streak Starburst Flares & Multi-Line Gold/Theme Ring Waves
     const isMultiCombo = linesClearedCount >= 3 || comboLevel >= 3;
     if (streakTier.rayCount > 0 || event.isCrossClear || comboLevel >= 2 || event.phaseShift || isMultiCombo) {
-      const rayCount = Math.max(
+      const rawRayCount = Math.max(
         streakTier.rayCount,
         event.phaseShift ? 14 : event.isCrossClear ? 8 : 6
       );
-      const ringCount = Math.max(
+      const rayCount = Math.max(4, Math.round(rawRayCount * tierScale.rayScale));
+      const rawRingCount = Math.max(
         streakTier.ringCount,
         event.phaseShift ? 3 : isMultiCombo ? 2 : comboLevel >= 2 ? 1 : 0
       );
+      const ringCount = Math.min(tierScale.ringCap, rawRingCount);
 
       this.flares.push({
         x: event.phaseShift ? boardCssSize / 2 : anchor.x,

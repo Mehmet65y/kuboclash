@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
 import { getCrownById } from '../systems/achievements';
@@ -69,6 +69,59 @@ interface SelectedLeaderboardPlayer {
   remote: PublicLeaderboardProfile | null;
   loading: boolean;
 }
+
+interface LeaderboardRowItemProps {
+  entry: LeaderboardEntry;
+  rank: number;
+  isVs: boolean;
+  isFriend: boolean;
+  equippedCrownColor?: string;
+  onInspect: (entry: LeaderboardEntry, rank: number) => void;
+}
+
+const LeaderboardRowItem = memo<LeaderboardRowItemProps>(
+  ({ entry, rank, isVs, isFriend, equippedCrownColor, onInspect }) => {
+    const vsLeague = isVs ? getLeagueForRating(entry.score) : null;
+    return (
+      <button
+        type="button"
+        className={`lb-row lb-row-btn ${entry.isSelf ? 'self' : ''}`}
+        onClick={() => onInspect(entry, rank)}
+        aria-label={`${entry.username} profilini aç`}
+      >
+        <div className="lb-rank-badge tabular-nums">{rank}</div>
+        {vsLeague && <LeagueShieldArt size={22} color={vsLeague.color} tierId={vsLeague.id} />}
+        <div className="lb-user">
+          <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+            <span>{entry.username}</span>
+            {vsLeague && <RankTagPill league={vsLeague} compact />}
+            {entry.isSelf && equippedCrownColor && <CrownArt size={14} color={equippedCrownColor} />}
+            {entry.isSelf && <span className="self-tag-pill">Sen</span>}
+            {isFriend && (
+              <span className="friend-tag-pill">
+                <CheckTickIcon size={10} color="#15803d" /> Arkadaş
+              </span>
+            )}
+          </div>
+          <div className="lb-sub">
+            {isVs
+              ? `${vsLeague?.name} • ${entry.wins ?? 0} Galibiyet`
+              : entry.rewardPreview
+                ? `Hafta sonu: ${entry.rewardPreview.replace('🏆', '').trim()} Kupa`
+                : entry.country}
+          </div>
+        </div>
+        <div className="lb-score tabular-nums">
+          <div>{entry.score.toLocaleString('tr-TR')}</div>
+          <div style={{ fontSize: 10.5, color: '#334e86', fontWeight: 800 }}>
+            {isVs ? 'MMR' : 'PUAN'}
+          </div>
+        </div>
+      </button>
+    );
+  }
+);
+LeaderboardRowItem.displayName = 'LeaderboardRowItem';
 
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   profile,
@@ -160,13 +213,13 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
     };
   }, [tab, profile.id, profile.bestClassicScore, profile.weeklyBestScore, profile.vsRating]);
 
-  const entries = serverEntries ?? localEntries;
-  const selfIndex = entries.findIndex((e) => e.isSelf);
+  const entries = useMemo(() => serverEntries ?? localEntries, [serverEntries, localEntries]);
+  const selfIndex = useMemo(() => entries.findIndex((e) => e.isSelf), [entries]);
   const selfEntry = selfIndex >= 0 ? entries[selfIndex] : null;
   const top1 = entries[0];
   const top2 = entries[1];
   const top3 = entries[2];
-  const rest = entries.slice(3);
+  const rest = useMemo(() => entries.slice(3), [entries]);
 
   const initials = (name: string) => name.slice(0, 2).toUpperCase();
 
@@ -198,38 +251,44 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
     return undefined;
   };
 
-  const isLeaderboardEntryFriend = (entry: LeaderboardEntry) => {
-    if (entry.isSelf) return false;
-    const upperId = entry.id.trim().toUpperCase();
-    if (friendIdSet.has(upperId)) return true;
-    return !upperId.startsWith('KC-') && seededFriendNames.has(entry.username.trim().toLowerCase());
-  };
+  const isLeaderboardEntryFriend = useCallback(
+    (entry: LeaderboardEntry) => {
+      if (entry.isSelf) return false;
+      const upperId = entry.id.trim().toUpperCase();
+      if (friendIdSet.has(upperId)) return true;
+      return !upperId.startsWith('KC-') && seededFriendNames.has(entry.username.trim().toLowerCase());
+    },
+    [friendIdSet, seededFriendNames]
+  );
 
-  const handleInspectPlayer = (entry: LeaderboardEntry, tabRank: number) => {
-    sound.playClick();
-    if (entry.isSelf || entry.id.trim().toUpperCase() === profile.id.trim().toUpperCase()) {
-      onOpenSelfProfile();
-      return;
-    }
-    const targetId = entry.id;
-    setSelectedPlayer({
-      entry,
-      tabRank,
-      tab: tab === 'clubs' ? 'weekly' : tab,
-      remote: null,
-      loading: true,
-    });
-    void multiplayer.fetchPlayerProfile(targetId).then((res) => {
-      setSelectedPlayer((prev) => {
-        if (!prev || prev.entry.id !== targetId) return prev;
-        return {
-          ...prev,
-          remote: res,
-          loading: false,
-        };
+  const handleInspectPlayer = useCallback(
+    (entry: LeaderboardEntry, tabRank: number) => {
+      sound.playClick();
+      if (entry.isSelf || entry.id.trim().toUpperCase() === profile.id.trim().toUpperCase()) {
+        onOpenSelfProfile();
+        return;
+      }
+      const targetId = entry.id;
+      setSelectedPlayer({
+        entry,
+        tabRank,
+        tab: tab === 'clubs' ? 'weekly' : tab,
+        remote: null,
+        loading: true,
       });
-    });
-  };
+      void multiplayer.fetchPlayerProfile(targetId).then((res) => {
+        setSelectedPlayer((prev) => {
+          if (!prev || prev.entry.id !== targetId) return prev;
+          return {
+            ...prev,
+            remote: res,
+            loading: false,
+          };
+        });
+      });
+    },
+    [onOpenSelfProfile, profile.id, tab]
+  );
 
   // Resolve combined public stats (live server summary + local seeded cross-tab lookup fallback)
   const resolvedSelectedSummary = useMemo(() => {
@@ -461,30 +520,27 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 700 }}>
+                <div className="tabular-nums" style={{ fontSize: 10.5, color: '#334e86', fontWeight: 800 }}>
                   Seri 1.lik: {profile.consecutiveWeeklyFirsts}×
                 </div>
-                <div className="font-display tabular-nums" style={{ fontSize: 18, fontWeight: 700, color: '#d97706', lineHeight: 1.1 }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 18, fontWeight: 700, color: '#b45309', lineHeight: 1.1 }}>
                   #{selfIndex + 1}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+            <div className="lb-prize-grid">
               {WEEKLY_PRIZE_TIERS.slice(0, 4).map((tier) => (
                 <span
                   key={tier.rankLabel}
-                  className="arcade-chip tabular-nums"
-                  style={{
-                    color: tier.accent,
-                    justifyContent: 'center',
-                    padding: '3px 4px',
-                    fontSize: 10,
-                    whiteSpace: 'nowrap',
-                  }}
+                  className="arcade-chip lb-prize-chip tabular-nums"
+                  style={{ color: tier.accent }}
                 >
-                  {tier.rankLabel.replace(/[^\w\s.ğüşöçıİĞÜŞÖÇ]/g, '').trim()}:+{tier.trophies}
-                  <TrophyArt size={10} />
+                  <span className="lb-prize-label">
+                    {tier.rankLabel.replace(/[^\w\s.ğüşöçıİĞÜŞÖÇ]/g, '').trim()}:
+                  </span>
+                  <span className="lb-prize-val">+{tier.trophies}</span>
+                  <TrophyArt size={11} />
                 </span>
               ))}
             </div>
@@ -498,14 +554,14 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}
         >
           <div>
-            <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
+            <div className="font-display" style={{ fontSize: 17, fontWeight: 700, color: '#0f172a' }}>
               Global Kalıcı Liderlik
             </div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
+            <div style={{ fontSize: 12, color: '#334e86', fontWeight: 700 }}>
               Hiç sıfırlanmaz • Tüm zamanların en yüksek Klasik rekorları
             </div>
           </div>
-          <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>
+          <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#b45309' }}>
             #{selfIndex + 1}
           </div>
         </div>
@@ -672,50 +728,18 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             </button>
           </div>
 
-          <div className="lb-list" style={selfEntry && selfIndex >= 3 ? { paddingBottom: 62 } : undefined}>
-            {rest.map((entry, i) => {
-              const rank = i + 4;
-              const vsLeague = tab === 'vs' ? getLeagueForRating(entry.score) : null;
-              const isFriend = isLeaderboardEntryFriend(entry);
-              return (
-                <button
-                  type="button"
-                  key={entry.id}
-                  className={`lb-row lb-row-btn ${entry.isSelf ? 'self' : ''}`}
-                  onClick={() => handleInspectPlayer(entry, rank)}
-                  aria-label={`${entry.username} profilini aç`}
-                >
-                  <div className="lb-rank-badge tabular-nums">{rank}</div>
-                  {vsLeague && <LeagueShieldArt size={22} color={vsLeague.color} tierId={vsLeague.id} />}
-                  <div className="lb-user">
-                    <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                      <span>{entry.username}</span>
-                      {vsLeague && <RankTagPill league={vsLeague} compact />}
-                      {entry.isSelf && equippedCrown && <CrownArt size={14} color={equippedCrown.color} />}
-                      {entry.isSelf && <span className="self-tag-pill">Sen</span>}
-                      {isFriend && (
-                        <span className="friend-tag-pill">
-                          <CheckTickIcon size={10} color="#15803d" /> Arkadaş
-                        </span>
-                      )}
-                    </div>
-                    <div className="lb-sub">
-                      {tab === 'vs'
-                        ? `${vsLeague?.name} • ${entry.wins ?? 0} Galibiyet`
-                        : entry.rewardPreview
-                          ? `Hafta sonu: ${entry.rewardPreview.replace('🏆', '').trim()} Kupa`
-                          : entry.country}
-                    </div>
-                  </div>
-                  <div className="lb-score tabular-nums">
-                    <div>{entry.score.toLocaleString('tr-TR')}</div>
-                    <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 800 }}>
-                      {tab === 'vs' ? 'MMR' : 'PUAN'}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="lb-list" style={selfEntry && selfIndex >= 3 ? { paddingBottom: 92 } : undefined}>
+            {rest.map((entry, i) => (
+              <LeaderboardRowItem
+                key={entry.id}
+                entry={entry}
+                rank={i + 4}
+                isVs={tab === 'vs'}
+                isFriend={isLeaderboardEntryFriend(entry)}
+                equippedCrownColor={equippedCrown?.color}
+                onInspect={handleInspectPlayer}
+              />
+            ))}
           </div>
 
           {selfEntry && selfIndex >= 3 && (
@@ -726,8 +750,8 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               aria-label="Kendi profilini aç"
             >
               <div className="lb-rank-badge self-rank tabular-nums">#{selfIndex + 1}</div>
-              <div className="lb-user">
-                <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <div className="lb-user" style={{ minWidth: 0 }}>
+                <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   <span>{selfEntry.username}</span>
                   {equippedCrown && <CrownArt size={14} color={equippedCrown.color} />}
                   <span className="self-tag-pill">Senin Sıran</span>

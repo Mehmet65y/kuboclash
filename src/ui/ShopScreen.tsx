@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AbilityType } from '../engine/types';
 import { BundleInspectorModal, SAMPLE_PIECES } from './BundleInspectorModal';
@@ -125,25 +125,58 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     setTab(initialTab);
   }, [initialTab]);
 
-  const selectTab = (next: ShopTab) => {
+  const selectTab = useCallback((next: ShopTab) => {
     setTab(next);
     onTabChange?.(next);
-  };
+  }, [onTabChange]);
 
   const activeTheme = getThemeById(profile.activeTheme);
   const activeSkin = getBlockSkinById(profile.activeBlockSkin);
   // 3B Curation: 8 signature + 3 seasonal reserve painted .jpg themes (7 primitive .svg themes hidden)
-  const showcaseThemes = getShowcaseThemes(true);
-  const ownedShowcaseCount = showcaseThemes.filter((t) => profile.unlockedThemes.includes(t.id)).length;
+  const showcaseThemes = useMemo(() => getShowcaseThemes(true), []);
+  const ownedShowcaseCount = useMemo(
+    () => showcaseThemes.filter((t) => profile.unlockedThemes.includes(t.id)).length,
+    [showcaseThemes, profile.unlockedThemes]
+  );
 
-  const resolveBundleArtwork = (artworkUrl?: string): string | undefined => {
+  const resolveBundleArtwork = useCallback((artworkUrl?: string): string | undefined => {
     if (!artworkUrl) return undefined;
     if (artworkUrl.endsWith('.svg')) {
       const slug = artworkUrl.replace(/^\/themes\//, '').replace(/\.svg$/i, '');
       return getThemeById(slug).imageUrl;
     }
     return artworkUrl;
-  };
+  }, []);
+
+  const { sortedBundles, spotlightBundle } = useMemo(() => {
+    const filtered = TL_STORE_BUNDLES.filter((b) => {
+      if (bundleFilter === 'collections') return Boolean(b.contents.themes?.length || b.contents.skins?.length);
+      if (bundleFilter === 'trophies') return !b.contents.themes?.length && !b.contents.skins?.length;
+      return true;
+    });
+    const sorted = [...filtered].sort((a, b) => {
+      const aOwned = a.oneTimeOnly && profile.purchasedBundles.includes(a.id) ? 1 : 0;
+      const bOwned = b.oneTimeOnly && profile.purchasedBundles.includes(b.id) ? 1 : 0;
+      return aOwned - bOwned;
+    });
+    const dailyFlash = getDailyFlashDealBundle(profile.purchasedBundles);
+    const spotlight =
+      bundleFilter === 'all' && sorted.some((b) => b.id === dailyFlash.id)
+        ? dailyFlash
+        : sorted.find((b) => !(b.oneTimeOnly && profile.purchasedBundles.includes(b.id))) ?? sorted[0];
+    return { sortedBundles: sorted, spotlightBundle: spotlight };
+  }, [bundleFilter, profile.purchasedBundles]);
+
+  const filteredThemes = useMemo(
+    () =>
+      showcaseThemes.filter((theme) => {
+        const owned = profile.unlockedThemes.includes(theme.id);
+        if (themeFilter === 'owned') return owned;
+        if (themeFilter === 'locked') return !owned;
+        return true;
+      }),
+    [showcaseThemes, themeFilter, profile.unlockedThemes]
+  );
 
   return (
     <div className="screen-body">
@@ -178,7 +211,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   ? '3D Blok Görünümleri'
                   : 'Macera & Klasik Yetenekleri'}
           </div>
-          <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 2 }}>
+          <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 2 }}>
             {tab === 'bundles'
               ? 'Paketleri incele, temaları canlı dene'
               : tab === 'themes'
@@ -364,24 +397,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           </div>
 
           <div key={bundleFilter} className="pack-grid tab-stage">
-            {(() => {
-              const filtered = TL_STORE_BUNDLES.filter((b) => {
-                if (bundleFilter === 'collections') return Boolean(b.contents.themes?.length || b.contents.skins?.length);
-                if (bundleFilter === 'trophies') return !b.contents.themes?.length && !b.contents.skins?.length;
-                return true;
-              });
-              const sorted = [...filtered].sort((a, b) => {
-                const aOwned = a.oneTimeOnly && profile.purchasedBundles.includes(a.id) ? 1 : 0;
-                const bOwned = b.oneTimeOnly && profile.purchasedBundles.includes(b.id) ? 1 : 0;
-                return aOwned - bOwned;
-              });
-              const dailyFlash = getDailyFlashDealBundle(profile.purchasedBundles);
-              const spotlightBundle =
-                bundleFilter === 'all' && sorted.some((b) => b.id === dailyFlash.id)
-                  ? dailyFlash
-                  : sorted.find((b) => !(b.oneTimeOnly && profile.purchasedBundles.includes(b.id))) ?? sorted[0];
-
-              return sorted.map((bundle) => {
+            {sortedBundles.map((bundle) => {
                 const alreadyOwned = bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id);
                 const isSpotlight = spotlightBundle?.id === bundle.id;
                 const resolvedArtwork = resolveBundleArtwork(bundle.artworkUrl);
@@ -403,12 +419,21 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <div
                       className="theme-pack-art"
                       style={{
-                        height: isSpotlight ? 148 : 126,
-                        backgroundImage: resolvedArtwork
-                          ? `url('${resolvedArtwork}')`
-                          : bundle.accentGradient,
+                        height: isSpotlight ? 148 : 136,
+                        background: resolvedArtwork ? '#111e42' : bundle.accentGradient,
                       }}
                     >
+                      {resolvedArtwork && (
+                        <img
+                          src={resolvedArtwork}
+                          alt={bundle.name}
+                          className="theme-pack-img"
+                          loading="lazy"
+                          decoding="async"
+                          width={320}
+                          height={isSpotlight ? 148 : 136}
+                        />
+                      )}
                       {alreadyOwned ? (
                         <span className="pack-badge active">Alındı</span>
                       ) : isSpotlight ? (
@@ -422,16 +447,21 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
                       {!resolvedArtwork && (
                         <div
+                          className="bundle-artwork-safe-stage"
                           style={{
                             position: 'absolute',
                             inset: 0,
                             display: 'grid',
                             placeItems: 'center',
-                            paddingBottom: 24,
+                            paddingTop: 30,
+                            paddingBottom: 28,
+                            paddingInline: 8,
                             zIndex: 1,
                           }}
                         >
-                          <BundlePackArtwork bundleId={bundle.id} />
+                          <div style={{ transform: isSpotlight ? 'scale(1)' : 'scale(0.86)', transformOrigin: 'center' }}>
+                            <BundlePackArtwork bundleId={bundle.id} />
+                          </div>
                         </div>
                       )}
 
@@ -445,7 +475,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         <div className="pack-title" style={{ fontSize: isSpotlight ? 16 : 14 }}>
                           {bundle.name}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 2 }}>
+                        <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 2, lineHeight: 1.3 }}>
                           {isSpotlight ? bundle.highlights.slice(0, 2).join(' • ') : bundle.highlights[0]}
                         </div>
                       </div>
@@ -481,8 +511,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                   </button>
                 );
-              });
-            })()}
+              })}
           </div>
 
           <div className="billing-footer-bar">
@@ -492,7 +521,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 <div style={{ fontSize: 12, fontWeight: 800 }}>
                   {billingMode === 'google_play' ? 'Google Play Güvenli Ödeme' : 'Önizleme / Test Mağazası'}
                 </div>
-                <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                <div style={{ fontSize: 10.5, color: '#334e86', fontWeight: 700 }}>
                   Tek seferlik paketler cihaz değişikliğinde geri yüklenir
                 </div>
               </div>
@@ -533,12 +562,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           </div>
 
           <div key={themeFilter} className="pack-grid tab-stage">
-          {showcaseThemes.filter((theme) => {
-            const owned = profile.unlockedThemes.includes(theme.id);
-            if (themeFilter === 'owned') return owned;
-            if (themeFilter === 'locked') return !owned;
-            return true;
-          }).map((theme) => {
+          {filteredThemes.map((theme) => {
             const owned = profile.unlockedThemes.includes(theme.id);
             const active = profile.activeTheme === theme.id;
             const isExclusive = Boolean(theme.exclusiveReward);
@@ -549,10 +573,16 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 className={`theme-pack-card ${active ? 'equipped' : isExclusive && !owned ? 'exclusive-gold' : ''}`}
                 onClick={() => setPreviewTheme(theme)}
               >
-                <div
-                  className="theme-pack-art"
-                  style={{ backgroundImage: `url('${theme.imageUrl}')` }}
-                >
+                <div className="theme-pack-art">
+                  <img
+                    src={theme.imageUrl}
+                    alt={theme.name}
+                    className="theme-pack-img"
+                    loading="lazy"
+                    decoding="async"
+                    width={180}
+                    height={126}
+                  />
                   {active ? (
                     <span className="pack-badge active">Aktif</span>
                   ) : theme.badge ? (
@@ -585,7 +615,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                           <TrophyArt size={14} /> {theme.price.toLocaleString('tr-TR')}
                         </span>
                         {profile.trophies < theme.price && (
-                          <LockPadIcon size={15} color="#64748b" />
+                          <LockPadIcon size={15} color="#475569" />
                         )}
                       </>
                     )}
@@ -642,7 +672,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                           <TrophyArt size={14} /> {skin.price.toLocaleString('tr-TR')}
                         </span>
                         {profile.trophies < skin.price && (
-                          <LockPadIcon size={15} color="#64748b" />
+                          <LockPadIcon size={15} color="#475569" />
                         )}
                       </>
                     )}
@@ -710,7 +740,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   </div>
                   <div>
                     <div className="pack-title">{ab.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>
+                    <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>
                       {ab.description}
                     </div>
                   </div>
