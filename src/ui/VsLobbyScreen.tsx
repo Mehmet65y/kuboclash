@@ -155,16 +155,16 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
   };
 
   return (
-    <div className="screen-body">
+    <div className="screen-body" style={{ gap: 8 }}>
       {/* Live Online Status Header */}
-      <div className="game-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 13px', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <SwordsArt size={24} />
+      <div className="game-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 11px', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <SwordsArt size={22} />
           <div>
             <div
               className="font-display"
               style={{
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -175,8 +175,8 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               <span>1v1</span>
               <span>VS Arenası</span>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <ShieldProtectIcon size={14} color="#22C55E" /> Aynı Seed • Yetenek Kapalı
+            <div style={{ fontSize: 10.5, color: 'var(--ink-mid)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <ShieldProtectIcon size={13} color="#22C55E" /> Aynı Seed • Yetenek Kapalı
             </div>
           </div>
         </div>
@@ -190,7 +190,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
             <UsersDuoIcon size={15} color="#3B82F6" />
             <span className="tabular-nums">{profile.friends.length}</span>
           </button>
-          <span className="online-pill">
+          <span className="online-pill tabular-nums">
             <span className="online-dot" />
             {totalOnline}
           </span>
@@ -198,13 +198,13 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       </div>
 
       {/* Interactive Rank Progress Bar -> Opens Full 8-League Roadmap */}
-      <button className="rank-strip-btn" onClick={onOpenRankRoadmap}>
-        <LeagueShieldArt size={32} color={currentLeague.color} tierId={currentLeague.id} />
+      <button className="rank-strip-btn" style={{ padding: '8px 11px', gap: 9 }} onClick={onOpenRankRoadmap}>
+        <LeagueShieldArt size={28} color={currentLeague.color} tierId={currentLeague.id} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <RankTagPill league={currentLeague} crownId={profile.equippedCrown} compact />
-              <span className="font-display" style={{ fontSize: 14, fontWeight: 700 }}>
+              <span className="font-display tabular-nums" style={{ fontSize: 13.5, fontWeight: 700 }}>
                 {profile.vsRating.toLocaleString('tr-TR')} MMR
               </span>
             </div>
@@ -212,10 +212,10 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               Lig Yolu →
             </span>
           </div>
-          <div className="rank-progress-track light" style={{ marginTop: 4 }}>
+          <div className="rank-progress-track light" style={{ marginTop: 3 }}>
             <div className="rank-progress-fill" style={{ width: `${rankPct}%` }} />
           </div>
-          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-mid)', marginTop: 3 }}>
+          <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)', marginTop: 2 }}>
             {nextLeague
               ? `${nextLeague.name} için +${Math.max(0, nextLeague.minRating - profile.vsRating)} MMR kaldı (${nextLeague.minRating} MMR)`
               : `En yüksek ligdesin — ${currentLeague.name}!`}
@@ -228,7 +228,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
         <button className={`tab-btn ${subTab === 'match' ? 'active' : ''}`} onClick={() => setSubTab('match')}>
           Eşleşme
         </button>
-        <button className={`tab-btn ${subTab === 'rooms' ? 'active' : ''}`} onClick={() => setSubTab('rooms')}>
+        <button className={`tab-btn tabular-nums ${subTab === 'rooms' ? 'active' : ''}`} onClick={() => setSubTab('rooms')}>
           Odalar ({rooms.length})
         </button>
         <button className={`tab-btn ${subTab === 'create' ? 'active' : ''}`} onClick={() => setSubTab('create')}>
@@ -236,16 +236,16 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
         </button>
       </div>
 
-      <div key={subTab} className="tab-stage">
+      <div key={subTab} className="tab-stage" style={{ gap: 8 }}>
       {/* TAB 1: Target Score Tiers + MMR Range + Dynamic Trophy Preview */}
       {subTab === 'match' && (
         <>
-          <div className="stage-section-header">
+          <div className="stage-section-header" style={{ marginBottom: 0 }}>
             <span className="stage-section-title">Hedef Puan Seç</span>
             <span className="stage-section-sub">Yüksek hedef = daha yüksek çarpan</span>
           </div>
 
-          <div className="vs-tier-grid">
+          <div className="vs-tier-grid" style={{ gap: 8 }}>
             {VS_ARENA_TIERS.map((tier) => {
               const selected = tier.id === selectedTierId;
               const locked = profile.vsRating < tier.minMmrRequired;
@@ -255,8 +255,11 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                   key={tier.id}
                   className={`vs-tier-card ${selected ? 'selected' : ''}`}
                   style={{
+                    minHeight: 94,
+                    padding: '8px 10px',
+                    gap: 2,
                     ...(selected ? { borderColor: tier.accent } : {}),
-                    ...(locked ? { opacity: 0.62 } : {}),
+                    ...(locked ? { opacity: 0.85 } : {}),
                   }}
                   onClick={() => {
                     if (locked) {
@@ -267,83 +270,136 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%' }}>
-                    <span className="vs-tier-tag" style={{ color: locked ? '#475569' : tier.accent }}>
+                    <span className="vs-tier-tag tabular-nums" style={{ color: locked ? '#475569' : tier.accent }}>
                       {locked ? `${tier.minMmrRequired}+ MMR` : tier.tag}
                     </span>
                     {locked ? (
-                      <LockPadIcon size={14} color="#64748b" />
+                      <LockPadIcon size={13} color="#64748b" />
                     ) : (
-                      <span className="online-mini">
+                      <span className="online-mini tabular-nums">
                         <span className="online-dot" /> {online}
                       </span>
                     )}
                   </div>
 
-                  <div className="font-display" style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>
+                  <div className="font-display tabular-nums" style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>
                     {tier.targetScore.toLocaleString('tr-TR')}
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-mid)', marginLeft: 4 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-mid)', marginLeft: 3 }}>
                       Puan
                     </span>
                   </div>
 
-                  <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700 }}>
-                    {locked ? `Kilitli • ${tier.durationSeconds}sn` : `${online} çevrimiçi • ${tier.durationSeconds}sn`}
-                  </div>
-
-                  <div className="vs-tier-payout">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#b45309' }}>
-                      <TrophyArt size={13} /> {tier.baseWinTrophies}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: 4, marginTop: 2 }}>
+                    <span className="tabular-nums" style={{ fontSize: 10.5, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                      {locked ? `Kilitli • ${tier.durationSeconds}sn` : `${tier.durationSeconds}sn`}
                     </span>
-                    <span style={{ color: '#1d4ed8' }}>×{tier.maxSpeedMultiplier.toFixed(1)}</span>
+                    <span className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: '#b45309' }}>
+                        <TrophyArt size={12} /> {tier.baseWinTrophies}
+                      </span>
+                      <span style={{ color: '#1d4ed8' }}>×{tier.maxSpeedMultiplier.toFixed(1)}</span>
+                    </span>
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* MMR / Opponent Strength Range Picker */}
-          <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="font-display" style={{ fontSize: 14, fontWeight: 700 }}>
-              Rakip Puan (MMR) Aralığı
+          {/* MMR / Opponent Strength Range Picker — Compact 3-Segment Pill Selector */}
+          <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <span className="font-display" style={{ fontSize: 12.5, fontWeight: 700, color: '#111e42' }}>
+                Rakip MMR Aralığı
+              </span>
+              <span style={{ fontSize: 11.5, fontWeight: 800, color: '#1d4ed8' }}>
+                {selectedMmr.subtitle}
+              </span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: 5,
+                padding: 3,
+                borderRadius: 12,
+                background: 'var(--kc-surface-slate-inset, #bfd0ec)',
+                border: '1.5px solid var(--kc-surface-slate-border, #93add8)',
+              }}
+            >
               {MMR_RANGE_OPTIONS.map((opt) => {
                 const active = opt.id === mmrFilterId;
+                const shortLabel =
+                  opt.id === 'same_league'
+                    ? 'Eşit'
+                    : opt.id === 'any'
+                      ? 'Geniş'
+                      : 'Zorlu +25%';
                 return (
                   <button
                     key={opt.id}
-                    className={`mmr-option-btn ${active ? 'active' : ''}`}
+                    type="button"
+                    className="font-display"
                     onClick={() => setMmrFilterId(opt.id)}
+                    style={{
+                      minHeight: 44,
+                      padding: '6px 4px',
+                      borderRadius: 9,
+                      border: active ? '2px solid #1d4ed8' : '2px solid transparent',
+                      background: active
+                        ? 'linear-gradient(180deg, #38bdf8 0%, #2563eb 100%)'
+                        : 'transparent',
+                      color: active ? '#f8fafc' : 'var(--ink-dark)',
+                      boxShadow: active ? '0 2px 0 #1e40af' : 'none',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontWeight: 800, fontSize: 13 }}>{opt.label}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>
-                        {opt.subtitle}
-                      </div>
-                    </div>
-                    {opt.bonusMultiplier > 1 && (
-                      <span className="bonus-chip">+%25 Kupa</span>
-                    )}
+                    {shortLabel}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Calculated Reward Summary + Launch CTA */}
-          <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800 }}>
-              <span style={{ color: 'var(--ink-mid)' }}>Zafer Kupa Aralığı:</span>
-              <span style={{ color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <TrophyArt size={14} /> {Math.round(selectedTier.baseWinTrophies * selectedMmr.bonusMultiplier)} – {maxTrophiesPreview}
+          {/* Compact 1-Line Trophy Payout Preview + Primary Battle CTA */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <div style={{ display: 'flex', gap: 6, width: '100%' }}>
+              <span
+                className="arcade-chip tabular-nums"
+                style={{
+                  flex: 1,
+                  justifyContent: 'center',
+                  color: '#b45309',
+                  padding: '5px 8px',
+                  fontSize: 11.5,
+                }}
+              >
+                <TrophyArt size={13} /> Zafer: {Math.round(selectedTier.baseWinTrophies * selectedMmr.bonusMultiplier)}–{maxTrophiesPreview}
+              </span>
+              <span
+                className="arcade-chip tabular-nums"
+                style={{
+                  flex: 1,
+                  justifyContent: 'center',
+                  color: '#1d4ed8',
+                  padding: '5px 8px',
+                  fontSize: 11.5,
+                }}
+              >
+                Teselli: 0–{selectedTier.maxConsolationTrophies} Kupa
               </span>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 800 }}>
-              <span style={{ color: 'var(--ink-mid)' }}>Kaybeden Teselli (puanına göre):</span>
-              <span style={{ color: '#1d4ed8' }}>0 – {selectedTier.maxConsolationTrophies} Kupa</span>
-            </div>
 
-            <button className="btn-game btn-battle" style={{ width: '100%' }} onClick={handleQuickStart}>
+            <button
+              className="btn-game btn-battle tabular-nums"
+              style={{ width: '100%', minHeight: 50, padding: '12px 16px' }}
+              onClick={handleQuickStart}
+            >
               <SwordsArt size={20} />
               {selectedTier.targetScore.toLocaleString('tr-TR')} PUAN DÜELLOSUNA GİR
             </button>
@@ -373,7 +429,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
                 Canlı Sunucu Bağlantısı Bekleniyor
               </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 700 }}>
                 Açık odaları görmek ve gerçek oyuncularla odaya girmek için çok oyunculu sunucuya bağlanmalısın.
               </div>
               <button
@@ -392,7 +448,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
                 Şu An Açık Oda Yok
               </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 700 }}>
                 Yukarıdan gizli oda kodu girebilir veya kendi Açık/Gizli odanı kurabilirsin.
               </div>
               <button
@@ -409,32 +465,56 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 const tier = getVsTierById(room.tierId);
                 const league = getLeagueForRating(room.hostRating);
                 return (
-                  <div key={room.code} className="lb-row">
-                    <LeagueShieldArt size={26} color={league.color} tierId={league.id} />
-                    <div className="lb-user">
-                      <div className="lb-name" style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <span>{room.hostName}</span>
+                  <div
+                    key={room.code}
+                    className="game-panel"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                        <LeagueShieldArt size={24} color={league.color} tierId={league.id} />
+                        <span
+                          className="font-display"
+                          style={{
+                            fontSize: 14.5,
+                            fontWeight: 700,
+                            color: 'var(--ink-dark)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {room.hostName}
+                        </span>
                         <RankTagPill league={league} compact />
-                        <span className="room-code-pill">{room.code}</span>
+                        <span className="room-code-pill tabular-nums">{room.code}</span>
                       </div>
-                      <div className="lb-sub" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                        <span style={{ color: tier.accent, fontWeight: 800 }}>
+
+                      <div
+                        className="tabular-nums"
+                        style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}
+                      >
+                        <span className="arcade-chip" style={{ color: tier.accent, padding: '3px 7px', fontSize: 10.5 }}>
                           {tier.targetScore.toLocaleString('tr-TR')} Puan
                         </span>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                          <TimerClockIcon size={12} color="#F59E0B" /> {tier.durationSeconds}sn
+                        <span className="arcade-chip" style={{ color: '#b45309', padding: '3px 7px', fontSize: 10.5 }}>
+                          <TimerClockIcon size={11} color="#F59E0B" /> {tier.durationSeconds}sn
                         </span>
-                        <span style={{ color: '#15803d', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                          <UsersDuoIcon size={12} color="#22C55E" /> {room.players}/{room.maxPlayers} Oyuncu
-                        </span>
-                        <span style={{ color: '#64748b', fontWeight: 800 }}>
-                          • %50 Kupa (0 MMR)
+                        <span className="arcade-chip" style={{ color: '#15803d', padding: '3px 7px', fontSize: 10.5 }}>
+                          <UsersDuoIcon size={11} color="#22C55E" /> {room.players}/{room.maxPlayers}
                         </span>
                       </div>
                     </div>
+
                     <button
                       className="btn-game btn-green"
-                      style={{ padding: '8px 13px', fontSize: 13 }}
+                      style={{ minHeight: 44, padding: '8px 14px', fontSize: 13, flexShrink: 0 }}
                       onClick={() => handleJoinRoom(room)}
                     >
                       Katıl
@@ -456,7 +536,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
                 Oda Kur &amp; Arkadaş Davet Et
               </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-mid)', fontWeight: 700 }}>
                 Açık veya gizli oda seç, kodu paylaş ya da arkadaşını doğrudan davet et!
               </div>
             </div>
@@ -474,7 +554,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
                   Açık Oda
                 </div>
-                <div style={{ fontSize: 10, opacity: 0.85, fontWeight: 700 }}>
+                <div style={{ fontSize: 10.5, fontWeight: 700 }}>
                   Listede görünür • %50 Kupa (0 MMR)
                 </div>
               </div>
@@ -490,7 +570,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 <div className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>
                   Gizli Oda
                 </div>
-                <div style={{ fontSize: 10, opacity: 0.85, fontWeight: 700 }}>
+                <div style={{ fontSize: 10.5, fontWeight: 700 }}>
                   Kod &amp; davet • %40 Kupa (0 MMR)
                 </div>
               </div>
@@ -508,10 +588,10 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                   disabled={Boolean(createdRoom)}
                   onClick={() => setSelectedTierId(tier.id)}
                 >
-                  <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
+                  <div className="font-display tabular-nums" style={{ fontSize: 18, fontWeight: 700 }}>
                     {tier.targetScore.toLocaleString('tr-TR')} Puan
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                  <div className="tabular-nums" style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700 }}>
                     {tier.durationSeconds}sn • Max ×{tier.maxSpeedMultiplier.toFixed(1)}
                   </div>
                 </button>
@@ -527,12 +607,12 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           ) : (
             <div className="vs-room-ticket">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#86efac', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#86efac', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   {createdRoom.isFriend ? <LockPadIcon size={13} color="#FBBF24" /> : <GlobeWorldIcon size={13} color="#38BDF8" />}
                   {createdRoom.isFriend ? 'Gizli Oda' : 'Açık Oda'} • {activeRoom?.guest ? '2/2 Hazır!' : '1/2 Bekleniyor'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#dbeafe' }}>
+                  <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#dbeafe' }}>
                     {getVsTierById(createdRoom.tierId).targetScore.toLocaleString('tr-TR')} Puan
                   </span>
                   <button
@@ -546,7 +626,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 </div>
               </div>
 
-              <div className="vs-room-code-display" style={{ fontSize: 24, padding: '6px 10px' }}>
+              <div className="vs-room-code-display tabular-nums" style={{ fontSize: 24, padding: '6px 10px' }}>
                 {createdRoom.code}
               </div>
 

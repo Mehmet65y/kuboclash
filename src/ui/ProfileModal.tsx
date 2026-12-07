@@ -9,11 +9,10 @@ import {
 import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { LiveFriendInfo } from '../systems/multiplayer';
-import { RankTagPill } from './components/StudioUI';
+import { RankTagPill, StudioModalHeader } from './components/StudioUI';
 import {
   AwardMedalIcon,
   CheckTickIcon,
-  CloseCrossIcon,
   CopyScrollIcon,
   CrownArt,
   LeagueShieldArt,
@@ -89,14 +88,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card profile-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header-row">
-          <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
-            Oyuncu Profili
-          </span>
-          <button className="modal-inline-close" onClick={onClose} aria-label="Kapat">
-            <CloseCrossIcon size={18} />
-          </button>
-        </div>
+        <StudioModalHeader title="Oyuncu Profili" onClose={onClose} />
 
         {/* Public Player Showcase Header Card */}
         <div className="profile-hero-card">
@@ -111,10 +103,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
                 <RankTagPill league={league} crownId={profile.equippedCrown} />
               </div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: league.color }}>
+              <div className="tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: league.color }}>
                 {league.name} • {profile.vsRating} MMR
               </div>
-              <button type="button" className="player-id-chip" onClick={handleCopyMyId} title="Oyuncu ID'ni kopyala">
+              <button type="button" className="player-id-chip tabular-nums" onClick={handleCopyMyId} title="Oyuncu ID'ni kopyala">
                 <span>ID: {profile.id}</span>
                 {copiedId ? <CheckTickIcon size={13} color="#4ADE80" /> : <CopyScrollIcon size={13} />}
               </button>
@@ -139,7 +131,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
               ))
             ) : (
-              <span style={{ fontSize: 11, color: '#bfdbfe', fontWeight: 600 }}>
+              <span style={{ fontSize: 11, color: '#bfdbfe', fontWeight: 700 }}>
                 Başarımlar sekmesinden 3 özel rozet seçip burada sergileyebilirsin
               </span>
             )}
@@ -148,31 +140,48 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
         {/* Profile Sub-Tabs: Profil | Arkadaşlar | Taçlar | Başarımlar */}
         <div className="tab-bar" style={{ width: '100%' }}>
-          <button className={`tab-btn ${tab === 'overview' ? 'active' : ''}`} style={{ fontSize: 11 }} onClick={() => setTab('overview')}>
+          <button
+            className={`tab-btn ${tab === 'overview' ? 'active' : ''}`}
+            style={{ fontSize: 11.5, padding: '8px 6px', whiteSpace: 'nowrap' }}
+            onClick={() => setTab('overview')}
+          >
             Profil
           </button>
-          <button className={`tab-btn ${tab === 'friends' ? 'active' : ''}`} style={{ fontSize: 11 }} onClick={() => setTab('friends')}>
+          <button
+            className={`tab-btn tabular-nums ${tab === 'friends' ? 'active' : ''}`}
+            style={{ fontSize: 11.5, padding: '8px 6px', whiteSpace: 'nowrap' }}
+            onClick={() => setTab('friends')}
+          >
             Arkadaş ({profile.friends.length})
           </button>
-          <button className={`tab-btn ${tab === 'crowns' ? 'active' : ''}`} style={{ fontSize: 11 }} onClick={() => setTab('crowns')}>
+          <button
+            className={`tab-btn tabular-nums ${tab === 'crowns' ? 'active' : ''}`}
+            style={{ fontSize: 11.5, padding: '8px 6px', whiteSpace: 'nowrap' }}
+            onClick={() => setTab('crowns')}
+          >
             Taç ({profile.unlockedCrowns.length})
           </button>
-          <button className={`tab-btn ${tab === 'achievements' ? 'active' : ''}`} style={{ fontSize: 11 }} onClick={() => setTab('achievements')}>
+          <button
+            className={`tab-btn tabular-nums ${tab === 'achievements' ? 'active' : ''}`}
+            style={{ fontSize: 11.5, padding: '8px 6px', whiteSpace: 'nowrap' }}
+            onClick={() => setTab('achievements')}
+          >
             Rozet ({profile.unlockedAchievements.length})
           </button>
         </div>
 
+        <div key={tab} className="tab-stage" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {/* TAB: Friends List & Add Friend by Unique Player ID */}
         {tab === 'friends' && (
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="modal-stat-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}>
               <div>
                 <div className="score-label">SENİN OYUNCU ID&apos;N</div>
-                <div className="font-display" style={{ fontSize: 19, color: '#1d4ed8', letterSpacing: '0.04em' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 19, color: '#1d4ed8', letterSpacing: '0.04em' }}>
                   {profile.id}
                 </div>
               </div>
-              <button className="btn-game btn-blue" style={{ padding: '8px 12px', fontSize: 12 }} onClick={handleCopyMyId}>
+              <button className="btn-game btn-blue" style={{ minHeight: 44, padding: '8px 12px', fontSize: 12 }} onClick={handleCopyMyId}>
                 {copiedId ? <CheckTickIcon size={15} color="#4ADE80" /> : <CopyScrollIcon size={15} />}
                 {copiedId ? 'Kopyalandı' : 'ID Kopyala'}
               </button>
@@ -192,7 +201,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               />
               <button
                 className="btn-game btn-green"
-                style={{ padding: '9px 13px', fontSize: 13, flexShrink: 0 }}
+                style={{ minHeight: 44, padding: '9px 13px', fontSize: 13, flexShrink: 0 }}
                 onClick={handleSubmitFriend}
               >
                 <UserAddIcon size={16} /> Ekle
@@ -209,13 +218,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     <LeagueShieldArt size={24} color={getLeagueForRating(req.vsRating).color} />
                     <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
                       <div style={{ fontWeight: 800, fontSize: 13 }}>{req.username}</div>
-                      <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                      <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
                         {req.id} • {req.vsRating} MMR
                       </div>
                     </div>
                     <button
                       className="btn-game btn-green"
-                      style={{ padding: '6px 10px', fontSize: 11 }}
+                      style={{ minHeight: 44, padding: '8px 12px', fontSize: 12, flexShrink: 0 }}
                       onClick={() => onAddFriendById(req.id)}
                     >
                       Geri Ekle
@@ -226,7 +235,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              <div className="score-label" style={{ textAlign: 'left' }}>
+              <div className="score-label tabular-nums" style={{ textAlign: 'left' }}>
                 ARKADAŞ LİSTEN ({profile.friends.length})
               </div>
               {profile.friends.length === 0 ? (
@@ -258,7 +267,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         <div style={{ fontWeight: 800, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {fr.username}
                         </div>
-                        <div style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                        <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--ink-mid)', fontWeight: 700 }}>
                           {fr.id} • {frLeague.name} ({fr.vsRating} MMR) •{' '}
                           <span style={{ color: isInMatch ? '#b45309' : isOnline ? '#15803d' : '#475569' }}>
                             {isInMatch ? 'Maçta' : isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}
@@ -288,25 +297,25 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <div className="modal-stats">
               <div className="modal-stat-box">
                 <div className="score-label">KLASİK REKOR</div>
-                <div className="font-display" style={{ fontSize: 20, marginTop: 3 }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 20, marginTop: 3 }}>
                   {profile.bestClassicScore.toLocaleString('tr-TR')}
                 </div>
               </div>
               <div className="modal-stat-box">
                 <div className="score-label">1v1 VS GALİBİYET</div>
-                <div className="font-display" style={{ fontSize: 20, marginTop: 3, color: '#15803d' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 20, marginTop: 3, color: '#15803d' }}>
                   {profile.vsWins}G / {profile.vsLosses}M
                 </div>
               </div>
               <div className="modal-stat-box">
                 <div className="score-label">ZİRVE MMR</div>
-                <div className="font-display" style={{ fontSize: 20, marginTop: 3, color: '#b45309' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 20, marginTop: 3, color: '#b45309' }}>
                   {Math.max(profile.peakVsRating || 0, profile.vsRating).toLocaleString('tr-TR')}
                 </div>
               </div>
               <div className="modal-stat-box">
                 <div className="score-label">AÇILAN TEMA</div>
-                <div className="font-display" style={{ fontSize: 20, marginTop: 3, color: '#1d4ed8' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 20, marginTop: 3, color: '#1d4ed8' }}>
                   {profile.unlockedThemes.length} / 8
                 </div>
               </div>
@@ -314,7 +323,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
             {/* Past Season Rank Badges on Player Profile */}
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div className="score-label" style={{ textAlign: 'left' }}>
+              <div className="score-label tabular-nums" style={{ textAlign: 'left' }}>
                 GEÇMİŞ SEZON RANK ROZETLERİ ({profile.pastSeasonBadges.length})
               </div>
               {profile.pastSeasonBadges.length === 0 ? (
@@ -329,8 +338,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       <div className="font-display" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.1 }}>
                         {b.leagueName.replace(' Ligi', '')}
                       </div>
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8' }}>{b.seasonLabel}</div>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)' }}>
+                      <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8' }}>{b.seasonLabel}</div>
+                      <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-mid)' }}>
                         {b.finalMmr.toLocaleString('tr-TR')} MMR
                       </div>
                     </div>
@@ -353,7 +362,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 />
                 <button
                   className="btn-game btn-green"
-                  style={{ padding: '9px 16px', fontSize: 14 }}
+                  style={{ minHeight: 44, padding: '9px 16px', fontSize: 14, flexShrink: 0 }}
                   onClick={() => {
                     const trimmed = nameDraft.trim();
                     if (trimmed.length >= 2) onSaveUsername(trimmed);
@@ -369,7 +378,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* TAB 2: Collectible Crowns Showcase */}
         {tab === 'crowns' && (
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'left', fontWeight: 600 }}>
+            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'left', fontWeight: 700 }}>
               Kazandığın taçlardan birini takarak hem profilinde hem sıralamada adının yanında sergileyebilirsin.
             </div>
             <div className="crown-grid">
@@ -402,14 +411,57 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       {crown.requirementLabel}
                     </div>
                     {equipped ? (
-                      <span style={{ fontSize: 10, color: '#15803d', fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <CheckTickIcon size={13} color="#22C55E" /> Profilde Takılı
+                      <span
+                        style={{
+                          marginTop: 2,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          background: '#dcfce7',
+                          border: '1.5px solid #22c55e',
+                          color: '#15803d',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        <CheckTickIcon size={12} color="#16A34A" /> Takılı
                       </span>
                     ) : owned ? (
-                      <span style={{ fontSize: 10, color: '#1d4ed8', fontWeight: 800 }}>Profilde Tak</span>
+                      <span
+                        style={{
+                          marginTop: 2,
+                          padding: '4px 12px',
+                          borderRadius: 999,
+                          background: '#dbeafe',
+                          border: '1.5px solid #3b82f6',
+                          color: '#1d4ed8',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        Seç
+                      </span>
                     ) : (
-                      <span style={{ fontSize: 10, color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <LockPadIcon size={12} color="#94A3B8" /> Kilitli
+                      <span
+                        style={{
+                          marginTop: 2,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          background: '#e2e8f0',
+                          border: '1.5px solid #94a3b8',
+                          color: '#475569',
+                          fontSize: 11,
+                          fontWeight: 800,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                        }}
+                      >
+                        <LockPadIcon size={11} color="#64748B" /> Kilitli
                       </span>
                     )}
                   </button>
@@ -422,7 +474,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* TAB 3: Special Achievements + Pin to Profile Showcase */}
         {tab === 'achievements' && (
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'left', fontWeight: 600 }}>
+            <div className="tabular-nums" style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'left', fontWeight: 700 }}>
               Açtığın başarımları <strong>Vitrinde Göster</strong> ile profil kartına sabitleyebilirsin ({profile.featuredAchievements.length}/3).
             </div>
 
@@ -436,13 +488,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <div key={ach.id} className={`ach-row ${done ? 'done' : ''}`} style={{ textAlign: 'left' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ fontSize: 13 }}>{ach.title}</strong>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      <strong className="font-display" style={{ fontSize: 13, fontWeight: 700 }}>{ach.title}</strong>
+                      <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                         +{ach.rewardTrophies} <TrophyArt size={12} />
                         {ach.rewardCrownId && <CrownArt size={13} color="#f59e0b" />}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{ach.description}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginTop: 2 }}>{ach.description}</div>
                     <div className="ach-bar-wrap">
                       <div className="ach-bar-fill" style={{ width: `${pct}%` }} />
                     </div>
@@ -458,7 +510,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       <span>{pinned ? 'Vitrinde' : 'Göster'}</span>
                     </button>
                   ) : (
-                    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', minWidth: 34, textAlign: 'right' }}>
+                    <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', minWidth: 34, textAlign: 'right' }}>
                       {current}/{target}
                     </div>
                   )}
@@ -467,6 +519,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             })}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

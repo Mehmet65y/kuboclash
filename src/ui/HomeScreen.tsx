@@ -2,7 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { resolveCuratedThemeId } from '../design/tokens';
 import { getLeagueForRating } from '../engine/scoring';
 import { formatCountdown, getWeeklyResetDate, PlayerProfile } from '../systems/economy';
+import { getDailyResetDate } from '../systems/dailyTournament';
+import { formatTRY, getBundleSavingsPct, getDailyFlashDealBundle, StoreBundle } from '../systems/storeBundles';
+import { canFreeSpinWheel } from '../systems/luckyWheel';
+import { canBreakPiggyBank, syncPiggyBankState } from '../systems/piggyBank';
 import { countClaimableDailyRewards } from '../systems/dailyQuests';
+import {
+  countClaimableKuboPassRewards,
+  getKuboPassLevel,
+  KUBO_PASS_MAX_TIER,
+  syncKuboPassState,
+} from '../systems/kuboPass';
+import { isClubChestReady, syncClubState } from '../systems/clubSystem';
+import { getActiveLiveEvent, syncLiveEventState } from '../systems/liveEvents';
 import {
   ADVENTURE_LEVELS,
   ADVENTURE_STAR_CHESTS,
@@ -20,16 +32,19 @@ import {
   CheckTickIcon,
   ChevronRightIcon,
   ClassicInfiniteIcon,
+  CrownTierIcon,
   FlameStreakIcon,
   KuboCrest,
   LeagueShieldArt,
   LockPadIcon,
+  ShopBagGameIcon,
   SparkleMagicIcon,
   StarRatingIcon,
   SwordsArt,
   TimerClockIcon,
   TreasureChestIcon,
   TrophyArt,
+  UsersDuoIcon,
 } from './GameIcons';
 
 interface HomeScreenProps {
@@ -41,6 +56,12 @@ interface HomeScreenProps {
   onOpenRankRoadmap: () => void;
   onOpenShop: () => void;
   onOpenDailyHub: () => void;
+  onOpenKuboPass: () => void;
+  onOpenClub: () => void;
+  onStartLiveEvent: () => void;
+  onOpenFlashDeal?: (bundle: StoreBundle) => void;
+  onOpenPiggyBank?: () => void;
+  onOpenLuckyWheel?: () => void;
   onClaimStarChest: (starsRequired: number) => void;
 }
 
@@ -53,19 +74,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenRankRoadmap,
   onOpenShop,
   onOpenDailyHub,
+  onOpenKuboPass,
+  onOpenClub,
+  onStartLiveEvent,
+  onOpenFlashDeal,
+  onOpenPiggyBank,
+  onOpenLuckyWheel,
   onClaimStarChest,
 }) => {
   const [countdown, setCountdown] = useState(() =>
     formatCountdown(getWeeklyResetDate().getTime() - Date.now())
   );
+  const [flashCountdown, setFlashCountdown] = useState(() =>
+    formatCountdown(getDailyResetDate().getTime() - Date.now())
+  );
   const [showLevels, setShowLevels] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setCountdown(formatCountdown(getWeeklyResetDate().getTime() - Date.now()));
+      const now = Date.now();
+      setCountdown(formatCountdown(getWeeklyResetDate().getTime() - now));
+      setFlashCountdown(formatCountdown(getDailyResetDate().getTime() - now));
     }, 1000);
     return () => clearInterval(id);
   }, []);
+
+  const flashDeal = getDailyFlashDealBundle(profile.purchasedBundles);
+  const flashSavingsPct = getBundleSavingsPct(flashDeal);
+  const piggy = syncPiggyBankState(profile.piggyBank);
+  const piggyReady = canBreakPiggyBank(piggy);
+  const freeSpinReady = canFreeSpinWheel(profile.luckyWheel);
 
   const league = getLeagueForRating(profile.vsRating);
   const curatedThemes = getCuratedThemes();
@@ -90,6 +128,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
   const worldLevels = ADVENTURE_LEVELS.filter((l) => l.worldId === selectedWorld);
   const claimableDaily = countClaimableDailyRewards(profile);
+  const kuboPass = syncKuboPassState(profile.kuboPass);
+  const kuboPassLevel = getKuboPassLevel(kuboPass.xp);
+  const claimablePass = countClaimableKuboPassRewards(profile);
+  const club = syncClubState(profile.club, profile);
+  const clubChestReady = isClubChestReady(club);
+  const liveEvent = getActiveLiveEvent();
+  const liveEventProg = syncLiveEventState(profile.liveEventState);
 
   return (
     <div className="home-stage">
@@ -111,12 +156,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button type="button" className="weekly-ribbon" onClick={onOpenLeaderboard}>
             <TimerClockIcon size={14} color="#F59E0B" />
             <span>Haftalık</span>
-            <strong>{countdown}</strong>
+            <strong className="tabular-nums">{countdown}</strong>
           </button>
           <button type="button" className="daily-hub-ribbon" onClick={onOpenDailyHub}>
             <CalendarGiftIcon size={15} color="#38BDF8" />
             <span>Günlük</span>
             {claimableDaily > 0 && <span className="daily-claim-badge tabular-nums">{claimableDaily}</span>}
+          </button>
+          <button type="button" className="kubo-pass-ribbon" onClick={onOpenKuboPass}>
+            <CrownTierIcon size={15} color="#451A03" />
+            <span className="tabular-nums">Pass {kuboPassLevel}/{KUBO_PASS_MAX_TIER}</span>
+            {claimablePass > 0 && <span className="daily-claim-badge tabular-nums">{claimablePass}</span>}
           </button>
         </div>
       </div>
@@ -160,9 +210,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="home-stats-dock">
           <div className="home-stat-cell">
             <span className="home-stat-label">
-              <AwardMedalIcon size={13} color="#F59E0B" /> En İyi
+              <AwardMedalIcon size={13} color="#FDE047" /> En İyi
             </span>
-            <span className="home-stat-val tabular-nums" style={{ color: '#b45309' }}>
+            <span className="home-stat-val tabular-nums" style={{ color: '#fde047' }}>
               {profile.bestClassicScore.toLocaleString('tr-TR')}
             </span>
           </div>
@@ -170,7 +220,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="home-stat-label">
               <FlameStreakIcon size={13} color="#FB923C" /> Haftalık
             </span>
-            <span className="home-stat-val tabular-nums" style={{ color: '#1d4ed8' }}>
+            <span className="home-stat-val tabular-nums" style={{ color: '#7dd3fc' }}>
               {profile.weeklyBestScore.toLocaleString('tr-TR')}
             </span>
           </div>
@@ -178,7 +228,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="home-stat-label">
               <SparkleMagicIcon size={13} color="#34D399" /> Macera
             </span>
-            <span className="home-stat-val tabular-nums" style={{ color: '#15803d' }}>
+            <span className="home-stat-val tabular-nums" style={{ color: '#6ee7b7' }}>
               {profile.completedLevels.length}/{ADVENTURE_LEVELS.length}
             </span>
           </div>
@@ -281,7 +331,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         gap: 2,
                         fontSize: 10,
                         color: '#b45309',
-                        fontWeight: 800,
+                        fontWeight: 700,
                       }}
                     >
                       +{lvl.rewardTrophies}
@@ -293,6 +343,69 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             })}
           </div>
         </div>
+      )}
+
+      {/* Compact Social Club & Limited-Time Live Event Strip */}
+      <div className="home-live-strip">
+        <button type="button" className="home-live-card club" onClick={onOpenClub}>
+          {clubChestReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
+          <UsersDuoIcon size={20} color="#38BDF8" />
+          <div className="home-live-card-text">
+            <span className="home-live-tag">KULÜP</span>
+            <strong>{club ? club.name : 'Katıl / Kur'}</strong>
+          </div>
+        </button>
+
+        <button type="button" className="home-live-card event" onClick={onStartLiveEvent}>
+          <FlameStreakIcon size={20} color={liveEvent.accent} />
+          <div className="home-live-card-text">
+            <span className="home-live-tag">{liveEvent.badgeText}</span>
+            <strong>{liveEvent.title}</strong>
+          </div>
+          {!liveEventProg.milestoneClaimed && (
+            <span className="home-event-prize tabular-nums">+{liveEvent.rewardTrophies}</span>
+          )}
+        </button>
+
+        {onOpenPiggyBank && (
+          <button type="button" className="home-live-card club" onClick={onOpenPiggyBank}>
+            {piggyReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
+            <TreasureChestIcon size={20} />
+            <div className="home-live-card-text">
+              <span className="home-live-tag">KUMBARA</span>
+              <strong className="tabular-nums">{piggy.storedTrophies}/{piggy.capacity}</strong>
+            </div>
+          </button>
+        )}
+
+        {onOpenLuckyWheel && (
+          <button type="button" className="home-live-card event" onClick={onOpenLuckyWheel}>
+            {freeSpinReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
+            <SparkleMagicIcon size={20} color="#FDE047" />
+            <div className="home-live-card-text">
+              <span className="home-live-tag">{freeSpinReady ? 'ÜCRETSİZ!' : 'ÇARK'}</span>
+              <strong>Şans Çarkı</strong>
+            </div>
+          </button>
+        )}
+      </div>
+
+      {/* Flash Storefront Deal Strip (High-Converting 2026 Offer Banner) */}
+      {onOpenFlashDeal && (
+        <button type="button" className="home-flash-offer-bar" onClick={() => onOpenFlashDeal(flashDeal)}>
+          <div className="home-flash-offer-icon">
+            <ShopBagGameIcon size={18} />
+          </div>
+          <div className="home-flash-offer-text">
+            <span className="home-flash-offer-tag tabular-nums">
+              {flashSavingsPct > 0 ? `-%${flashSavingsPct} FIRSAT` : 'GÜNÜN FIRSATI'} • {flashCountdown}
+            </span>
+            <strong>{flashDeal.name}</strong>
+          </div>
+          <span className="home-flash-offer-price tabular-nums">
+            {formatTRY(flashDeal.priceTRY)}
+          </span>
+        </button>
       )}
 
       {/* Thumb-Zone Studio Play Deck: Dominant Royal Gold Hero CTA + Secondary Mode Pair */}

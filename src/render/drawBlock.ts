@@ -504,6 +504,47 @@ function renderBaseTileToContext(
     ctx.lineTo(ix0 + 2.5, by + bs * 0.5);
     ctx.closePath();
     ctx.stroke();
+  } else if (skin.id === 'starlight') {
+    // Celestial 4-point star flare + brass bevel accent
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.44)';
+    const cx = bx + bs * 0.5;
+    const cy = by + bs * 0.5;
+    const arm = bs * 0.25;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - arm);
+    ctx.lineTo(cx + arm * 0.28, cy - arm * 0.28);
+    ctx.lineTo(cx + arm, cy);
+    ctx.lineTo(cx + arm * 0.28, cy + arm * 0.28);
+    ctx.lineTo(cx, cy + arm);
+    ctx.lineTo(cx - arm * 0.28, cy + arm * 0.28);
+    ctx.lineTo(cx - arm, cy);
+    ctx.lineTo(cx - arm * 0.28, cy - arm * 0.28);
+    ctx.closePath();
+    ctx.fill();
+  } else if (skin.id === 'titanium') {
+    // Forged brushed steel diagonal sheen + corner rivets
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.24)';
+    ctx.beginPath();
+    ctx.moveTo(ix0, iy0 + ih * 0.22);
+    ctx.lineTo(ix0 + iw * 0.22, iy0);
+    ctx.lineTo(ix1, iy1 - ih * 0.22);
+    ctx.lineTo(ix1 - iw * 0.22, iy1);
+    ctx.closePath();
+    ctx.fill();
+    if (bs >= 18) {
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+      const r = Math.max(1.2, bs * 0.045);
+      for (const [rx, ry] of [
+        [ix0 + bs * 0.12, iy0 + bs * 0.12],
+        [ix1 - bs * 0.12, iy0 + bs * 0.12],
+        [ix0 + bs * 0.12, iy1 - bs * 0.12],
+        [ix1 - bs * 0.12, iy1 - bs * 0.12],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(rx, ry, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   // Colorblind micro-emblems across all sizes (bs >= 10) and every skin (including line-art skins)
@@ -819,6 +860,29 @@ export function drawStyledBlock(
     ctx.stroke();
     ctx.fillStyle = '#f8fafc';
     ctx.fill();
+  } else if (special === 'gold_cup') {
+    const pulse = 0.72 + 0.28 * Math.sin(timeMs * 0.01);
+    drawRoundedRect(ctx, bx + 1, by + 1, bs - 2, bs - 2, radius);
+    ctx.strokeStyle = `rgba(253, 224, 71, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Sculpted Gold Cup / Trophy Crest inside block
+    const r = bs * 0.25;
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
+    ctx.lineWidth = Math.max(1.4, bs * 0.05);
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy - r * 0.8);
+    ctx.lineTo(cx + r, cy - r * 0.8);
+    ctx.lineTo(cx + r * 0.65, cy + r * 0.25);
+    ctx.lineTo(cx - r * 0.65, cy + r * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillRect(cx - r * 0.22, cy + r * 0.25, r * 0.44, r * 0.5);
+    ctx.fillRect(cx - r * 0.6, cy + r * 0.72, r * 1.2, r * 0.28);
   }
 
   ctx.restore();

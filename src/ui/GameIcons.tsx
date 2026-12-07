@@ -1065,3 +1065,47 @@ export const HandGuideIcon: React.FC<IconProps> = ({ size = 28, className, style
     />
   </svg>
 );
+
+/** Bespoke 3D Club Crest Shield */
+export const ClubCrestArt: React.FC<IconProps & { clubId?: string }> = ({
+  size = 38,
+  clubId = 'club_anadolu',
+  className,
+  style,
+}) => {
+  const palette =
+    clubId === 'club_zumrut'
+      ? { top: '#34D399', bottom: '#059669', rim: '#A7F3D0', emblem: '#FEF08A' }
+      : clubId === 'club_yildirim'
+        ? { top: '#38BDF8', bottom: '#1D4ED8', rim: '#BAE6FD', emblem: '#FDE047' }
+        : clubId === 'club_anadolu'
+          ? { top: '#FB7185', bottom: '#BE123C', rim: '#FECDD3', emblem: '#FDE047' }
+          : { top: '#FBBF24', bottom: '#B45309', rim: '#FEF08A', emblem: '#F8FAFC' };
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" fill="none" className={className} style={style} aria-hidden="true">
+      <path
+        d="M18 3L31 7.6V17.4C31 25.1 25.4 30.8 18 33.2C10.6 30.8 5 25.1 5 17.4V7.6L18 3Z"
+        fill={palette.bottom}
+        stroke={OUTLINE}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18 5.2L28.6 9V17.2C28.6 23.6 24 28.4 18 30.5C12 28.4 7.4 23.6 7.4 17.2V9L18 5.2Z"
+        fill={palette.top}
+        stroke={palette.rim}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M18 10L22.5 16.5L18 24.5L13.5 16.5L18 10Z"
+        fill={palette.emblem}
+        stroke={OUTLINE}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M10.5 10.6L16.5 8.5" stroke="rgba(255,255,255,0.62)" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+};

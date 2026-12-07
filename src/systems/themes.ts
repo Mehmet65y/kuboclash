@@ -2,6 +2,7 @@ import {
   BLOCK_PALETTE_TOKENS,
   CURATED_THEME_IDS,
   CuratedThemeId,
+  PREMIUM_FX_THEME_IDS,
   RESERVE_PAINTED_THEME_IDS,
   ReservePaintedThemeId,
   RETIRED_SVG_THEME_IDS,
@@ -63,7 +64,9 @@ export type BlockSkinStyle =
   | 'sakura'
   | 'pearl'
   | 'amber'
-  | 'obsidian';
+  | 'obsidian'
+  | 'starlight'
+  | 'titanium';
 
 export interface BlockSkin {
   id: BlockSkinStyle;
@@ -558,6 +561,60 @@ export const GAME_THEMES: readonly GameTheme[] = [
     textMuted: '#c7d2fe',
     previewSwatches: ['#0c0a2a', '#818cf8', '#a78bfa'],
   },
+  {
+    id: 'royal-observatory',
+    name: 'Kraliyet Rasathanesi',
+    badge: '3D Efektli',
+    tagline: 'Altın usturlab halkaları, yıldız haritası ve prizma efektleri',
+    description: 'Altın pirinç kubbeli kraliyet rasathanesi, yıldız patlama efektleri ve göksel parıltılar.',
+    price: 3200,
+    imageUrl: '/themes/royal-observatory.jpg',
+    ambientEffect: 'sparkles',
+    includedItems: ['3D Rasathane Sahnesi', 'Altın Pirinç Tahta', 'Yıldız Kırılma Efekti'],
+    scrimTop: 'rgba(10, 22, 62, 0.36)',
+    scrimBottom: 'rgba(8, 16, 44, 0.72)',
+    panelBg: 'rgba(15, 29, 72, 0.93)',
+    panelBorder: 'rgba(253, 224, 71, 0.45)',
+    panelShadow: 'rgba(6, 12, 34, 0.84)',
+    boardFrameOuter: '#1e3a8a',
+    boardFrameBorder: '#facc15',
+    boardBg: '#0b163b',
+    cellEmpty: '#16275c',
+    cellEmptyInner: '#0f1c45',
+    cellBorder: 'rgba(253, 224, 71, 0.16)',
+    accent: '#fde047',
+    accentSecondary: '#38bdf8',
+    textPrimary: '#fefce8',
+    textMuted: '#bae6fd',
+    previewSwatches: ['#1e3a8a', '#facc15', '#38bdf8'],
+  },
+  {
+    id: 'aurora-forge',
+    name: 'Aurora Demirhanesi',
+    badge: '3D Efektli',
+    tagline: 'Zümrüt aurora ışıkları, kor kıvılcımları ve örs efektleri',
+    description: 'Kuzey ışıklarıyla aydınlanan kadim rün demirhanesi, sıcak kor kıvılcımları ve elmas kırılma dalgaları.',
+    price: 3800,
+    imageUrl: '/themes/aurora-forge.jpg',
+    ambientEffect: 'embers',
+    includedItems: ['3D Demirhane Sahnesi', 'Rünlü Taş Tahta', 'Aurora & Kor Efekti'],
+    scrimTop: 'rgba(8, 28, 42, 0.34)',
+    scrimBottom: 'rgba(7, 17, 36, 0.74)',
+    panelBg: 'rgba(13, 30, 56, 0.93)',
+    panelBorder: 'rgba(52, 211, 153, 0.45)',
+    panelShadow: 'rgba(6, 12, 28, 0.84)',
+    boardFrameOuter: '#134e4a',
+    boardFrameBorder: '#34d399',
+    boardBg: '#091926',
+    cellEmpty: '#122b3e',
+    cellEmptyInner: '#0c1f2e',
+    cellBorder: 'rgba(52, 211, 153, 0.16)',
+    accent: '#34d399',
+    accentSecondary: '#fb923c',
+    textPrimary: '#ecfdf5',
+    textMuted: '#a7f3d0',
+    previewSwatches: ['#134e4a', '#34d399', '#fb923c'],
+  },
 ];
 
 export const BLOCK_SKINS: readonly BlockSkin[] = [
@@ -731,6 +788,28 @@ export const BLOCK_SKINS: readonly BlockSkin[] = [
     highlight: 'rgba(221, 214, 254, 0.72)',
     shadow: 'rgba(6, 6, 18, 0.72)',
   },
+  {
+    id: 'starlight',
+    name: 'Yıldız Safiri',
+    tagline: 'Özel Celestial Arp sesli 3D yıldız blokları',
+    description: 'Altın yıldız işlemeli safir taşlar ve yerleştirirken çınlayan özel göksel arp sesi.',
+    price: 3400,
+    palette: ['#3b82f6', '#facc15', '#38bdf8', '#6366f1', '#2dd4bf', '#fb923c', '#f43f5e'],
+    darkPalette: ['#1e3a8a', '#92400e', '#0369a1', '#312e81', '#0f766e', '#9a3412', '#9f1239'],
+    highlight: 'rgba(254, 240, 138, 0.85)',
+    shadow: 'rgba(9, 16, 42, 0.65)',
+  },
+  {
+    id: 'titanium',
+    name: 'Fırtına Çeliği',
+    tagline: 'Özel Örs Çınlaması sesli 3D dövme çelik',
+    description: 'Altın perçinli fırçalanmış 3D çelik bloklar ve her hamlede metalik örs tınısı.',
+    price: 3900,
+    palette: ['#64748b', '#34d399', '#fb923c', '#38bdf8', '#eab308', '#ef4444', '#22d3ee'],
+    darkPalette: ['#1e293b', '#065f46', '#9a3412', '#0c4a6e', '#854d0e', '#7f1d1d', '#155e75'],
+    highlight: 'rgba(241, 245, 249, 0.82)',
+    shadow: 'rgba(9, 16, 42, 0.68)',
+  },
 ];
 
 const LEGACY_THEME_MAP: Record<string, string> = {
@@ -779,7 +858,11 @@ export function getReservePaintedThemes(): GameTheme[] {
  * Returns curated showcase themes, optionally including seasonal reserve painted themes.
  */
 export function getShowcaseThemes(includeReserve = false): GameTheme[] {
-  return includeReserve ? [...getCuratedThemes(), ...getReservePaintedThemes()] : getCuratedThemes();
+  if (!includeReserve) return getCuratedThemes();
+  const premiumFx = PREMIUM_FX_THEME_IDS.map((id) => GAME_THEMES.find((t) => t.id === id)).filter(
+    (t): t is GameTheme => Boolean(t)
+  );
+  return [...premiumFx, ...getCuratedThemes(), ...getReservePaintedThemes()];
 }
 
 export function normalizeThemeId(id: string): string {

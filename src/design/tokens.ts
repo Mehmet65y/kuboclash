@@ -144,8 +144,8 @@ export const SURFACE_TOKENS = {
   slateBorder: '#93add8',
   slateLip: '#6c89bd',
   inkDark: '#111e42',
-  inkMid: '#3a4f7a',
-  inkSoft: '#516896',
+  inkMid: '#243b6b',
+  inkSoft: '#334e85',
   inkOnDark: '#f8fafc',
   inkMutedOnDark: '#bfd4f7',
   royalTop: '#1d4ed8',
@@ -558,6 +558,13 @@ export const RESERVE_PAINTED_THEME_IDS = [
 
 export type ReservePaintedThemeId = (typeof RESERVE_PAINTED_THEME_IDS)[number];
 
+export const PREMIUM_FX_THEME_IDS = [
+  'royal-observatory',
+  'aurora-forge',
+] as const;
+
+export type PremiumFxThemeId = (typeof PREMIUM_FX_THEME_IDS)[number];
+
 export const RETIRED_SVG_THEME_IDS = [
   'sakura-shrine',
   'bamboo-zen',
@@ -820,6 +827,28 @@ export const THEME_VFX_PROFILES: Record<string, ThemeVfxProfile> = {
     explosionGravity: -0.02,
     ringColor: '#818cf8',
     ringStyle: 'diamond',
+  },
+  'royal-observatory': {
+    impactStyle: 'magic_chime',
+    impactColor: '#fde047',
+    impactSquash: 0.17,
+    impactFrames: 13,
+    explosionMotif: 'star4',
+    explosionColors: ['#fde047', '#38bdf8', '#fef08a'],
+    explosionGravity: -0.03,
+    ringColor: '#fde047',
+    ringStyle: 'diamond',
+  },
+  'aurora-forge': {
+    impactStyle: 'ember_thump',
+    impactColor: '#34d399',
+    impactSquash: 0.16,
+    impactFrames: 12,
+    explosionMotif: 'diamond',
+    explosionColors: ['#fb923c', '#34d399', '#fde047'],
+    explosionGravity: 0.06,
+    ringColor: '#34d399',
+    ringStyle: 'circle',
   },
 };
 

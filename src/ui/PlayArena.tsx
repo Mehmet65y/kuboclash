@@ -26,7 +26,7 @@ import { AbilityType, Coord, GRID_SIZE, GameMode, Grid, Piece, VsRewardResult, V
 import { sound } from '../render/audio';
 import { BoardCanvas, BoardEffectEvent } from '../render/BoardCanvas';
 import { fitPieceCellSize, PieceMini } from '../render/PieceMini';
-import { PlayerProfile } from '../systems/economy';
+import { ABILITY_CATALOG, PlayerProfile } from '../systems/economy';
 import { haptics } from '../systems/haptics';
 import {
   ADVENTURE_LEVELS,
@@ -36,6 +36,7 @@ import {
 } from '../systems/levels';
 import { multiplayer } from '../systems/multiplayer';
 import { shareOrDownloadScoreCard } from '../systems/shareScoreCard';
+import { LiveEventSpec } from '../systems/liveEvents';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
 import {
@@ -50,6 +51,7 @@ import { GameButton, RankTagPill, StudioModalHeader } from './components/StudioU
 import {
   AbilityIconArt,
   ArrowBackIcon,
+  CloseCrossIcon,
   CrownArt,
   CrownTierIcon,
   EmoteBubbleToggleIcon,
@@ -80,6 +82,7 @@ interface PlayArenaProps {
   vsConfig?: VsMatchConfig;
   /** When set, runs a live playable Test-Drive of a locked theme without recording leaderboard scores */
   trialThemeId?: string | null;
+  liveEvent?: LiveEventSpec | null;
   profile: PlayerProfile;
   onBack: () => void;
   onToggleSound?: () => void;
@@ -89,6 +92,10 @@ interface PlayArenaProps {
   remainingAds?: number;
   onSpendTrophiesForRevive?: (cost: number) => boolean;
   onWatchReviveAd?: () => Promise<boolean>;
+  onBuyAbility?: (ability: AbilityType) => void;
+  onWatchAbilityAd?: (ability: AbilityType) => Promise<boolean>;
+  onQuickBuyAbilityPack?: () => Promise<void>;
+  billingBusy?: boolean;
   onClassicFinish: (score: number, earnedTrophies: number) => void;
   onAdventureWin: (levelId: number, rewardTrophies: number, stars: 1 | 2 | 3) => void;
   onVsFinish: (
@@ -103,6 +110,7 @@ interface PlayArenaProps {
     won?: boolean;
   }) => void;
   onCompleteTutorial?: () => void;
+  onEarnBonusTrophies?: (amount: number, reason: string) => void;
   onShowToast?: (msg: string) => void;
   onNextLevel?: (nextLevelId: number) => void;
 }
@@ -121,6 +129,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   levelId = 1,
   vsConfig,
   trialThemeId = null,
+  liveEvent = null,
   profile,
   onBack,
   onToggleSound,
@@ -130,11 +139,16 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   remainingAds = 0,
   onSpendTrophiesForRevive,
   onWatchReviveAd,
+  onBuyAbility,
+  onWatchAbilityAd,
+  onQuickBuyAbilityPack,
+  billingBusy = false,
   onClassicFinish,
   onAdventureWin,
   onVsFinish,
   onSessionProgress,
   onCompleteTutorial,
+  onEarnBonusTrophies,
   onShowToast,
   onNextLevel,
 }) => {
@@ -167,6 +181,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [scoreTickActive, setScoreTickActive] = useState(false);
   const scoreTickTimerRef = useRef<number | null>(null);
   const [streak, setStreak] = useState(0);
+  const [restockAbility, setRestockAbility] = useState<AbilityType | null>(null);
+  const [restockAdBusy, setRestockAdBusy] = useState(false);
   const [streakGraceUsed, setStreakGraceUsed] = useState(0);
   const [phaseBanner, setPhaseBanner] = useState<{
     id: number;
@@ -186,6 +202,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [linesTotal, setLinesTotal] = useState(0);
   const [iceBrokenTotal, setIceBrokenTotal] = useState(0);
   const [movesUsed, setMovesUsed] = useState(0);
+  const [goldFeverTurns, setGoldFeverTurns] = useState(0);
+  const [eventRemaining, setEventRemaining] = useState<number>(() => liveEvent?.durationSeconds ?? 0);
   const [tutorialStep, setTutorialStep] = useState<0 | 1 | 2>(() =>
     mode === 'classic' && !trialThemeId && !profile.tutorialCompleted ? 1 : 0
   );
@@ -364,6 +382,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setLinesTotal(0);
       setIceBrokenTotal(0);
       setMovesUsed(0);
+      setGoldFeverTurns(0);
+      setEventRemaining(liveEvent?.durationSeconds ?? 0);
       setDrag(null);
       setHoverCoord(null);
 
@@ -387,7 +407,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         const opp: VsOpponentProfile = live
           ? {
               name: live.opponentName,
-              countryFlag: live.opponentCountry === 'TR' ? '🇹🇷' : '🌍',
+              countryFlag: live.opponentCountry === 'TR' ? 'TR' : 'GLB',
               rating: live.opponentRating,
               leagueBadge: getLeagueForRating(live.opponentRating).badge,
               equippedCrown: live.opponentCrown,
@@ -429,14 +449,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       rngRef.current = rng;
       const initialGrid = level ? level.buildInitialGrid() : createEmptyGrid();
       const firstTray = generateTray(initialGrid, rng, {
-        allowSpecials: level ? level.allowSpecials : false,
-        specialChance: 0.16,
+        allowSpecials: liveEvent ? true : level ? level.allowSpecials : false,
+        specialChance: liveEvent ? liveEvent.specialChance : 0.16,
+        bombBias: liveEvent?.bombBias,
       });
       setGrid(initialGrid);
       setTray(firstTray);
       setVsStage('playing');
     },
-    [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds]
+    [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds, liveEvent]
   );
 
   // Run only once per PlayArena mount (App.tsx keys PlayArena by mode/level/room)
@@ -471,7 +492,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         botRef.current = null;
         setVsOpponent({
           name: ev.opponent.username,
-          countryFlag: ev.opponent.country === 'TR' ? '🇹🇷' : '🌍',
+          countryFlag: ev.opponent.country === 'TR' ? 'TR' : 'GLB',
           rating: ev.opponent.vsRating,
           leagueBadge: getLeagueForRating(ev.opponent.vsRating).badge,
           equippedCrown: ev.opponent.equippedCrown,
@@ -832,6 +853,18 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setIceBrokenTotal(nextIceBroken);
       setMovesUsed(nextMoves);
 
+      let nextFeverTurns = goldFeverTurns;
+      if (mode !== 'vs' && !isTrialMode && breakdown.newStreak >= 4 && linesCleared > 0) {
+        nextFeverTurns = 3;
+        setGoldFeverTurns(3);
+      }
+
+      if (resolved.goldCubesCleared > 0 && !isTrialMode) {
+        const bonusTrophies = resolved.goldCubesCleared * 2;
+        onEarnBonusTrophies?.(bonusTrophies, 'Altın Ateş Küpü');
+        sound.playUnlock();
+      }
+
       if (tutorialStep === 1) {
         setTutorialStep(2);
       } else if (tutorialStep === 2 && (linesCleared > 0 || nextMoves >= 3)) {
@@ -899,7 +932,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       let floatingText: string | undefined;
       let floatingSubtitle: string | undefined;
       let floatingColor = theme.accentSecondary;
-      if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear) {
+      if (resolved.goldCubesCleared > 0 && !isTrialMode) {
+        floatingText = 'ALTIN KÜP!';
+        floatingSubtitle = `+${resolved.goldCubesCleared * 2} KUPA • +${breakdown.total.toLocaleString('tr-TR')}`;
+        floatingColor = '#fde047';
+      } else if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear) {
         const praise = getPraiseForClear(linesCleared, breakdown.newStreak, resolved.allClear);
         if (crossedPhase) {
           floatingText = `${nextVisual.phaseName}!`;
@@ -964,11 +1001,21 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       }
 
       if (nextTray.every((p) => p === null)) {
+        const spawnGold = mode !== 'vs' && !isTrialMode && nextFeverTurns > 0;
+        if (spawnGold) {
+          setGoldFeverTurns(Math.max(0, nextFeverTurns - 1));
+        }
         nextTray = generateTray(resolved.nextGrid, rngRef.current, {
           strictSeeded: mode === 'vs',
           allowSpecials:
-            mode === 'adventure' ? (level?.allowSpecials ?? true) : mode === 'classic' && nextScore >= 600,
-          specialChance: mode === 'adventure' ? 0.18 : 0.12,
+            liveEvent
+              ? true
+              : mode === 'adventure'
+                ? (level?.allowSpecials ?? true)
+                : mode === 'classic' && nextScore >= 600,
+          specialChance: liveEvent ? liveEvent.specialChance : mode === 'adventure' ? 0.18 : 0.12,
+          bombBias: liveEvent?.bombBias,
+          goldFeverActive: spawnGold,
         });
         setTrayBatchSeq((n) => n + 1);
       }
@@ -1117,6 +1164,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       linesTotal,
       iceBrokenTotal,
       movesUsed,
+      goldFeverTurns,
       theme.accentSecondary,
       skin.id,
       tray,
@@ -1131,6 +1179,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       reportSessionOnce,
       tutorialStep,
       onCompleteTutorial,
+      onEarnBonusTrophies,
+      liveEvent,
       vsTargetScore,
       showOppEmote,
     ]
@@ -1472,6 +1522,27 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     onClassicFinish(score, earnedTrophies);
   };
 
+  useEffect(() => {
+    if (!liveEvent?.durationSeconds || mode !== 'classic' || pauseOpen || endState || classicRevivePrompt) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setEventRemaining((prev) => {
+        if (prev <= 1) {
+          sound.playWin();
+          const earnedTrophies = calculateClassicTrophies(scoreRef.current);
+          const isNewRecord = scoreRef.current > previousBestRef.current && scoreRef.current > 0;
+          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+          reportSessionOnce('classic', scoreRef.current);
+          onClassicFinish(scoreRef.current, earnedTrophies);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [liveEvent, mode, pauseOpen, endState, classicRevivePrompt, onClassicFinish, reportSessionOnce]);
+
   return (
     <div className={`play-arena-root ${mode === 'vs' ? 'mode-vs' : ''} arena-phase-${activePhase.tier}`}>
       {/* Streak Phase World-Shift Atmosphere ("başka bi yere geçiş" efekti) */}
@@ -1594,6 +1665,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       </div>
 
+      {/* Live Event Banner */}
+      {liveEvent && mode === 'classic' && (
+        <div className="goal-strip tabular-nums" style={{ marginBottom: 4 }}>
+          <span className="goal-pill" style={{ background: liveEvent.accent, color: '#451a03' }}>
+            {liveEvent.title}
+          </span>
+          <span className={`goal-pill ${score >= liveEvent.milestoneScore ? 'met' : ''}`}>
+            Hedef {Math.min(score, liveEvent.milestoneScore)}/{liveEvent.milestoneScore}
+          </span>
+          {liveEvent.durationSeconds && (
+            <span className={`goal-pill ${eventRemaining <= 12 ? 'warn' : ''}`}>
+              {eventRemaining}sn
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Adventure Goals */}
       {mode === 'adventure' && level && (
         <div className="goal-strip tabular-nums">
@@ -1601,7 +1689,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             Skor {score}/{level.targetScore}
           </span>
           <span className={`goal-pill ${linesTotal >= level.targetLines ? 'met' : ''}`}>
-            Hat {linesTotal}/{level.targetLines}
+            Satır {linesTotal}/{level.targetLines}
           </span>
           {level.targetIceBreak > 0 && (
             <span className={`goal-pill ${iceBrokenTotal >= level.targetIceBreak ? 'met' : ''}`}>
@@ -1671,7 +1759,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                   <div className="vs-player-meta">
                     <span className="vs-player-name-ellipsis">{profile.username}</span>
-                    <span className="tabular-nums" style={{ color: '#0369a1', flexShrink: 0 }}>
+                    <span className="tabular-nums" style={{ color: '#7dd3fc', flexShrink: 0 }}>
                       {displayScore.toLocaleString('tr-TR')}
                     </span>
                   </div>
@@ -1725,7 +1813,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                   <div className="vs-player-meta">
                     <span className="vs-player-name-ellipsis">{vsOpponent.name}</span>
-                    <span className="tabular-nums" style={{ color: '#be123c', flexShrink: 0 }}>
+                    <span className="tabular-nums" style={{ color: '#fda4af', flexShrink: 0 }}>
                       {oppStuck ? 'ELENDİ' : oppScore.toLocaleString('tr-TR')}
                     </span>
                   </div>
@@ -1770,6 +1858,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <ShieldProtectIcon size={12} color={graceRemaining === 1 ? '#FB923C' : '#4ADE80'} />
             <span className="tabular-nums">{graceRemaining}/3</span>
           </div>
+          {goldFeverTurns > 0 && mode !== 'vs' && !isTrialMode && (
+            <span className="gold-fever-badge" title="Altın Ateş aktif: tepside kupa veren Altın Küp çıkar!">
+              ALTIN ATEŞ
+            </span>
+          )}
         </div>
       )}
 
@@ -1900,18 +1993,31 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               { id: 'reroll', label: 'Yenile' },
               { id: 'bomb', label: 'Bomba' },
             ] as const
-          ).map((ab) => (
-            <button
-              key={ab.id}
-              className={`ability-btn ${activeAbility === ab.id ? 'active' : ''}`}
-              disabled={profile.abilities[ab.id] <= 0}
-              onClick={() => handleAbilityClick(ab.id)}
-            >
-              <span className="ability-count">{profile.abilities[ab.id]}</span>
-              <AbilityIconArt type={ab.id} size={24} />
-              <span style={{ fontSize: 11, fontWeight: 800 }}>{ab.label}</span>
-            </button>
-          ))}
+          ).map((ab) => {
+            const count = profile.abilities[ab.id];
+            return (
+              <button
+                key={ab.id}
+                className={`ability-btn ${activeAbility === ab.id ? 'active' : ''}`}
+                onClick={() => {
+                  if (count <= 0) {
+                    sound.playClick();
+                    setRestockAbility(ab.id);
+                    return;
+                  }
+                  handleAbilityClick(ab.id);
+                }}
+              >
+                {count > 0 ? (
+                  <span className="ability-count tabular-nums">{count}</span>
+                ) : (
+                  <span className="ability-plus-badge" aria-label="Stok al">+</span>
+                )}
+                <AbilityIconArt type={ab.id} size={24} />
+                <span style={{ fontSize: 11, fontWeight: 800 }}>{ab.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -1992,7 +2098,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 <div className="score-label">{mode === 'adventure' ? `BÖLÜM ${level?.id}` : 'REKOR'}</div>
                 <div className="font-display tabular-nums" style={{ fontSize: 22, marginTop: 2, color: '#b45309' }}>
                   {mode === 'adventure'
-                    ? `${linesTotal}/${level?.targetLines ?? 0} Hat`
+                    ? `${linesTotal}/${level?.targetLines ?? 0} Satır`
                     : Math.max(profile.bestClassicScore, score).toLocaleString('tr-TR')}
                 </div>
               </div>
@@ -2107,7 +2213,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <h2 className="font-display" style={{ margin: 0, fontSize: 24 }}>
               Düello Devam Ediyor!
             </h2>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 600, lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700, lineHeight: 1.45 }}>
               Maçtan ayrılırsan bu düellodan çekilmiş sayılırsın ve kupa ödülü kazanamazsın. Devam etmek ister misin?
             </p>
             <div style={{ display: 'flex', gap: 10, width: '100%', marginTop: 4 }}>
@@ -2139,122 +2245,250 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
-      {/* VS Matchmaking Overlay */}
-      {mode === 'vs' && vsStage === 'matching' && vsOpponent && (
-        <div className="modal-backdrop">
-          <div className="modal-card modal-enter">
-            <SwordsArt size={44} />
-            <h2 className="font-display" style={{ margin: 0, fontSize: 26 }}>
-              {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected
-                ? 'Rakip Bulundu!'
-                : 'Rakip Aranıyor...'}
-            </h2>
-            <p style={{ margin: 0, color: 'var(--ink-mid)', fontWeight: 700, fontSize: 13 }}>
-              Aynı parça sırası • {vsTotalSeconds} sn • İlk {vsTargetScore.toLocaleString('tr-TR')} puana ulaşan kazanır
-            </p>
-            {(() => {
-              const selfLeague = getLeagueForRating(profile.vsRating);
-              const oppLeague = getLeagueForRating(vsOpponent.rating);
-              const oppKnown = isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected;
-              return (
-                <div className="modal-stats">
-                  <div className="modal-stat-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-                    <div className="score-label">SEN</div>
-                    <RankTagPill league={selfLeague} crownId={profile.equippedCrown} />
-                    <div className="font-display" style={{ fontSize: 16 }}>
-                      {profile.username}
-                    </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: '#1d4ed8', fontWeight: 800 }}>
-                      <LeagueShieldArt size={16} color={selfLeague.color} tierId={selfLeague.id} />
-                      <span className="tabular-nums">{profile.vsRating.toLocaleString('tr-TR')} MMR</span>
-                    </div>
+      {/* VS Matchmaking Face-Off Overlay */}
+      {mode === 'vs' && vsStage === 'matching' && vsOpponent && (() => {
+        const selfLeague = getLeagueForRating(profile.vsRating);
+        const oppLeague = getLeagueForRating(vsOpponent.rating);
+        const oppKnown = isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected;
+        return (
+          <div className="modal-backdrop">
+            <div className="modal-card modal-enter vault-modal">
+              <div className="vault-header" style={{ width: '100%' }}>
+                <div className="vault-title-cluster">
+                  <div className={`vault-emblem-badge ${oppKnown ? 'gold' : 'blue'}`}>
+                    <SwordsArt size={24} />
                   </div>
-                  <div className="modal-stat-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
-                    <div className="score-label">RAKİP</div>
-                    {oppKnown ? (
-                      <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} />
-                    ) : (
-                      <span className="rank-tag-pill rank-tag-bronze">ARANIYOR</span>
-                    )}
-                    <div className="font-display" style={{ fontSize: 16 }}>
-                      {oppKnown ? vsOpponent.name : 'Eşleşiliyor...'}
-                    </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: '#be123c', fontWeight: 800 }}>
-                      <LeagueShieldArt size={16} color={oppLeague.color} tierId={oppLeague.id} />
-                      <span className="tabular-nums">
-                        {oppKnown ? `${vsOpponent.rating.toLocaleString('tr-TR')} MMR` : 'Canlı Havuz'}
-                      </span>
-                    </div>
+                  <div>
+                    <div className="vault-eyebrow">1V1 CANLI DÜELLO</div>
+                    <h2 className="vault-title font-display">
+                      {oppKnown ? 'Rakip Bulundu!' : 'Rakip Aranıyor...'}
+                    </h2>
                   </div>
                 </div>
-              );
-            })()}
-            <div className="font-display" style={{ fontSize: 14, color: '#b45309' }}>
-              {isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected
-                ? 'Düello başlıyor...'
-                : 'Uygun rakip bağlanıyor...'}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* VS Match Result Modal */}
-      {mode === 'vs' && vsStage === 'finished' && vsResult && vsOpponent && (
-        <div className="modal-backdrop">
-          <div className="modal-card modal-enter">
-            {vsResult.won ? <CrownArt size={52} color="#FACC15" /> : <SwordsArt size={46} />}
-            <h2 className="font-display" style={{ margin: 0, fontSize: 26 }}>
-              {vsResult.label.replace(/[^\w\sğüşöçıİĞÜŞÖÇ]/g, '').trim()}
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700 }}>
-              {vsResult.won
-                ? `${vsRemaining} saniye kala bitirdin • Hız Çarpanı ×${vsResult.multiplier}`
-                : `${score} puanına karşılık teselli kupası kazandın`}
-            </p>
-
-            <div className="modal-stats">
-              <div className="modal-stat-box">
-                <div className="score-label">KUPA ÖDÜLÜ</div>
-                <div
-                  className="font-display"
-                  style={{
-                    fontSize: 26,
-                    color: '#b45309',
-                    marginTop: 4,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                  }}
-                >
-                  +{vsResult.trophies} <TrophyArt size={22} />
-                </div>
-                {vsResult.won && (
-                  <div style={{ fontSize: 11, color: '#15803d', fontWeight: 800 }}>
-                    Hız Çarpanı ×{vsResult.multiplier}
-                  </div>
+                {!oppKnown && (
+                  <button
+                    type="button"
+                    className="vault-close-btn"
+                    onClick={() => {
+                      multiplayer.leaveQueue();
+                      onBack();
+                    }}
+                    aria-label="Aramayı İptal Et"
+                  >
+                    <CloseCrossIcon size={18} />
+                  </button>
                 )}
               </div>
-              <div className="modal-stat-box">
-                <div className="score-label">VS LİG PUANI</div>
-                <div
-                  className="font-display"
-                  style={{
-                    fontSize: 26,
-                    color: vsResult.mmrDelta >= 0 ? '#15803d' : '#dc2626',
-                    marginTop: 4,
-                  }}
-                >
-                  {vsResult.mmrDelta >= 0 ? `+${vsResult.mmrDelta}` : vsResult.mmrDelta}
-                </div>
-                <div className="vs-duel-matchup-strip">
-                  <RankTagPill league={getLeagueForRating(profile.vsRating)} crownId={profile.equippedCrown} compact />
-                  <span className="tabular-nums">
-                    {score.toLocaleString('tr-TR')} — {oppScore.toLocaleString('tr-TR')}
+
+              <div className="vs-match-chips-row tabular-nums">
+                <span className="vs-match-chip">
+                  <ShieldProtectIcon size={12} /> Adil Seed
+                </span>
+                <span className="vs-match-chip">
+                  <TimerClockIcon size={12} /> {vsTotalSeconds} sn
+                </span>
+                <span className="vs-match-chip">
+                  <TrophyArt size={12} /> {vsTargetScore.toLocaleString('tr-TR')} Puan
+                </span>
+              </div>
+
+              <div className="vs-faceoff-grid">
+                <div className="vs-faceoff-card">
+                  <div className="score-label" style={{ color: '#93c5fd' }}>SEN</div>
+                  <LeagueShieldArt size={34} color={selfLeague.color} tierId={selfLeague.id} />
+                  <RankTagPill league={selfLeague} crownId={profile.equippedCrown} compact />
+                  <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {profile.username}
+                  </div>
+                  <span className="tabular-nums" style={{ fontSize: 11, color: '#bae6fd', fontWeight: 800 }}>
+                    {profile.vsRating.toLocaleString('tr-TR')} MMR
                   </span>
-                  <RankTagPill league={getLeagueForRating(vsOpponent.rating)} crownId={vsOpponent.equippedCrown} compact />
+                </div>
+
+                <div className="vs-faceoff-vs-col">
+                  <div className="vs-faceoff-vs-orb">VS</div>
+                </div>
+
+                <div className={`vs-faceoff-card ${oppKnown ? 'enemy' : 'searching'}`}>
+                  <div className="score-label" style={{ color: oppKnown ? '#fed7aa' : '#7dd3fc' }}>RAKİP</div>
+                  {oppKnown ? (
+                    <>
+                      <LeagueShieldArt size={34} color={oppLeague.color} tierId={oppLeague.id} />
+                      <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                      <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {vsOpponent.name}
+                      </div>
+                      <span className="tabular-nums" style={{ fontSize: 11, color: '#fde68a', fontWeight: 800 }}>
+                        {vsOpponent.rating.toLocaleString('tr-TR')} MMR
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <div className="vs-radar-orb">
+                        <span className="vs-radar-ring" aria-hidden="true" />
+                        <SwordsArt size={22} />
+                      </div>
+                      <span className="rank-tag-pill rank-tag-silver">TARANIYOR</span>
+                      <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#e0f2fe' }}>
+                        Eşleşiliyor...
+                      </div>
+                      <span className="tabular-nums" style={{ fontSize: 11, color: '#bae6fd', fontWeight: 800 }}>
+                        Canlı Havuz
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
+
+              {!oppKnown && (
+                <div className="vs-launch-progress" aria-hidden="true">
+                  <div className="vs-launch-progress-fill" />
+                </div>
+              )}
+
+              <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fde047' }}>
+                {oppKnown ? 'Düello başlıyor! Hazır ol!' : 'Benzer MMR aralığında rakip aranıyor...'}
+              </div>
+
+              {!oppKnown && (
+                <GameButton
+                  variant="slate"
+                  style={{ width: '100%', minHeight: 44, fontSize: 13.5 }}
+                  onClick={() => {
+                    sound.playClick();
+                    multiplayer.leaveQueue();
+                    onBack();
+                  }}
+                >
+                  Aramayı İptal Et
+                </GameButton>
+              )}
             </div>
+          </div>
+        );
+      })()}
+
+      {/* VS Match Result Modal */}
+      {mode === 'vs' && vsStage === 'finished' && vsResult && vsOpponent && (() => {
+        const selfLeague = getLeagueForRating(profile.vsRating);
+        const oppLeague = getLeagueForRating(vsOpponent.rating);
+        return (
+          <div className="modal-backdrop">
+            <div className="modal-card modal-enter vault-modal">
+              <div className="vault-header" style={{ width: '100%' }}>
+                <div className="vault-title-cluster">
+                  <div className={`vault-emblem-badge ${vsResult.won ? 'gold' : 'blue'}`}>
+                    {vsResult.won ? <CrownArt size={26} color="#FACC15" /> : <SwordsArt size={24} />}
+                  </div>
+                  <div>
+                    <div className="vault-eyebrow">
+                      {vsResult.won ? '1V1 DÜELLO ZAFERİ' : vsResult.draw ? '1V1 BERABERLİK' : '1V1 DÜELLO SONUCU'}
+                    </div>
+                    <h2 className="vault-title font-display">
+                      {vsResult.label.replace(/[^\w\sğüşöçıİĞÜŞÖÇ]/g, '').trim()}
+                    </h2>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="vault-close-btn"
+                  onClick={onBack}
+                  aria-label="Kapat"
+                >
+                  <CloseCrossIcon size={18} />
+                </button>
+              </div>
+
+              <p className="tabular-nums" style={{ margin: 0, fontSize: 12.5, color: '#e0f2fe', fontWeight: 700 }}>
+                {vsResult.won
+                  ? `${vsRemaining} sn kala bitirdin • Hız Çarpanı ×${vsResult.multiplier}`
+                  : `${score.toLocaleString('tr-TR')} puanına karşılık teselli kupası kazandın`}
+              </p>
+
+              {/* Dramatic Winner vs Runner-Up Score Comparison */}
+              <div className="vs-faceoff-grid">
+                <div
+                  className="vs-faceoff-card"
+                  style={vsResult.won ? { borderColor: '#fde047', boxShadow: '0 5px 0 #b45309' } : undefined}
+                >
+                  <div className="score-label" style={{ color: '#93c5fd' }}>
+                    {vsResult.won ? 'KAZANAN • SEN' : 'SEN'}
+                  </div>
+                  <RankTagPill league={selfLeague} crownId={profile.equippedCrown} compact />
+                  <div className="font-display" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                    {profile.username}
+                  </div>
+                  <div className="font-display tabular-nums" style={{ fontSize: 20, fontWeight: 700, color: '#7dd3fc' }}>
+                    {score.toLocaleString('tr-TR')}
+                  </div>
+                </div>
+
+                <div className="vs-faceoff-vs-col">
+                  <div className="vs-faceoff-vs-orb">VS</div>
+                </div>
+
+                <div
+                  className="vs-faceoff-card enemy"
+                  style={!vsResult.won && !vsResult.draw ? { borderColor: '#fde047', boxShadow: '0 5px 0 #b45309' } : undefined}
+                >
+                  <div className="score-label" style={{ color: '#fed7aa' }}>
+                    {!vsResult.won && !vsResult.draw ? 'KAZANAN • RAKİP' : 'RAKİP'}
+                  </div>
+                  <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                  <div className="font-display" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                    {vsOpponent.name}
+                  </div>
+                  <div className="font-display tabular-nums" style={{ fontSize: 20, fontWeight: 700, color: '#fda4af' }}>
+                    {oppScore.toLocaleString('tr-TR')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="modal-stats">
+                <div
+                  className="modal-stat-box"
+                  style={{
+                    background: 'linear-gradient(180deg, #1e3a8a 0%, #172554 100%)',
+                    borderColor: '#60a5fa',
+                    boxShadow: '0 4px 0 #0c183e',
+                  }}
+                >
+                  <div className="score-label" style={{ color: '#93c5fd' }}>KUPA ÖDÜLÜ</div>
+                  <div
+                    className="font-display tabular-nums"
+                    style={{
+                      fontSize: 26,
+                      color: '#fde047',
+                      marginTop: 4,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    +{vsResult.trophies} <TrophyArt size={22} />
+                  </div>
+                </div>
+                <div
+                  className="modal-stat-box"
+                  style={{
+                    background: 'linear-gradient(180deg, #1e3a8a 0%, #172554 100%)',
+                    borderColor: '#60a5fa',
+                    boxShadow: '0 4px 0 #0c183e',
+                  }}
+                >
+                  <div className="score-label" style={{ color: '#93c5fd' }}>VS LİG PUANI</div>
+                  <div
+                    className="font-display tabular-nums"
+                    style={{
+                      fontSize: 26,
+                      color: vsResult.mmrDelta >= 0 ? '#4ade80' : '#fca5a5',
+                      marginTop: 4,
+                    }}
+                  >
+                    {vsResult.mmrDelta >= 0 ? `+${vsResult.mmrDelta}` : vsResult.mmrDelta} MMR
+                  </div>
+                </div>
+              </div>
 
             {rematchState === 'offered' && (
               <div className="vs-rematch-offer-banner">
@@ -2340,73 +2574,117 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
-      {/* Classic 1x Royal Shock Revive Modal ("Altın Şok Kurtarma") */}
-      {classicRevivePrompt && mode === 'classic' && !endState && (
-        <div className="modal-backdrop">
-          <div className="modal-card modal-enter">
-            <CrownArt size={46} color="#FACC15" />
-            <h2 className="font-display" style={{ margin: 0, fontSize: 24 }}>
-              Altın Şok Kurtarma!
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700, lineHeight: 1.4 }}>
-              Hamle kalmadı ama serin ve{' '}
-              <strong style={{ color: '#1d4ed8' }}>{score.toLocaleString('tr-TR')}</strong> puanın kurtarılabilir!
-              Merkez 4×4 alan temizlenip yeni 3’lü tepsi gelir.
-            </p>
+      {/* Classic 1x Royal Shock Revive Modal ("Altın Şok Kurtarma" - Near-Miss Rescue) */}
+      {classicRevivePrompt && mode === 'classic' && !endState && (() => {
+        const gapToRecord = Math.max(0, profile.bestClassicScore - score);
+        const nearRecord = profile.bestClassicScore > 0 && gapToRecord > 0 && gapToRecord <= 500;
+        const beatingRecord = profile.bestClassicScore > 0 && score >= profile.bestClassicScore;
+        return (
+          <div className="modal-backdrop">
+            <div className="modal-card modal-enter vault-modal">
+              <div className="vault-header" style={{ width: '100%' }}>
+                <div className="vault-title-cluster">
+                  <div className="vault-emblem-badge gold">
+                    <CrownArt size={26} color="#FACC15" />
+                  </div>
+                  <div>
+                    <div className="vault-eyebrow">
+                      {beatingRecord ? 'YENİ REKOR YOLUNDA!' : nearRecord ? 'REKORA ÇOK YAKIN!' : 'SON ŞANS KURTARMA'}
+                    </div>
+                    <h2 className="vault-title font-display">
+                      Altın Şok Kurtarma!
+                    </h2>
+                  </div>
+                </div>
+              </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%' }}>
-              {onWatchReviveAd && remainingAds > 0 && (
+              <div className="pass-gold-upsell-banner" style={{ padding: '9px 12px', textAlign: 'left' }}>
+                <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 800, color: '#fde047' }}>
+                  Skor: {score.toLocaleString('tr-TR')} {streak >= 2 ? `• ${streak}× Seri Tehlikede!` : ''}
+                </div>
+                <div className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: '#dbeafe', marginTop: 2 }}>
+                  {nearRecord
+                    ? `Rekoruna sadece ${gapToRecord.toLocaleString('tr-TR')} puan kaldı! Merkez 4×4 temizlenir.`
+                    : 'Merkez 4×4 alan temizlenir ve taze 3’lü tepsi gelir.'}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%' }}>
+                {onWatchReviveAd && remainingAds > 0 && (
+                  <GameButton
+                    variant="green"
+                    disabled={reviveBusy}
+                    style={{ width: '100%', padding: '12px 16px', fontSize: 15 }}
+                    onClick={async () => {
+                      if (reviveBusy) return;
+                      setReviveBusy(true);
+                      try {
+                        await new Promise((r) => window.setTimeout(r, 700));
+                        const ok = await onWatchReviveAd();
+                        if (ok) executeClassicRevive();
+                      } finally {
+                        setReviveBusy(false);
+                      }
+                    }}
+                  >
+                    <FilmRewardIcon size={17} />
+                    {reviveBusy ? 'Hazırlanıyor...' : `Ücretsiz Kurtar (Video • ${remainingAds} Hak)`}
+                  </GameButton>
+                )}
+
+                {onSpendTrophiesForRevive && (
+                  <GameButton
+                    variant="gold"
+                    disabled={reviveBusy || profile.trophies < CLASSIC_REVIVE_COST}
+                    style={{ width: '100%', padding: '11px 16px', fontSize: 14 }}
+                    onClick={() => {
+                      if (onSpendTrophiesForRevive(CLASSIC_REVIVE_COST)) {
+                        executeClassicRevive();
+                      }
+                    }}
+                  >
+                    <SparkleMagicIcon size={16} />
+                    {CLASSIC_REVIVE_COST} <TrophyArt size={15} /> ile Kurtar
+                  </GameButton>
+                )}
+
+                {onQuickBuyAbilityPack && (
+                  <GameButton
+                    variant="battle"
+                    disabled={reviveBusy || billingBusy}
+                    style={{ width: '100%', padding: '11px 16px', fontSize: 13.5 }}
+                    onClick={async () => {
+                      if (reviveBusy || billingBusy) return;
+                      setReviveBusy(true);
+                      try {
+                        await onQuickBuyAbilityPack();
+                        executeClassicRevive();
+                      } finally {
+                        setReviveBusy(false);
+                      }
+                    }}
+                  >
+                    <SparkleMagicIcon size={16} color="#fef08a" />
+                    Kurtar + 24 Yetenek &amp; 120 Kupa • ₺29,99
+                  </GameButton>
+                )}
+
                 <GameButton
-                  variant="green"
+                  variant="slate"
                   disabled={reviveBusy}
-                  style={{ width: '100%', padding: '12px 16px', fontSize: 15 }}
-                  onClick={async () => {
-                    if (reviveBusy) return;
-                    setReviveBusy(true);
-                    try {
-                      await new Promise((r) => window.setTimeout(r, 700));
-                      const ok = await onWatchReviveAd();
-                      if (ok) executeClassicRevive();
-                    } finally {
-                      setReviveBusy(false);
-                    }
-                  }}
+                  style={{ width: '100%', fontSize: 13 }}
+                  onClick={declineClassicRevive}
                 >
-                  <FilmRewardIcon size={17} />
-                  {reviveBusy ? 'Hazırlanıyor...' : `Ücretsiz Kurtar (Video • ${remainingAds} Hak)`}
+                  Skoru Kaydet ve Bitir
                 </GameButton>
-              )}
-
-              {onSpendTrophiesForRevive && (
-                <GameButton
-                  variant="gold"
-                  disabled={reviveBusy || profile.trophies < CLASSIC_REVIVE_COST}
-                  style={{ width: '100%', padding: '11px 16px', fontSize: 14 }}
-                  onClick={() => {
-                    if (onSpendTrophiesForRevive(CLASSIC_REVIVE_COST)) {
-                      executeClassicRevive();
-                    }
-                  }}
-                >
-                  <SparkleMagicIcon size={16} />
-                  {CLASSIC_REVIVE_COST} <TrophyArt size={15} /> ile Kurtar
-                </GameButton>
-              )}
-
-              <GameButton
-                variant="slate"
-                disabled={reviveBusy}
-                style={{ width: '100%', fontSize: 13 }}
-                onClick={declineClassicRevive}
-              >
-                Skoru Kaydet ve Bitir
-              </GameButton>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Classic / Adventure End Modal */}
       {endState && (
@@ -2429,24 +2707,32 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             {endState.kind === 'adventure_win' && (
               <div className="adventure-win-stars" aria-label={`${endState.stars} Yıldız`}>
                 {[1, 2, 3].map((idx) => (
-                  <StarRatingIcon
+                  <span
                     key={idx}
-                    size={idx === 2 ? 34 : 28}
-                    filled={idx <= endState.stars}
-                  />
+                    className="adventure-win-star-item"
+                    style={{ animationDelay: `${100 + idx * 110}ms` }}
+                  >
+                    <StarRatingIcon
+                      size={idx === 2 ? 34 : 28}
+                      filled={idx <= endState.stars}
+                    />
+                  </span>
                 ))}
               </div>
             )}
-            <h2 className="font-display" style={{ margin: 0, fontSize: 25 }}>
-              {endState.kind === 'adventure_win'
-                ? `Bölüm ${level?.id} Tamamlandı!`
-                : endState.kind === 'adventure_lose' && endState.outOfMoves
-                  ? 'Hamle Hakkı Bitti!'
-                  : endState.kind === 'classic_over' && endState.isNewRecord
-                    ? 'Yeni Rekor Kırdın!'
-                    : 'Hamle Kalmadı!'}
-            </h2>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 600 }}>
+            <StudioModalHeader
+              onClose={onBack}
+              title={
+                endState.kind === 'adventure_win'
+                  ? `Bölüm ${level?.id} Tamamlandı!`
+                  : endState.kind === 'adventure_lose' && endState.outOfMoves
+                    ? 'Hamle Hakkı Bitti!'
+                    : endState.kind === 'classic_over' && endState.isNewRecord
+                      ? 'Yeni Rekor Kırdın!'
+                      : 'Hamle Kalmadı!'
+              }
+            />
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700 }}>
               {endState.kind === 'classic_over'
                 ? 'Skorun Haftalık ve Global sıralamalarına işlendi.'
                 : endState.kind === 'adventure_win'
@@ -2557,6 +2843,99 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           </div>
         </div>
       )}
+      {/* Quick Ability Restock Sheet (0-Stock Contextual Conversion) */}
+      {restockAbility && mode !== 'vs' && (() => {
+        const meta = ABILITY_CATALOG.find((a) => a.id === restockAbility);
+        const canAfford = meta ? profile.trophies >= meta.price : false;
+        return (
+          <div className="modal-backdrop" onClick={() => setRestockAbility(null)}>
+            <div className="modal-card modal-enter vault-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="vault-header" style={{ width: '100%' }}>
+                <div className="vault-title-cluster">
+                  <div className="vault-emblem-badge gold">
+                    <AbilityIconArt type={restockAbility} size={26} />
+                  </div>
+                  <div>
+                    <div className="vault-eyebrow">HIZLI TAKVİYE</div>
+                    <h2 className="vault-title font-display">
+                      {meta?.name ?? 'Yetenek'} Stoku Bitti
+                    </h2>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="vault-close-btn"
+                  onClick={() => setRestockAbility(null)}
+                  aria-label="Kapat"
+                >
+                  <CloseCrossIcon size={18} />
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: 12.5, color: '#bae6fd', fontWeight: 700 }}>
+                {meta?.description ?? 'Oyuna ara vermeden hemen yetenek ekle!'}
+              </p>
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {onWatchAbilityAd && (
+                  <button
+                    type="button"
+                    className="btn-game btn-gold tabular-nums"
+                    style={{ width: '100%', minHeight: 46 }}
+                    disabled={remainingAds <= 0 || restockAdBusy}
+                    onClick={async () => {
+                      setRestockAdBusy(true);
+                      try {
+                        const ok = await onWatchAbilityAd(restockAbility);
+                        if (ok) setRestockAbility(null);
+                      } finally {
+                        setRestockAdBusy(false);
+                      }
+                    }}
+                  >
+                    <FilmRewardIcon size={17} />
+                    {restockAdBusy
+                      ? 'Ödül Hazırlanıyor...'
+                      : remainingAds > 0
+                        ? `Ücretsiz +1 Kazan (Reklam • ${remainingAds})`
+                        : 'Günlük Ücretsiz Hak Doldu'}
+                  </button>
+                )}
+                {onBuyAbility && meta && (
+                  <button
+                    type="button"
+                    className="btn-game btn-slate tabular-nums"
+                    style={{ width: '100%', minHeight: 46 }}
+                    disabled={!canAfford}
+                    onClick={() => {
+                      onBuyAbility(restockAbility);
+                      setRestockAbility(null);
+                    }}
+                  >
+                    <TrophyArt size={16} />
+                    {canAfford
+                      ? `${meta.price} Kupa ile +1 Al`
+                      : `Yetersiz Kupa (${meta.price} Gerekli)`}
+                  </button>
+                )}
+                {onQuickBuyAbilityPack && (
+                  <button
+                    type="button"
+                    className="btn-game btn-green tabular-nums"
+                    style={{ width: '100%', minHeight: 48 }}
+                    disabled={billingBusy}
+                    onClick={async () => {
+                      setRestockAbility(null);
+                      await onQuickBuyAbilityPack();
+                    }}
+                  >
+                    <SparkleMagicIcon size={17} color="#fef08a" />
+                    {billingBusy ? 'İşleniyor...' : '24 Yetenek + 120 Kupa • ₺29,99'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

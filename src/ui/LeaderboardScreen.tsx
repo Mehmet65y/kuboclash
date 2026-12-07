@@ -10,13 +10,15 @@ import {
   PlayerProfile,
 } from '../systems/economy';
 import { buildLeaderboard, LeaderboardEntry, LeaderboardTab, WEEKLY_PRIZE_TIERS } from '../systems/leaderboard';
+import { getClubTotalLines, PRESET_CLUBS, syncClubState } from '../systems/clubSystem';
 import { multiplayer, PublicLeaderboardProfile } from '../systems/multiplayer';
 import { sound } from '../render/audio';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
-import { RankTagPill } from './components/StudioUI';
+import { RankTagPill, StudioModalHeader } from './components/StudioUI';
 import {
   CheckTickIcon,
   CloseCrossIcon,
+  ClubCrestArt,
   CrownArt,
   EyePreviewIcon,
   LeagueShieldArt,
@@ -25,16 +27,39 @@ import {
   TrophyArt,
   UserAddIcon,
   UserRemoveIcon,
+  UsersDuoIcon,
 } from './GameIcons';
 
 interface LeaderboardScreenProps {
   profile: PlayerProfile;
   onStartVs: () => void;
+  onStartClassic?: () => void;
+  onClaimDailyTournament?: () => void;
   onOpenRankRoadmap: () => void;
+  onOpenClub?: () => void;
   onOpenProfileCrowns: () => void;
   onOpenSelfProfile: () => void;
   onAddFriend: (player: { id: string; username: string; country: string; vsRating: number }) => void;
   onRemoveFriend: (friendId: string) => void;
+}
+
+const FLAG_TO_CODE: Record<string, string> = {
+  '🇹🇷': 'TR',
+  '🇩🇪': 'DE',
+  '🇫🇷': 'FR',
+  '🇯🇵': 'JP',
+  '🇺🇸': 'US',
+  '🇬🇧': 'GB',
+  '🇰🇷': 'KR',
+  '🇧🇷': 'BR',
+  '🇪🇸': 'ES',
+  '🇮🇹': 'IT',
+};
+
+function resolveCountryCode(row: { countryCode?: string; countryFlag?: string }): string {
+  if (row.countryCode) return row.countryCode;
+  if (row.countryFlag && FLAG_TO_CODE[row.countryFlag]) return FLAG_TO_CODE[row.countryFlag];
+  return 'TR';
 }
 
 interface SelectedLeaderboardPlayer {
@@ -48,13 +73,15 @@ interface SelectedLeaderboardPlayer {
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   profile,
   onStartVs,
+  onClaimDailyTournament,
   onOpenRankRoadmap,
+  onOpenClub,
   onOpenProfileCrowns,
   onOpenSelfProfile,
   onAddFriend,
   onRemoveFriend,
 }) => {
-  const [tab, setTab] = useState<LeaderboardTab>('weekly');
+  const [tab, setTab] = useState<LeaderboardTab | 'clubs'>('weekly');
   const [previewImperial, setPreviewImperial] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<SelectedLeaderboardPlayer | null>(null);
   const [countdown, setCountdown] = useState(() =>
@@ -77,10 +104,50 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   const activeSkin = getBlockSkinById(profile.activeBlockSkin);
   const equippedCrown = getCrownById(profile.equippedCrown);
 
-  const localEntries = useMemo(() => buildLeaderboard(tab, profile), [tab, profile]);
+  const pendingTableReward = profile.dailyTournament?.pendingReward ?? null;
+  const activeClub = useMemo(() => syncClubState(profile.club, profile), [profile]);
+  const clubRankings = useMemo(() => {
+    const rows = PRESET_CLUBS.map((preset) => {
+      const isSelf = activeClub?.id === preset.id;
+      const lines = isSelf && activeClub
+        ? getClubTotalLines(activeClub)
+        : preset.baseMembers.reduce((s, m) => s + m.weeklyLines, 0);
+      const memberCount = isSelf && activeClub ? activeClub.members.length : preset.baseMembers.length;
+      return {
+        id: preset.id,
+        name: preset.name,
+        code: preset.code,
+        motto: preset.motto,
+        lines,
+        memberCount,
+        isSelf,
+      };
+    });
+    if (activeClub && !rows.some((r) => r.id === activeClub.id)) {
+      rows.push({
+        id: activeClub.id,
+        name: activeClub.name,
+        code: activeClub.code,
+        motto: 'Haftalık Kulüp Sandığı',
+        lines: getClubTotalLines(activeClub),
+        memberCount: activeClub.members.length,
+        isSelf: true,
+      });
+    }
+    return rows.sort((a, b) => b.lines - a.lines);
+  }, [activeClub]);
+
+  const localEntries = useMemo(
+    () => (tab === 'clubs' ? [] : buildLeaderboard(tab, profile)),
+    [tab, profile]
+  );
   const [serverEntries, setServerEntries] = useState<LeaderboardEntry[] | null>(null);
 
   useEffect(() => {
+    if (tab === 'clubs') {
+      setServerEntries(null);
+      return;
+    }
     let active = true;
     setServerEntries(null);
     void multiplayer.fetchLeaderboard(tab, profile.id).then((res) => {
@@ -148,7 +215,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
     setSelectedPlayer({
       entry,
       tabRank,
-      tab,
+      tab: tab === 'clubs' ? 'weekly' : tab,
       remote: null,
       loading: true,
     });
@@ -218,7 +285,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 
   return (
     <div className="screen-body">
-      {/* Clean 3-Tab Leaderboard: Haftalık | Global | VS Ligi (TR removed) */}
+      {/* Clean 4-Tab Leaderboard: Haftalık | Global | VS Ligi | Kulüp */}
       <div className="tab-bar">
         <button className={`tab-btn ${tab === 'weekly' ? 'active' : ''}`} onClick={() => setTab('weekly')}>
           Haftalık
@@ -229,102 +296,200 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
         <button className={`tab-btn ${tab === 'vs' ? 'active' : ''}`} onClick={() => setTab('vs')}>
           VS Ligi
         </button>
+        <button
+          className={`tab-btn ${tab === 'clubs' ? 'active' : ''}`}
+          style={{ position: 'relative' }}
+          onClick={() => setTab('clubs')}
+        >
+          Kulüp
+          {pendingTableReward && <span className="daily-inline-dot" aria-hidden="true" />}
+        </button>
       </div>
 
       <div key={tab} className="tab-stage">
-      {/* WEEKLY TAB: Exclusive Champion Theme Reward Showcase + Countdown */}
-      {tab === 'weekly' && (
-        <>
-          <div
-            className="champ-showcase-card"
-            style={{
-              backgroundImage: `linear-gradient(135deg, rgba(24,10,2,0.88) 45%, rgba(24,10,2,0.38) 100%), url('${imperialTheme.imageUrl}')`,
-            }}
-          >
-            <div style={{ flex: 1 }}>
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  fontSize: 10,
-                  fontWeight: 800,
-                  color: '#fde047',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                <CrownArt size={14} color="#facc15" /> Haftalık 1. Şampiyon Ödülü
+      {tab === 'clubs' && (
+        <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div>
+              <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
+                Kulüp Sıralaması
               </div>
-              <div className="font-display" style={{ fontSize: 19, fontWeight: 700, marginTop: 2 }}>
-                Altın İmparatorluk Teması
+              <div style={{ fontSize: 11.5, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                Haftalık sandık ilerlemesine göre en aktif kulüpler
               </div>
-              <div style={{ fontSize: 11, color: '#fde68a', fontWeight: 600, marginTop: 2, lineHeight: 1.35 }}>
-                +300 Kupa + Şampiyon Tacı • <strong>Art arda 2 hafta 1. ol</strong> → Çifte Altın Koleksiyon Tacı!
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              <div className="font-display tabular-nums" style={{ fontSize: 16, fontWeight: 700, color: '#1d4ed8' }}>
+                {clubRankings.length} Kulüp
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 9 }}>
-                <button
-                  className="btn-game btn-gold"
-                  style={{ padding: '7px 12px', fontSize: 12 }}
-                  onClick={() => setPreviewImperial(true)}
-                >
-                  <EyePreviewIcon size={14} /> Temayı Önizle
-                </button>
-                <button
-                  className="btn-game btn-slate"
-                  style={{ padding: '7px 12px', fontSize: 12 }}
-                  onClick={onOpenProfileCrowns}
-                >
-                  Taçlar &amp; Başarımlar
-                </button>
+              <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#b45309' }}>
+                {countdown}
               </div>
             </div>
           </div>
 
-          <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <div
+          {pendingTableReward && onClaimDailyTournament && (
+            <div className="daily-chest-banner ready">
+              <div style={{ minWidth: 0 }}>
+                <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#451a03' }}>
+                  Ödülün Hazır! (#{pendingTableReward.rank})
+                </div>
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#78350f' }}>
+                  +{pendingTableReward.trophies} Kupa {pendingTableReward.abilityLabel ?? ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-game btn-green btn-compact"
+                style={{ flexShrink: 0 }}
+                onClick={onClaimDailyTournament}
+              >
+                Ödülü Al
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            {clubRankings.map((c, idx) => (
+              <div
+                key={c.id}
+                className={`lb-row ${c.isSelf ? 'self' : ''}`}
+                style={{ padding: '9px 11px', minHeight: 54 }}
+              >
+                <span className="lb-rank tabular-nums">#{idx + 1}</span>
+                <ClubCrestArt size={34} clubId={c.id} />
+                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                  <div className="font-display" style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {c.name} {c.isSelf ? '(Kulübün)' : ''}
+                  </div>
+                  <div className="tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, color: 'var(--ink-mid)' }}>
+                    <UsersDuoIcon size={12} color="#1d4ed8" />
+                    <span>{c.memberCount}/20 Üye</span>
+                    <span>•</span>
+                    <span>{c.code}</span>
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <div className="font-display tabular-nums" style={{ fontSize: 15, fontWeight: 700, color: '#1d4ed8' }}>
+                    {c.lines.toLocaleString('tr-TR')}
+                  </div>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, color: '#b45309' }}>
+                    İlerleme
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {onOpenClub && (
+            <button
+              type="button"
+              className="btn-game btn-gold"
+              style={{ width: '100%', minHeight: 46, padding: '11px 14px', fontSize: 14 }}
+              onClick={onOpenClub}
+            >
+              {activeClub ? 'Kulübümü & Sandığı Aç' : 'Kulübe Katıl / Kulüp Kur'}
+            </button>
+          )}
+        </div>
+      )}
+      {/* WEEKLY TAB: Compact Champion Theme Reward Showcase + Countdown */}
+      {tab === 'weekly' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <div
+            className="champ-showcase-card"
+            style={{
+              padding: '10px 12px',
+              backgroundImage: `linear-gradient(135deg, rgba(24,10,2,0.9) 48%, rgba(24,10,2,0.42) 100%), url('${imperialTheme.imageUrl}')`,
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 5,
-                    fontSize: 11,
+                    gap: 4,
+                    fontSize: 10,
                     fontWeight: 800,
-                    color: 'var(--accent)',
+                    color: '#fde047',
                     textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
                   }}
                 >
-                  <TimerClockIcon size={14} /> Pazar 23:59 Sıfırlanır
+                  <CrownArt size={13} color="#facc15" /> Haftalık 1. Ödülü
+                </span>
+                <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: '#fef08a' }}>
+                  +300 Kupa • 2× Seri = Çifte Taç
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                <div className="font-display" style={{ fontSize: 16.5, fontWeight: 700, lineHeight: 1.1 }}>
+                  Altın İmparatorluk
                 </div>
-                <div className="font-display tabular-nums" style={{ fontSize: 20, fontWeight: 700, marginTop: 1 }}>
-                  {countdown}
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  <button
+                    className="btn-game btn-gold"
+                    style={{ minHeight: 36, padding: '6px 10px', fontSize: 11.5 }}
+                    onClick={() => setPreviewImperial(true)}
+                  >
+                    <EyePreviewIcon size={13} /> Önizle
+                  </button>
+                  <button
+                    className="btn-game btn-slate"
+                    style={{ minHeight: 36, padding: '6px 10px', fontSize: 11.5 }}
+                    onClick={onOpenProfileCrowns}
+                  >
+                    Taçlar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 11px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <TimerClockIcon size={15} color="#F59E0B" />
+                <div>
+                  <div style={{ fontSize: 9.5, fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase' }}>
+                    Pazar 23:59 Sıfırlanır
+                  </div>
+                  <div className="font-display tabular-nums" style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.1 }}>
+                    {countdown}
+                  </div>
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>
+                <div className="tabular-nums" style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 700 }}>
                   Seri 1.lik: {profile.consecutiveWeeklyFirsts}×
                 </div>
-                <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>
+                <div className="font-display tabular-nums" style={{ fontSize: 18, fontWeight: 700, color: '#d97706', lineHeight: 1.1 }}>
                   #{selfIndex + 1}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
               {WEEKLY_PRIZE_TIERS.slice(0, 4).map((tier) => (
                 <span
                   key={tier.rankLabel}
-                  className="arcade-chip"
-                  style={{ color: tier.accent }}
+                  className="arcade-chip tabular-nums"
+                  style={{
+                    color: tier.accent,
+                    justifyContent: 'center',
+                    padding: '3px 4px',
+                    fontSize: 10,
+                    whiteSpace: 'nowrap',
+                  }}
                 >
-                  {tier.rankLabel.replace(/[^\w\s.ğüşöçıİĞÜŞÖÇ]/g, '').trim()}: +{tier.trophies}
-                  <TrophyArt size={11} />
+                  {tier.rankLabel.replace(/[^\w\s.ğüşöçıİĞÜŞÖÇ]/g, '').trim()}:+{tier.trophies}
+                  <TrophyArt size={10} />
                 </span>
               ))}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {tab === 'global' && (
@@ -336,25 +501,41 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
               Global Kalıcı Liderlik
             </div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>
               Hiç sıfırlanmaz • Tüm zamanların en yüksek Klasik rekorları
             </div>
           </div>
-          <div className="font-display" style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>
+          <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>
             #{selfIndex + 1}
           </div>
         </div>
       )}
 
-      {tab === 'vs' && (
-        <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      {tab === 'vs' && (() => {
+        const currentLeague = getLeagueForRating(profile.vsRating);
+        const currentIdx = LEAGUE_TIERS.findIndex((t) => t.id === currentLeague.id);
+        const nextLeague = currentIdx < LEAGUE_TIERS.length - 1 ? LEAGUE_TIERS[currentIdx + 1] : null;
+        const leaguePct = nextLeague
+          ? Math.min(
+              100,
+              Math.max(
+                0,
+                Math.round(
+                  ((profile.vsRating - currentLeague.minRating) / (nextLeague.minRating - currentLeague.minRating)) * 100
+                )
+              )
+            )
+          : 100;
+        const mmrNeeded = nextLeague ? Math.max(0, nextLeague.minRating - profile.vsRating) : 0;
+
+        return (
+          <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: '10px 12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <LeagueShieldArt
                   size={28}
-                  color={getLeagueForRating(profile.vsRating).color}
-                  tierId={getLeagueForRating(profile.vsRating).id}
+                  color={currentLeague.color}
+                  tierId={currentLeague.id}
                 />
                 <div className="font-display" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.15 }}>
                   MMR • {formatVsSeasonLabel(profile.vsSeasonId)}
@@ -364,66 +545,64 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 <TimerClockIcon size={13} /> <span className="tabular-nums">{seasonCountdown}</span>
               </div>
             </div>
+
+            <div className="season-reset-strip">
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-mid)', textTransform: 'uppercase' }}>
+                  Sezon Sıran &amp; MMR
+                </div>
+                <div className="font-display tabular-nums" style={{ fontSize: 15.5, fontWeight: 700, color: '#1d4ed8' }}>
+                  {selfIndex >= 0 ? `#${selfIndex + 1}` : '—'} • {profile.vsRating.toLocaleString('tr-TR')} MMR
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-mid)', textTransform: 'uppercase' }}>
+                  Tüm Zamanlar Zirve
+                </div>
+                <div className="font-display tabular-nums" style={{ fontSize: 15.5, fontWeight: 700, color: '#b45309' }}>
+                  {Math.max(profile.peakVsRating || 0, profile.vsRating).toLocaleString('tr-TR')} MMR
+                </div>
+              </div>
+            </div>
+
+            {/* Sleek Senin Ligin + Sonraki Lig Progress Bar */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800 }}>
+                <span style={{ color: 'var(--ink-dark)' }}>
+                  Senin Ligin: <strong style={{ color: '#1e3a8a', fontWeight: 900 }}>{currentLeague.name}</strong>
+                </span>
+                <span className="tabular-nums" style={{ color: '#1d4ed8' }}>
+                  {nextLeague
+                    ? `Sonraki: ${nextLeague.name} (+${mmrNeeded})`
+                    : 'Zirve Lig!'}
+                </span>
+              </div>
+              <div className="rank-progress-track light">
+                <div className="rank-progress-fill" style={{ width: `${leaguePct}%` }} />
+              </div>
+            </div>
+
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"
                 className="btn-game btn-slate"
-                style={{ flex: 1, padding: '8px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
+                style={{ flex: 1, minHeight: 44, padding: '8px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
                 onClick={onOpenRankRoadmap}
               >
-                Lig Yolu
+                Tüm Ligleri Gör
               </button>
               <button
                 type="button"
                 className="btn-game btn-battle"
-                style={{ flex: 1, padding: '8px 12px', fontSize: 13, whiteSpace: 'nowrap' }}
+                style={{ flex: 1, minHeight: 44, padding: '8px 12px', fontSize: 13, whiteSpace: 'nowrap' }}
                 onClick={onStartVs}
               >
                 <SwordsArt size={15} /> Lobi
               </button>
             </div>
           </div>
-
-          <div className="season-reset-strip">
-            <div>
-              <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-mid)', textTransform: 'uppercase' }}>
-                Sezon Sıran &amp; MMR
-              </div>
-              <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#1d4ed8' }}>
-                {selfIndex >= 0 ? `#${selfIndex + 1}` : '—'} • {profile.vsRating.toLocaleString('tr-TR')} MMR
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-mid)', textTransform: 'uppercase' }}>
-                Tüm Zamanlar Zirve
-              </div>
-              <div className="font-display" style={{ fontSize: 16, fontWeight: 700, color: '#b45309' }}>
-                {Math.max(profile.peakVsRating || 0, profile.vsRating).toLocaleString('tr-TR')} MMR
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {LEAGUE_TIERS.map((tier) => (
-              <span
-                key={tier.id}
-                className="arcade-chip"
-                style={{ color: tier.color }}
-              >
-                {tier.name.replace(' Ligi', '')} ({tier.minRating}+): +{tier.weeklyRewardTrophies}
-                <TrophyArt size={11} />
-              </span>
-            ))}
-          </div>
-
-          <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, lineHeight: 1.35 }}>
-            Ay sonunda MMR yumuşak sıfırlanır ve bitirdiğin ligin kalıcı <strong>Sezon Rank Rozeti</strong> profiline işlenir.
-            {profile.pastSeasonBadges.length > 0 && (
-              <> ({profile.pastSeasonBadges.length} geçmiş sezon rozetin var)</>
-            )}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TOP 3 ELEVATED PODIUM + RANKED LIST */}
       {top1 && top2 && top3 && (
@@ -574,19 +753,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       {selectedPlayer && resolvedSelectedSummary && (
         <div className="modal-backdrop" onClick={() => setSelectedPlayer(null)}>
           <div className="modal-card profile-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
-              <span className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
-                Oyuncu Profili
-              </span>
-              <button
-                type="button"
-                className="modal-inline-close"
-                onClick={() => setSelectedPlayer(null)}
-                aria-label="Kapat"
-              >
-                <CloseCrossIcon size={18} />
-              </button>
-            </div>
+            <StudioModalHeader title="Oyuncu Profili" onClose={() => setSelectedPlayer(null)} />
 
             <div className="profile-hero-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -771,7 +938,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 ))}
               </div>
 
-              <p style={{ margin: 0, fontSize: 12, color: '#fef3c7', textAlign: 'center', lineHeight: 1.4 }}>
+              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: '#fef3c7', textAlign: 'center', lineHeight: 1.4 }}>
                 {imperialTheme.description}
               </p>
 

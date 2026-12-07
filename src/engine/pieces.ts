@@ -111,6 +111,10 @@ function pickWeightedShape(rng: SeededRng, allowed: readonly ShapeDef[] = SHAPE_
 export interface TrayOptions {
   allowSpecials?: boolean;
   specialChance?: number; // 0..1 per piece
+  /** Forces one piece in the generated tray to carry a Trophy-granting Gold Fever Cube */
+  goldFeverActive?: boolean;
+  /** Forces bomb special spawn rate boost (e.g. Bomb Rain live event) */
+  bombBias?: number;
   /**
    * When true (VS mode), pieces are generated strictly from the shared RNG seed
    * independent of individual board state so both opponents ALWAYS receive the
@@ -129,11 +133,19 @@ export interface TrayOptions {
 export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = {}): Piece[] {
   const allowSpecials = options.allowSpecials ?? false;
   const specialChance = options.specialChance ?? 0.14;
+  const bombBias = options.bombBias ?? 0.55;
+  const goldSlot = options.goldFeverActive ? rng.nextInt(3) : -1;
 
-  const maybeAttachSpecial = (def: ShapeDef): { cellIdx: number; type: SpecialType } | undefined => {
+  const maybeAttachSpecial = (
+    def: ShapeDef,
+    slotIndex: number
+  ): { cellIdx: number; type: SpecialType } | undefined => {
+    if (slotIndex === goldSlot && def.cells.length >= 1) {
+      return { cellIdx: rng.nextInt(def.cells.length), type: 'gold_cup' };
+    }
     if (!allowSpecials || def.cells.length < 2) return undefined;
     if (rng.next() >= specialChance) return undefined;
-    const type: SpecialType = rng.next() < 0.55 ? 'bomb' : 'prism';
+    const type: SpecialType = rng.next() < bombBias ? 'bomb' : 'prism';
     const cellIdx = rng.nextInt(def.cells.length);
     return { cellIdx, type };
   };
@@ -149,12 +161,12 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
       const def = pickWeightedShape(rng, pool);
       if (def.cells.length >= 5) largeCount += 1;
       const colorIndex = rng.nextInt(7);
-      tray.push(buildPiece(def, colorIndex, maybeAttachSpecial(def), 'vs'));
+      tray.push(buildPiece(def, colorIndex, maybeAttachSpecial(def, i), 'vs'));
     }
     return tray;
   }
 
-  // Fair-play sequential generation for Classic & Adventure
+  // Fair-play sequential Flow & Tension pacing for Classic & Adventure
   let simGrid = grid;
   const tray: Piece[] = [];
   for (let i = 0; i < 3; i++) {
@@ -164,13 +176,39 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
       return findFirstPlacement(simGrid, testPiece) !== null;
     });
 
+    let filled = 0;
+    for (let r = 0; r < simGrid.length; r++) {
+      for (let c = 0; c < simGrid[r].length; c++) {
+        if (simGrid[r][c] !== null) filled += 1;
+      }
+    }
+    const occupancy = filled / 64;
+
+    let pool = fittingDefs;
+    if (fittingDefs.length > 0) {
+      if (occupancy < 0.3) {
+        // Flow zone: favor 3-5 cell combo builders for satisfying early streaks
+        const comboBuilders = fittingDefs.filter((d) => d.cells.length >= 3 && d.cells.length <= 5);
+        if (comboBuilders.length >= 4) pool = comboBuilders;
+      } else if (occupancy >= 0.56) {
+        // Tension zone: clutch small/medium pieces in slots 0-1, challenging piece in slot 2
+        if (i < 2) {
+          const clutch = fittingDefs.filter((d) => d.cells.length <= 4);
+          if (clutch.length > 0) pool = clutch;
+        } else {
+          const heavy = fittingDefs.filter((d) => d.cells.length >= 4);
+          if (heavy.length > 0 && rng.next() < 0.68) pool = heavy;
+        }
+      }
+    }
+
     const chosenDef =
-      fittingDefs.length > 0
-        ? pickWeightedShape(rng, fittingDefs)
+      pool.length > 0
+        ? pickWeightedShape(rng, pool)
         : pickWeightedShape(rng, SHAPE_CATALOG.filter((s) => s.cells.length <= 3));
 
     const colorIndex = rng.nextInt(7);
-    const piece = buildPiece(chosenDef, colorIndex, maybeAttachSpecial(chosenDef), 'p');
+    const piece = buildPiece(chosenDef, colorIndex, maybeAttachSpecial(chosenDef, i), 'p');
     tray.push(piece);
 
     // Advance simulated board so the next piece in the 3-pack also tends to remain solvable

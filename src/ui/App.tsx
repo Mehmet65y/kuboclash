@@ -4,6 +4,17 @@ import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
 import { evaluateAchievements, getCrownById } from '../systems/achievements';
 import { billing, BillingProviderMode } from '../systems/billing';
+import {
+  claimClubChestReward,
+  createCustomClub,
+  joinPresetClub,
+  recordClubLines,
+} from '../systems/clubSystem';
+import {
+  getActiveLiveEvent,
+  LiveEventSpec,
+  recordLiveEventResult,
+} from '../systems/liveEvents';
 import { ABILITY_CATALOG, loadProfile, normalizePlayerId, PlayerProfile, saveProfile } from '../systems/economy';
 import {
   claimDailyAllQuestsChest,
@@ -14,6 +25,18 @@ import {
   recordDailyGameplayEvent,
 } from '../systems/dailyQuests';
 import {
+  claimDailyTournamentReward,
+  recordTournamentScore,
+} from '../systems/dailyTournament';
+import {
+  awardKuboPassXp,
+  claimKuboPassTier,
+  KUBO_PASS_GOLD_COST,
+  KUBO_PASS_TIERS,
+  syncKuboPassState,
+  unlockKuboPassGold,
+} from '../systems/kuboPass';
+import {
   ADVENTURE_LEVELS,
   claimAdventureStarChest,
   getAdventureLevel,
@@ -23,8 +46,13 @@ import { haptics } from '../systems/haptics';
 import { initMobilePlatform } from '../systems/mobilePlatform';
 import { LiveFriendInfo, multiplayer, RoomInvitePayload } from '../systems/multiplayer';
 import { claimRewardedAd, getRemainingRewardedAds, RewardedAdPlacement } from '../systems/rewardedAds';
-import { StoreBundle, TL_STORE_BUNDLES } from '../systems/storeBundles';
-import { BLOCK_SKINS, BlockSkinStyle, GAME_THEMES, getThemeById } from '../systems/themes';
+import {
+  FIRST_PURCHASE_BONUS,
+  KUBO_PASS_GOLD_BUNDLE,
+  StoreBundle,
+  TL_STORE_BUNDLES,
+} from '../systems/storeBundles';
+import { BLOCK_SKINS, BlockSkinStyle, GAME_THEMES, getBlockSkinById, getThemeById } from '../systems/themes';
 import { getMmrOptionById, getVsTierById, VsMatchConfig } from '../systems/vsModes';
 import {
   CloseCrossIcon,
@@ -40,8 +68,20 @@ import {
   SwordsArt,
   TrophyArt,
 } from './GameIcons';
+import { ClubModal } from './ClubModal';
+import { BundleInspectorModal } from './BundleInspectorModal';
 import { DailyHubModal, DailyHubTab } from './DailyHubModal';
 import { HomeScreen } from './HomeScreen';
+import { KuboPassModal } from './KuboPassModal';
+import {
+  addPiggyBankTrophies,
+  breakPiggyBank,
+  KUBO_PIGGY_BANK_BUNDLE,
+} from '../systems/piggyBank';
+import { applyLuckyWheelSpin, WheelWedge } from '../systems/luckyWheel';
+import { PiggyBankModal } from './PiggyBankModal';
+import { LuckyWheelModal } from './LuckyWheelModal';
+import { RewardRevealItem, RewardRevealModal, RewardRevealPayload } from './RewardRevealModal';
 import { LeaderboardScreen } from './LeaderboardScreen';
 import { PlayArena } from './PlayArena';
 import { ProfileModal, ProfileTab } from './ProfileModal';
@@ -85,8 +125,27 @@ const MainGameApp: React.FC = () => {
   const [rankModalOpen, setRankModalOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [dailyInitialTab, setDailyInitialTab] = useState<DailyHubTab>('quests');
+  const [kuboPassModalOpen, setKuboPassModalOpen] = useState(false);
+  const [clubModalOpen, setClubModalOpen] = useState(false);
+  const [piggyModalOpen, setPiggyModalOpen] = useState(false);
+  const [wheelModalOpen, setWheelModalOpen] = useState(false);
+  const [activeLiveEvent, setActiveLiveEvent] = useState<LiveEventSpec | null>(null);
+  const [rewardReveal, setRewardReveal] = useState<RewardRevealPayload | null>(null);
+  const [trophyBump, setTrophyBump] = useState(false);
+  const prevTrophiesRef = React.useRef(profile.trophies);
+
+  useEffect(() => {
+    if (profile.trophies > prevTrophiesRef.current) {
+      setTrophyBump(true);
+      const t = window.setTimeout(() => setTrophyBump(false), 380);
+      prevTrophiesRef.current = profile.trophies;
+      return () => clearTimeout(t);
+    }
+    prevTrophiesRef.current = profile.trophies;
+  }, [profile.trophies]);
   const [billingMode, setBillingMode] = useState<BillingProviderMode>(() => billing.getMode());
   const [billingBusy, setBillingBusy] = useState(false);
+  const [homeFlashBundle, setHomeFlashBundle] = useState<StoreBundle | null>(null);
   const [remainingAds, setRemainingAds] = useState<number>(() => getRemainingRewardedAds());
   const [onlinePlayerIds, setOnlinePlayerIds] = useState<string[]>(
     () => multiplayer.presence?.onlinePlayerIds ?? []
@@ -283,6 +342,18 @@ const MainGameApp: React.FC = () => {
   useEffect(() => {
     let cleanup = () => {};
     void initMobilePlatform(() => {
+      if (rewardReveal) {
+        setRewardReveal(null);
+        return;
+      }
+      if (clubModalOpen) {
+        setClubModalOpen(false);
+        return;
+      }
+      if (kuboPassModalOpen) {
+        setKuboPassModalOpen(false);
+        return;
+      }
       if (dailyModalOpen) {
         setDailyModalOpen(false);
         return;
@@ -306,15 +377,214 @@ const MainGameApp: React.FC = () => {
       cleanup = fn;
     });
     return () => cleanup();
-  }, [dailyModalOpen, rankModalOpen, profileModalOpen, screen]);
+  }, [rewardReveal, clubModalOpen, kuboPassModalOpen, dailyModalOpen, rankModalOpen, profileModalOpen, screen]);
 
   const handleSessionProgress = (ev: DailyGameplayEvent) => {
     setProfile((prev) => {
       const { nextProfile, newlyCompletedQuests } = recordDailyGameplayEvent(prev, ev);
-      if (newlyCompletedQuests.length > 0) {
-        showToast(`Günlük Görev Tamamlandı: ${newlyCompletedQuests[0].title}!`);
+      const passRes = awardKuboPassXp(nextProfile, ev);
+      let finalProfile = passRes.nextProfile;
+      const clubRes = recordClubLines(finalProfile, ev.linesCleared);
+      finalProfile = clubRes.nextProfile;
+      let tableMsg = '';
+      let latestTableRank = 0;
+      if (ev.mode === 'classic' && ev.score > 0) {
+        const tbl = recordTournamentScore(finalProfile, ev.score);
+        finalProfile = tbl.nextProfile;
+        latestTableRank = tbl.newRank;
+        if (tbl.improvedBest && tbl.newRank <= 3) {
+          tableMsg = ` • Günün Masası #${tbl.newRank}!`;
+        }
       }
-      return nextProfile;
+      if (activeLiveEvent && ev.mode === 'classic') {
+        const evRes = recordLiveEventResult(finalProfile, ev.score);
+        finalProfile = evRes.nextProfile;
+        if (evRes.milestoneReachedNow) {
+          sound.playNewRecord();
+          void haptics.heavy();
+          showToast(
+            `${activeLiveEvent.title} Ödülü: +${evRes.rewardTrophies} Kupa ${evRes.rewardAbilityLabel}!`
+          );
+          return finalProfile;
+        }
+      }
+      if (clubRes.chestJustUnlocked) {
+        showToast('Kulüp Ortak Sandığı Doldu! Kulüp ekranından açabilirsin!');
+      } else if (newlyCompletedQuests.length > 0) {
+        showToast(`Günlük Görev Tamamlandı: ${newlyCompletedQuests[0].title}!`);
+      } else if (passRes.leveledUp) {
+        showToast(`Kubo Pass Kademe ${passRes.newLevel} Açıldı (+${passRes.xpGained} XP)!${tableMsg}`);
+      } else if (tableMsg && latestTableRank > 0) {
+        showToast(`Günün Masası Sıran: #${latestTableRank}!`);
+      }
+      return finalProfile;
+    });
+  };
+
+  const handleJoinClub = (clubId: string) => {
+    setProfile((prev) => {
+      const joined = joinPresetClub(prev, clubId);
+      if (!joined) return prev;
+      sound.playUnlock();
+      showToast(`${joined.name} kulübüne katıldın!`);
+      return { ...prev, club: joined };
+    });
+  };
+
+  const handleCreateClub = (name: string) => {
+    setProfile((prev) => {
+      const created = createCustomClub(prev, name);
+      if (!created) return prev;
+      sound.playUnlock();
+      showToast(`${created.name} kulübü kuruldu!`);
+      return { ...prev, club: created };
+    });
+  };
+
+  const handleLeaveClub = () => {
+    setProfile((prev) => ({ ...prev, club: null }));
+    showToast('Kulüpten ayrıldın.');
+  };
+
+  const handleClaimClubChest = () => {
+    const res = claimClubChestReward(profile);
+    if (!res) return;
+    setProfile(res.nextProfile);
+    sound.playNewRecord();
+    void haptics.heavy();
+    setRewardReveal({
+      title: 'Kulüp Sandığı Açıldı!',
+      subtitle: `${profile.club?.name ?? 'Kulübün'} haftalık 140 satır hedefini tamamladı!`,
+      items: [
+        { kind: 'trophies', label: `+${res.trophies} Kupa` },
+        { kind: 'ability', label: res.abilityLabel, ability: profile.club?.rewardAbility ?? 'bomb' },
+      ],
+    });
+  };
+
+  const handleClaimDailyTournament = () => {
+    setProfile((prev) => {
+      const res = claimDailyTournamentReward(prev);
+      if (!res) return prev;
+      sound.playUnlock();
+      void haptics.medium();
+      showToast(
+        `Günün Masası #${res.claimed.rank} Ödülü: +${res.claimed.trophies} Kupa ${res.claimed.abilityLabel ?? ''}!`
+      );
+      return res.nextProfile;
+    });
+  };
+
+  const handleUnlockKuboPassGold = () => {
+    const unlocked = unlockKuboPassGold(profile);
+    if (!unlocked) {
+      showToast(`Altın Pass için ${KUBO_PASS_GOLD_COST} Kupa gerekiyor.`);
+      return;
+    }
+    setProfile(unlocked);
+    sound.playNewRecord();
+    void haptics.heavy();
+    setRewardReveal({
+      title: 'Altın Pass Açıldı!',
+      subtitle: 'Tüm sezon boyunca çift ödül yolu aktif edildi.',
+      items: [{ kind: 'pass', label: 'Altın Pass Yolu Aktif' }],
+    });
+  };
+
+  const handlePurchaseKuboPassGoldIap = async () => {
+    if (billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const result = await billing.purchaseBundle(KUBO_PASS_GOLD_BUNDLE, profile.id);
+      if (result.status !== 'purchased') {
+        showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
+        return;
+      }
+      setProfile((prev) => {
+        const synced = syncKuboPassState(prev.kuboPass);
+        return {
+          ...prev,
+          trophies: prev.trophies + 50,
+          kuboPass: { ...synced, goldUnlocked: true },
+        };
+      });
+      sound.playNewRecord();
+      void haptics.heavy();
+      setRewardReveal({
+        title: 'Altın Pass Açıldı!',
+        subtitle:
+          result.mode === 'google_play'
+            ? 'Google Play ile Altın Yol ve +50 Kupa hesabına tanımlandı!'
+            : 'Test Mağazası ile Altın Yol ve +50 Kupa hesabına tanımlandı!',
+        items: [
+          { kind: 'pass', label: 'Altın Pass Yolu' },
+          { kind: 'trophies', label: '+50 Anında Kupa' },
+        ],
+      });
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const handleClaimKuboPassTier = (tier: number, track: 'free' | 'gold') => {
+    const res = claimKuboPassTier(profile, tier, track);
+    if (!res) return;
+    setProfile(res.nextProfile);
+    sound.playUnlock();
+    void haptics.medium();
+    setRewardReveal({
+      title: `Kubo Pass • Kademe ${tier}`,
+      subtitle: `${track === 'gold' ? 'Altın Yol' : 'Ücretsiz Yol'} ödülün hesabına eklendi!`,
+      items: [
+        {
+          kind: res.reward.kind === 'crown' ? 'theme' : res.reward.kind,
+          label: res.reward.label,
+          ability: res.reward.ability,
+          skinId: res.reward.skinId,
+        },
+      ],
+    });
+  };
+
+  const handleClaimAllKuboPass = () => {
+    let working = profile;
+    const items: RewardRevealPayload['items'] = [];
+    const synced = syncKuboPassState(working.kuboPass);
+    for (const spec of KUBO_PASS_TIERS) {
+      if (synced.xp < spec.xpRequired) break;
+      if (!syncKuboPassState(working.kuboPass).claimedFreeTiers.includes(spec.tier)) {
+        const f = claimKuboPassTier(working, spec.tier, 'free');
+        if (f) {
+          working = f.nextProfile;
+          items.push({
+            kind: f.reward.kind === 'crown' ? 'theme' : f.reward.kind,
+            label: f.reward.label,
+            ability: f.reward.ability,
+            skinId: f.reward.skinId,
+          });
+        }
+      }
+      if (synced.goldUnlocked && !syncKuboPassState(working.kuboPass).claimedGoldTiers.includes(spec.tier)) {
+        const g = claimKuboPassTier(working, spec.tier, 'gold');
+        if (g) {
+          working = g.nextProfile;
+          items.push({
+            kind: g.reward.kind === 'crown' ? 'theme' : g.reward.kind,
+            label: g.reward.label,
+            ability: g.reward.ability,
+            skinId: g.reward.skinId,
+          });
+        }
+      }
+    }
+    if (items.length === 0) return;
+    setProfile(working);
+    sound.playNewRecord();
+    void haptics.heavy();
+    setRewardReveal({
+      title: `${items.length} Kubo Pass Ödülü!`,
+      subtitle: 'Tüm hazır sezon ödüllerin tek seferde toplandı.',
+      items,
     });
   };
 
@@ -383,12 +653,15 @@ const MainGameApp: React.FC = () => {
   const handleClassicFinish = (score: number, earnedTrophies: number) => {
     void multiplayer.submitClassicScore(profile, score);
     updateProfile(
-      (prev) => ({
-        ...prev,
-        trophies: prev.trophies + earnedTrophies,
-        bestClassicScore: Math.max(prev.bestClassicScore, score),
-        weeklyBestScore: Math.max(prev.weeklyBestScore, score),
-      }),
+      (prev) => {
+        const base = {
+          ...prev,
+          trophies: prev.trophies + earnedTrophies,
+          bestClassicScore: Math.max(prev.bestClassicScore, score),
+          weeklyBestScore: Math.max(prev.weeklyBestScore, score),
+        };
+        return addPiggyBankTrophies(base, score >= 500 ? 18 : 10).nextProfile;
+      },
       true
     );
   };
@@ -401,7 +674,7 @@ const MainGameApp: React.FC = () => {
         const starBonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
         const improvedStars = Math.max(0, stars - prevStars);
         const payout = alreadyDone ? Math.max(2, improvedStars * 5) : rewardTrophies + starBonus;
-        return {
+        const base = {
           ...prev,
           trophies: prev.trophies + payout,
           completedLevels: alreadyDone ? prev.completedLevels : [...prev.completedLevels, levelId],
@@ -410,6 +683,7 @@ const MainGameApp: React.FC = () => {
             [levelId]: Math.max(prevStars, stars),
           },
         };
+        return addPiggyBankTrophies(base, 20).nextProfile;
       },
       true
     );
@@ -439,7 +713,7 @@ const MainGameApp: React.FC = () => {
     updateProfile(
       (prev) => {
         const nextRating = Math.max(0, prev.vsRating + reward.mmrDelta);
-        return {
+        const base = {
           ...prev,
           trophies: prev.trophies + reward.trophies,
           vsRating: nextRating,
@@ -451,6 +725,7 @@ const MainGameApp: React.FC = () => {
           lightningWins: prev.lightningWins + (isLightningWin ? 1 : 0),
           highStakeWins: prev.highStakeWins + (isHighStakeWin ? 1 : 0),
         };
+        return addPiggyBankTrophies(base, reward.won ? 25 : 10).nextProfile;
       },
       true
     );
@@ -514,7 +789,7 @@ const MainGameApp: React.FC = () => {
     showToast(`+1 ${item.name} eklendi!`);
   };
 
-  const applyBundleEntitlement = (bundle: StoreBundle) => {
+  const applyBundleEntitlement = (bundle: StoreBundle, grantFirstBonus = false) => {
     updateProfile(
       (prev) => {
         const nextThemes = Array.from(
@@ -524,9 +799,11 @@ const MainGameApp: React.FC = () => {
           new Set([...prev.unlockedBlockSkins, ...(bundle.contents.skins ?? [])])
         );
         const ab = bundle.contents.abilities ?? {};
+        const bonusTrophies = grantFirstBonus ? FIRST_PURCHASE_BONUS.trophies : 0;
+        const bonusBombs = grantFirstBonus ? FIRST_PURCHASE_BONUS.bomb : 0;
         return {
           ...prev,
-          trophies: prev.trophies + (bundle.contents.trophies ?? 0),
+          trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies,
           unlockedThemes: nextThemes,
           activeTheme: bundle.contents.themes?.[0] ?? prev.activeTheme,
           unlockedBlockSkins: nextSkins,
@@ -535,20 +812,78 @@ const MainGameApp: React.FC = () => {
             rotate: prev.abilities.rotate + (ab.rotate ?? 0),
             hold: prev.abilities.hold + (ab.hold ?? 0),
             reroll: prev.abilities.reroll + (ab.reroll ?? 0),
-            bomb: prev.abilities.bomb + (ab.bomb ?? 0),
+            bomb: prev.abilities.bomb + (ab.bomb ?? 0) + bonusBombs,
           },
-          purchasedBundles: bundle.oneTimeOnly
-            ? Array.from(new Set([...prev.purchasedBundles, bundle.id]))
-            : prev.purchasedBundles,
+          purchasedBundles: Array.from(new Set([...prev.purchasedBundles, bundle.id])),
         };
       },
       true
     );
   };
 
+  const handleBreakPiggyBank = async () => {
+    if (billingBusy) return;
+    setBillingBusy(true);
+    try {
+      const result = await billing.purchaseBundle(KUBO_PIGGY_BANK_BUNDLE, profile.id);
+      if (result.status !== 'purchased') {
+        showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
+        return;
+      }
+      const broken = breakPiggyBank(profile);
+      if (!broken) return;
+      setProfile(broken.nextProfile);
+      setPiggyModalOpen(false);
+      sound.playNewRecord();
+      void haptics.heavy();
+      setRewardReveal({
+        title: 'Altın Kumbara Kırıldı!',
+        subtitle: 'Biriktirdiğin tüm kupalar ana kasana aktarıldı!',
+        items: [{ kind: 'trophies', label: `+${broken.payout.toLocaleString('tr-TR')} Kupa` }],
+      });
+    } finally {
+      setBillingBusy(false);
+    }
+  };
+
+  const handleSpinLuckyWheel = async (
+    mode: 'free' | 'ad' | 'trophies'
+  ): Promise<{ wedge: WheelWedge; wedgeIndex: number } | null> => {
+    if (mode === 'ad') {
+      const outcome = await claimRewardedAd('daily_trophies');
+      setRemainingAds(outcome.remainingToday);
+      if (!outcome.granted) {
+        showToast(outcome.message);
+        return null;
+      }
+    }
+    const spun = applyLuckyWheelSpin(profile, mode);
+    if (!spun) {
+      showToast('Çevirme hakkı veya kupa yetersiz.');
+      return null;
+    }
+    window.setTimeout(() => {
+      setProfile(spun.nextProfile);
+      setWheelModalOpen(false);
+      sound.playNewRecord();
+      void haptics.heavy();
+      setRewardReveal({
+        title: 'Şans Çarkı Ödülü!',
+        subtitle: 'Çarktan kazandığın ödül hesabına eklendi.',
+        items: [
+          spun.wedge.ability
+            ? { kind: 'ability', label: spun.wedge.label, ability: spun.wedge.ability }
+            : { kind: 'trophies', label: spun.wedge.label },
+        ],
+      });
+    }, 2750);
+    return { wedge: spun.wedge, wedgeIndex: spun.wedgeIndex };
+  };
+
   const handlePurchaseBundle = async (bundle: StoreBundle) => {
     if (billingBusy) return;
     if (bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id)) return;
+    const isFirstPurchase = profile.purchasedBundles.length === 0;
     setBillingBusy(true);
     try {
       const result = await billing.purchaseBundle(bundle, profile.id);
@@ -556,13 +891,49 @@ const MainGameApp: React.FC = () => {
         showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
         return;
       }
-      sound.playUnlock();
-      applyBundleEntitlement(bundle);
-      showToast(
-        result.mode === 'google_play'
-          ? `${bundle.name} Google Play ile hesabına tanımlandı!`
-          : `${bundle.name} (Test Mağazası) hesabına tanımlandı!`
-      );
+      sound.playNewRecord();
+      void haptics.heavy();
+      applyBundleEntitlement(bundle, isFirstPurchase);
+      const revealItems: RewardRevealItem[] = [];
+      for (const tId of bundle.contents.themes ?? []) {
+        revealItems.push({ kind: 'theme', label: `${getThemeById(tId).name} Teması` });
+      }
+      for (const sId of bundle.contents.skins ?? []) {
+        revealItems.push({ kind: 'skin', label: `${getBlockSkinById(sId).name} Blokları`, skinId: sId });
+      }
+      if (bundle.contents.abilities) {
+        for (const [abId, qty] of Object.entries(bundle.contents.abilities) as Array<[AbilityType, number]>) {
+          if (qty > 0) {
+            const label = ABILITY_CATALOG.find((a) => a.id === abId)?.name ?? abId;
+            revealItems.push({ kind: 'ability', label: `+${qty} ${label}`, ability: abId });
+          }
+        }
+      }
+      if (bundle.contents.trophies) {
+        revealItems.push({
+          kind: 'trophies',
+          label: `+${bundle.contents.trophies.toLocaleString('tr-TR')} Kupa`,
+        });
+      }
+      if (isFirstPurchase) {
+        revealItems.push({
+          kind: 'trophies',
+          label: `İlk Alışveriş Hediyesi: +${FIRST_PURCHASE_BONUS.trophies} Kupa`,
+        });
+        revealItems.push({
+          kind: 'ability',
+          label: `İlk Alışveriş: +${FIRST_PURCHASE_BONUS.bomb} Bomba`,
+          ability: 'bomb',
+        });
+      }
+      setRewardReveal({
+        title: `${bundle.name} Açıldı!`,
+        subtitle:
+          result.mode === 'google_play'
+            ? 'Google Play satın alımın hesabına tanımlandı.'
+            : 'Test Mağazası paketin hesabına tanımlandı!',
+        items: revealItems.length > 0 ? revealItems : [{ kind: 'trophies', label: bundle.name }],
+      });
     } finally {
       setBillingBusy(false);
     }
@@ -777,15 +1148,15 @@ const MainGameApp: React.FC = () => {
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                 <button
-                  className="btn-game btn-slate"
-                  style={{ flex: 1, padding: '7px 10px', fontSize: 12 }}
+                  className="btn-game btn-slate btn-compact"
+                  style={{ flex: 1 }}
                   onClick={() => setIncomingInvite(null)}
                 >
                   Reddet
                 </button>
                 <button
-                  className="btn-game btn-green"
-                  style={{ flex: 1.4, padding: '7px 10px', fontSize: 13 }}
+                  className="btn-game btn-green btn-compact"
+                  style={{ flex: 1.4, fontSize: 13 }}
                   onClick={() => {
                     const code = incomingInvite.roomCode;
                     setIncomingInvite(null);
@@ -818,7 +1189,7 @@ const MainGameApp: React.FC = () => {
               </button>
 
               <div className="pill-group">
-                <button className="trophy-pill" onClick={() => setScreen('shop')} title="Mağaza">
+                <button className={`trophy-pill tabular-nums ${trophyBump ? 'is-bumping' : ''}`} onClick={() => setScreen('shop')} title="Mağaza">
                   <TrophyArt size={18} />
                   {profile.trophies.toLocaleString('tr-TR')}
                 </button>
@@ -872,8 +1243,8 @@ const MainGameApp: React.FC = () => {
                 {activeRoom.role === 'host' && activeRoom.guest ? (
                   <button
                     type="button"
-                    className="btn-game btn-gold"
-                    style={{ padding: '6px 10px', fontSize: 11, borderRadius: 10 }}
+                    className="btn-game btn-gold btn-compact"
+                    style={{ padding: '8px 12px', fontSize: 12 }}
                     onClick={handleStartLiveRoomMatch}
                   >
                     <PlayArrowIcon size={13} color="#451a03" /> Başlat
@@ -881,8 +1252,8 @@ const MainGameApp: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    className="btn-game btn-slate"
-                    style={{ padding: '6px 9px', fontSize: 11, borderRadius: 10 }}
+                    className="btn-game btn-slate btn-compact"
+                    style={{ padding: '8px 11px', fontSize: 12 }}
                     onClick={() => {
                       sound.playClick();
                       setRoomModalOpen(true);
@@ -911,6 +1282,7 @@ const MainGameApp: React.FC = () => {
                   profile={profile}
                   onStartClassic={() => {
                     sound.playClick();
+                    setActiveLiveEvent(null);
                     setScreen('classic');
                   }}
                   onStartVs={() => {
@@ -935,6 +1307,31 @@ const MainGameApp: React.FC = () => {
                     sound.playClick();
                     setDailyInitialTab('quests');
                     setDailyModalOpen(true);
+                  }}
+                  onOpenKuboPass={() => {
+                    sound.playClick();
+                    setKuboPassModalOpen(true);
+                  }}
+                  onOpenClub={() => {
+                    sound.playClick();
+                    setClubModalOpen(true);
+                  }}
+                  onStartLiveEvent={() => {
+                    sound.playClick();
+                    setActiveLiveEvent(getActiveLiveEvent());
+                    setScreen('classic');
+                  }}
+                  onOpenFlashDeal={(bundle) => {
+                    sound.playClick();
+                    setHomeFlashBundle(bundle);
+                  }}
+                  onOpenPiggyBank={() => {
+                    sound.playClick();
+                    setPiggyModalOpen(true);
+                  }}
+                  onOpenLuckyWheel={() => {
+                    sound.playClick();
+                    setWheelModalOpen(true);
                   }}
                   onClaimStarChest={handleClaimStarChest}
                 />
@@ -973,9 +1370,19 @@ const MainGameApp: React.FC = () => {
                     sound.playClick();
                     setScreen('vs_lobby');
                   }}
+                  onStartClassic={() => {
+                    sound.playClick();
+                    setActiveLiveEvent(null);
+                    setScreen('classic');
+                  }}
+                  onClaimDailyTournament={handleClaimDailyTournament}
                   onOpenRankRoadmap={() => {
                     sound.playClick();
                     setRankModalOpen(true);
+                  }}
+                  onOpenClub={() => {
+                    sound.playClick();
+                    setClubModalOpen(true);
                   }}
                   onOpenProfileCrowns={() => {
                     setProfileInitialTab('crowns');
@@ -1000,6 +1407,15 @@ const MainGameApp: React.FC = () => {
                   onBuyOrEquipSkin={handleBuyOrEquipSkin}
                   onBuyAbility={handleBuyAbility}
                   onPurchaseBundle={handlePurchaseBundle}
+                  onPurchasePassGoldIap={handlePurchaseKuboPassGoldIap}
+                  onOpenKuboPass={() => {
+                    sound.playClick();
+                    setKuboPassModalOpen(true);
+                  }}
+                  onOpenPiggyBank={() => {
+                    sound.playClick();
+                    setPiggyModalOpen(true);
+                  }}
                   onRestorePurchases={handleRestorePurchases}
                   onClaimRewardedAd={handleClaimRewardedAd}
                   billingMode={billingMode}
@@ -1018,13 +1434,15 @@ const MainGameApp: React.FC = () => {
           {isInGame && (
             <div key={`${screen}-arena`} className="arena-stage">
               <PlayArena
-                key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
+                key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${activeLiveEvent?.id ?? 'std'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
                 mode={screen === 'theme_trial' ? 'classic' : screen}
                 levelId={adventureLevelId}
                 vsConfig={screen === 'vs' ? vsMatchConfig : undefined}
                 trialThemeId={screen === 'theme_trial' ? trialThemeId : null}
+                liveEvent={screen === 'classic' ? activeLiveEvent : null}
                 profile={profile}
                 onBack={() => {
+                  setActiveLiveEvent(null);
                   if (screen === 'theme_trial') {
                     setTrialThemeId(null);
                     setShopTab('themes');
@@ -1057,6 +1475,32 @@ const MainGameApp: React.FC = () => {
                   if (!outcome.granted) showToast(outcome.message);
                   return outcome.granted;
                 }}
+                onBuyAbility={handleBuyAbility}
+                onWatchAbilityAd={async (ab) => {
+                  const outcome = await claimRewardedAd('free_ability');
+                  setRemainingAds(outcome.remainingToday);
+                  if (outcome.granted) {
+                    sound.playUnlock();
+                    updateProfile((prev) => ({
+                      ...prev,
+                      abilities: {
+                        ...prev.abilities,
+                        [ab]: (prev.abilities[ab] ?? 0) + 1,
+                      },
+                    }));
+                    showToast('+1 Yetenek hesabına eklendi!');
+                  } else {
+                    showToast(outcome.message);
+                  }
+                  return outcome.granted;
+                }}
+                onQuickBuyAbilityPack={async () => {
+                  const pack = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_ability_boost');
+                  if (pack) {
+                    await handlePurchaseBundle(pack);
+                  }
+                }}
+                billingBusy={billingBusy}
                 onClassicFinish={handleClassicFinish}
                 onAdventureWin={handleAdventureWin}
                 onVsFinish={handleVsFinish}
@@ -1064,6 +1508,13 @@ const MainGameApp: React.FC = () => {
                 onCompleteTutorial={() =>
                   updateProfile((prev) => ({ ...prev, tutorialCompleted: true }))
                 }
+                onEarnBonusTrophies={(amount, reason) => {
+                  updateProfile((prev) => ({
+                    ...prev,
+                    trophies: prev.trophies + amount,
+                  }));
+                  showToast(`${reason}: +${amount} Kupa!`);
+                }}
                 onShowToast={showToast}
                 onNextLevel={(nextId) => setAdventureLevelId(nextId)}
               />
@@ -1095,7 +1546,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <SwordsArt size={22} />
               </span>
-              <span className="nav-label">1v1 VS</span>
+              <span className="nav-label">1v1</span>
             </button>
             <button
               className={`nav-item ${screen === 'leaderboard' ? 'active' : ''}`}
@@ -1123,6 +1574,54 @@ const MainGameApp: React.FC = () => {
               <span className="nav-label">Mağaza</span>
             </button>
           </nav>
+        )}
+
+        {clubModalOpen && (
+          <ClubModal
+            profile={profile}
+            onClose={() => setClubModalOpen(false)}
+            onJoinClub={handleJoinClub}
+            onCreateClub={handleCreateClub}
+            onLeaveClub={handleLeaveClub}
+            onClaimChest={handleClaimClubChest}
+          />
+        )}
+
+        {kuboPassModalOpen && (
+          <KuboPassModal
+            profile={profile}
+            billingBusy={billingBusy}
+            onClose={() => setKuboPassModalOpen(false)}
+            onUnlockGold={handleUnlockKuboPassGold}
+            onPurchaseGoldIap={() => void handlePurchaseKuboPassGoldIap()}
+            onClaimTier={handleClaimKuboPassTier}
+            onClaimAll={handleClaimAllKuboPass}
+          />
+        )}
+
+        {rewardReveal && (
+          <RewardRevealModal
+            payload={rewardReveal}
+            onClose={() => setRewardReveal(null)}
+          />
+        )}
+
+        {piggyModalOpen && (
+          <PiggyBankModal
+            profile={profile}
+            billingBusy={billingBusy}
+            onClose={() => setPiggyModalOpen(false)}
+            onBreakPiggyBank={handleBreakPiggyBank}
+          />
+        )}
+
+        {wheelModalOpen && (
+          <LuckyWheelModal
+            profile={profile}
+            remainingAds={remainingAds}
+            onClose={() => setWheelModalOpen(false)}
+            onSpin={handleSpinLuckyWheel}
+          />
         )}
 
         {dailyModalOpen && (
@@ -1159,6 +1658,14 @@ const MainGameApp: React.FC = () => {
             onGoToVs={screen !== 'vs_lobby' ? () => setScreen('vs_lobby') : undefined}
           />
         )}
+
+        <BundleInspectorModal
+          bundle={homeFlashBundle}
+          profile={profile}
+          billingBusy={billingBusy}
+          onClose={() => setHomeFlashBundle(null)}
+          onPurchaseBundle={handlePurchaseBundle}
+        />
 
         {profileModalOpen && (
           <ProfileModal

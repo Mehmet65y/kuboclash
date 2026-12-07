@@ -470,4 +470,28 @@ describe('KuboClash core engine', () => {
     expect(decoded?.[0][1].filled).toBe(false);
     expect(decodeMiniBoard('bad')).toBeNull();
   });
+
+  it('spawns gold_cup special block when goldFeverActive is enabled and counts goldCubesCleared', () => {
+    const g = createEmptyGrid();
+    const rng = createRng(998877);
+    const tray = generateTray(g, rng, { goldFeverActive: true });
+    const hasGoldCup = tray.some((p) => p.cells.some((c) => c.special === 'gold_cup'));
+    expect(hasGoldCup).toBe(true);
+
+    // Fill row 0 cols 0..6 and place a 1x1 gold_cup block at (0,7)
+    for (let c = 0; c < 7; c++) {
+      g[0][c] = { filled: true, colorIndex: 1, special: 'none' };
+    }
+    const goldPiece = {
+      id: 'gold-test',
+      shapeId: 'dot',
+      cells: [{ r: 0, c: 0, special: 'gold_cup' as const }],
+      colorIndex: 2,
+      width: 1,
+      height: 1,
+    };
+    const resolved = placePieceAndResolve(g, goldPiece, 0, 7, rng);
+    expect(resolved.clearedRows).toEqual([0]);
+    expect(resolved.goldCubesCleared).toBe(1);
+  });
 });

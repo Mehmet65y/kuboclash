@@ -179,10 +179,15 @@ export function placePieceAndResolve(
 
   const clearedCoords: Coord[] = [];
   let iceBroken = 0;
+  let goldCubesCleared = 0;
 
   for (const coord of toStrike.values()) {
     const cell = next[coord.r][coord.c];
     if (!cell.filled) continue;
+
+    if (cell.special === 'gold_cup') {
+      goldCubesCleared += 1;
+    }
 
     if (cell.special === 'ice' && (cell.iceHp ?? 2) > 1) {
       // Thaw ice to normal block
@@ -216,6 +221,7 @@ export function placePieceAndResolve(
     bombExplosions,
     prismChains,
     iceBroken,
+    goldCubesCleared,
     allClear,
   };
 }
@@ -227,10 +233,12 @@ export function applyAbilityBomb(grid: Grid, centerRow: number, centerCol: numbe
   nextGrid: Grid;
   clearedCoords: Coord[];
   iceBroken: number;
+  goldCubesCleared: number;
 } {
   const next = cloneGrid(grid);
   const clearedCoords: Coord[] = [];
   let iceBroken = 0;
+  let goldCubesCleared = 0;
 
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
@@ -239,6 +247,9 @@ export function applyAbilityBomb(grid: Grid, centerRow: number, centerCol: numbe
       if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) continue;
       const cell = next[r][c];
       if (!cell.filled) continue;
+      if (cell.special === 'gold_cup') {
+        goldCubesCleared += 1;
+      }
       if (cell.special === 'ice' && (cell.iceHp ?? 2) > 1) {
         iceBroken += 1;
       }
@@ -247,7 +258,7 @@ export function applyAbilityBomb(grid: Grid, centerRow: number, centerCol: numbe
     }
   }
 
-  return { nextGrid: next, clearedCoords, iceBroken };
+  return { nextGrid: next, clearedCoords, iceBroken, goldCubesCleared };
 }
 
 export function countRemainingIce(grid: Grid): number {

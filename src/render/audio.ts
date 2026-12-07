@@ -199,6 +199,32 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneDelay: 0.02,
     overtoneGain: 0.085,
   },
+  starlight: {
+    label: 'Celestial Harp',
+    primaryWave: 'sine',
+    primaryStartHz: 1046,
+    primaryEndHz: 1568,
+    primaryDuration: 0.14,
+    primaryGain: 0.11,
+    overtoneWave: 'triangle',
+    overtoneStartHz: 2093,
+    overtoneEndHz: 2349,
+    overtoneDelay: 0.016,
+    overtoneGain: 0.065,
+  },
+  titanium: {
+    label: 'Forged Anvil',
+    primaryWave: 'triangle',
+    primaryStartHz: 520,
+    primaryEndHz: 260,
+    primaryDuration: 0.11,
+    primaryGain: 0.13,
+    overtoneWave: 'sine',
+    overtoneStartHz: 1480,
+    overtoneEndHz: 1320,
+    overtoneDelay: 0.008,
+    overtoneGain: 0.08,
+  },
 };
 
 class SoundEngine {

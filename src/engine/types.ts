@@ -1,6 +1,6 @@
 export const GRID_SIZE = 8;
 
-export type SpecialType = 'none' | 'bomb' | 'ice' | 'prism';
+export type SpecialType = 'none' | 'bomb' | 'ice' | 'prism' | 'gold_cup';
 
 export interface Cell {
   filled: boolean;
@@ -50,6 +50,7 @@ export interface ResolveResult {
   bombExplosions: Coord[];
   prismChains: Array<{ from: Coord; to: Coord }>;
   iceBroken: number;
+  goldCubesCleared: number;
   allClear: boolean;
 }
 

@@ -75,23 +75,35 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
 
   return (
     <div className="modal-backdrop" onClick={onMinimize}>
-      <div className="modal-card modal-enter room-waiting-modal" onClick={(e) => e.stopPropagation()}>
-        {/* Header with Minimize/Close button (keeps room alive in top rectangular bar!) */}
-        <div className="room-modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <span className={`room-radar-dot ${hasGuest ? 'ready' : ''}`} />
-            <span className="font-display" style={{ fontSize: 16, fontWeight: 700, color: 'var(--kc-ink-on-dark, #f8fafc)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              {room.isFriend ? <LockPadIcon size={14} color="#FBBF24" /> : <GlobeWorldIcon size={14} color="#38BDF8" />}
-              {room.isFriend ? 'Gizli Oda' : 'Açık Oda'} • {room.code}
-            </span>
+      <div className="modal-card modal-enter vault-modal club-vault-modal" onClick={(e) => e.stopPropagation()}>
+        {/* AAA Dark Sapphire Vault Header */}
+        <div className="vault-header">
+          <div className="vault-title-cluster">
+            <div className="vault-emblem-badge blue">
+              {room.isFriend ? (
+                <LockPadIcon size={22} color="#FBBF24" />
+              ) : (
+                <GlobeWorldIcon size={22} color="#38BDF8" />
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div className="vault-eyebrow tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span className={`room-radar-dot ${hasGuest ? 'ready' : ''}`} />
+                {room.isFriend ? 'GİZLİ ODA' : 'AÇIK ODA'} • {tier.targetScore.toLocaleString('tr-TR')} PUAN
+              </div>
+              <h2 className="vault-title font-display tabular-nums">
+                ODA: {room.code}
+              </h2>
+            </div>
           </div>
           <button
-            className="room-minimize-btn"
+            type="button"
+            className="vault-close-btn"
             onClick={onMinimize}
             title="Ekranı Kapat (Üstte Küçült)"
             aria-label="Ekranı Kapat"
           >
-            <MinimizeWindowIcon size={16} />
+            <MinimizeWindowIcon size={18} />
           </button>
         </div>
 
@@ -115,7 +127,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                         <span className="room-player-name">{profile.username}</span>
                         <RankTagPill league={getLeagueForRating(profile.vsRating)} crownId={profile.equippedCrown} compact />
                       </div>
-                      <div className="room-player-sub">Kurucu • {profile.vsRating} MMR</div>
+                      <div className="room-player-sub tabular-nums">Kurucu • {profile.vsRating} MMR</div>
                     </div>
                   </div>
                   <span className="font-display" style={{ fontSize: 14, fontWeight: 700, color: '#fde047' }}>
@@ -128,7 +140,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                         <span className="room-player-name">{guest.username}</span>
                         <RankTagPill league={guestLeague} crownId={guest.equippedCrown} compact />
                       </div>
-                      <div className="room-player-sub">{guestLeague.name} • {guest.vsRating} MMR</div>
+                      <div className="room-player-sub tabular-nums">{guestLeague.name} • {guest.vsRating} MMR</div>
                     </div>
                   </div>
                 </div>
@@ -149,7 +161,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
               </>
             )}
 
-            <div className="room-meta-chips">
+            <div className="room-meta-chips tabular-nums">
               <span><SwordsArt size={12} /> {tier.targetScore.toLocaleString('tr-TR')} Puan</span>
               <span><TimerClockIcon size={13} color="#FBBF24" /> {tier.durationSeconds}sn</span>
               <span>{hasGuest ? '2/2 Hazır' : '1/2 Oyuncu'}</span>
@@ -170,10 +182,10 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                   <span className="room-player-name">{room.hostName}</span>
                   <RankTagPill league={hostLeague} compact />
                 </div>
-                <div className="room-player-sub">Oda Kurucusu • {room.hostRating} MMR</div>
+                <div className="room-player-sub tabular-nums">Oda Kurucusu • {room.hostRating} MMR</div>
               </div>
             </div>
-            <div className="room-meta-chips">
+            <div className="room-meta-chips tabular-nums">
               <span><SwordsArt size={12} /> {tier.targetScore.toLocaleString('tr-TR')} Puan</span>
               <span><TimerClockIcon size={13} color="#FBBF24" /> {tier.durationSeconds}sn</span>
               <span>{room.isFriend ? '%40 Kupa • 0 MMR' : '%50 Kupa • 0 MMR'}</span>
@@ -188,14 +200,18 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
               <div style={{ display: 'flex', gap: 8, width: '100%', alignItems: 'center' }}>
                 <button
                   type="button"
-                  className="vs-room-code-display"
+                  className="vs-room-code-display tabular-nums"
                   onClick={handleCopyCode}
                   title="Oda kodunu kopyala"
                   style={{ cursor: 'pointer', flex: 1, fontSize: 22, padding: '6px 10px', minHeight: 44 }}
                 >
                   {room.code}
                 </button>
-                <button className="btn-game btn-slate" style={{ padding: '10px 12px', fontSize: 12 }} onClick={handleCopyCode}>
+                <button
+                  className="btn-game btn-slate"
+                  style={{ minHeight: 44, padding: '8px 14px', fontSize: 12 }}
+                  onClick={handleCopyCode}
+                >
                   {copied ? <CheckTickIcon size={15} color="#22C55E" /> : <CopyScrollIcon size={15} />}
                   {copied ? 'Kopyalandı' : 'Kopyala'}
                 </button>
@@ -219,15 +235,15 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
 
             {/* Quick Invite Friends */}
             {!hasGuest && (
-              <div className="room-friends-invite-box" style={{ width: '100%', borderTopColor: 'rgba(147,173,216,0.45)' }}>
+              <div className="room-friends-invite-box" style={{ width: '100%', borderTopColor: 'rgba(147, 197, 253, 0.35)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-dark)' }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 800, color: '#e0f2fe' }}>
                     Arkadaşlarını Odaya Davet Et
                   </span>
                   <button
                     type="button"
                     className="mini-link-btn"
-                    style={{ background: '#1d4ed8', borderColor: '#60a5fa' }}
+                    style={{ minHeight: 44, background: '#1d4ed8', borderColor: '#60a5fa', color: '#f8fafc' }}
                     onClick={onOpenFriends}
                   >
                     + Arkadaş Ekle
@@ -235,7 +251,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                 </div>
 
                 {profile.friends.length === 0 ? (
-                  <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 600, textAlign: 'left' }}>
+                  <div style={{ fontSize: 11, color: '#cbd5e1', fontWeight: 700, textAlign: 'left' }}>
                     Arkadaş listesi boş; kodu kopyalayıp paylaşabilir veya arkadaş ekleyebilirsin.
                   </div>
                 ) : (
@@ -263,7 +279,7 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                           </div>
                           <button
                             className="btn-game btn-gold"
-                            style={{ padding: '5px 10px', fontSize: 11, borderRadius: 10 }}
+                            style={{ minHeight: 44, padding: '6px 12px', fontSize: 11.5, borderRadius: 10 }}
                             disabled={!isOnline || isInMatch || invited}
                             onClick={() => onInviteFriend(fr.id)}
                           >

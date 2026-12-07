@@ -3,7 +3,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { LeaderboardTab } from '../src/systems/leaderboard';
-import { TL_STORE_BUNDLES } from '../src/systems/storeBundles';
+import { KUBO_PASS_GOLD_BUNDLE, TL_STORE_BUNDLES } from '../src/systems/storeBundles';
+import { KUBO_PIGGY_BANK_BUNDLE } from '../src/systems/piggyBank';
 import { isCloudKvConfigured } from './cloudKv';
 import { LeaderboardStore } from './leaderboardStore';
 import { Matchmaker } from './matchmaker';
@@ -126,7 +127,12 @@ const server = http.createServer(async (req, res) => {
       const productId = String(receipt.playProductId || '');
       const orderId = String(receipt.orderId || '');
       const mode = String(receipt.mode || 'sandbox');
-      const matched = TL_STORE_BUNDLES.find((b) => b.playProductId === productId);
+      const matched =
+        productId === KUBO_PASS_GOLD_BUNDLE.playProductId
+          ? KUBO_PASS_GOLD_BUNDLE
+          : productId === KUBO_PIGGY_BANK_BUNDLE.playProductId
+            ? KUBO_PIGGY_BANK_BUNDLE
+            : TL_STORE_BUNDLES.find((b) => b.playProductId === productId);
       if (!matched || !orderId) {
         sendJson(res, 400, { ok: false, verified: false, error: 'Unknown product SKU or orderId' });
         return;

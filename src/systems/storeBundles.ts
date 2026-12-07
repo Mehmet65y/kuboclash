@@ -264,8 +264,105 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     },
     highlights: ['+5.200 Anında Kupa', 'Tüm mağaza içeriklerinde geçerli'],
   },
+  {
+    id: 'bundle_royal_observatory',
+    playProductId: 'com.kuboclash.bundle_royal_observatory',
+    name: 'Kraliyet Rasathanesi 3D Seti',
+    tagline: 'Özel yıldız kırılma efekti + Celestial Arp sesli 3D bloklar',
+    priceTRY: 84.99,
+    originalPriceTRY: 159.99,
+    badge: 'Yeni 3D Efektli',
+    accentGradient: 'linear-gradient(135deg, #1d4ed8 0%, #f59e0b 100%)',
+    artworkUrl: '/themes/royal-observatory.jpg',
+    oneTimeOnly: true,
+    contents: {
+      themes: ['royal-observatory'],
+      skins: ['starlight'],
+      trophies: 600,
+      abilities: { rotate: 8, hold: 8, reroll: 8, bomb: 8 },
+    },
+    highlights: ['Kraliyet Rasathanesi 3D Teması', 'Yıldız Safiri Sesli Blok Seti', '8× Tüm Yetenekler + 600 Kupa'],
+  },
+  {
+    id: 'bundle_aurora_forge',
+    playProductId: 'com.kuboclash.bundle_aurora_forge',
+    name: 'Aurora Demirhanesi 3D Seti',
+    tagline: 'Kuzey ışığı kırılma efekti + Örs Çınlaması sesli 3D bloklar',
+    priceTRY: 94.99,
+    originalPriceTRY: 179.99,
+    badge: 'Özel Sesli 3D',
+    accentGradient: 'linear-gradient(135deg, #059669 0%, #ea580c 100%)',
+    artworkUrl: '/themes/aurora-forge.jpg',
+    oneTimeOnly: true,
+    contents: {
+      themes: ['aurora-forge'],
+      skins: ['titanium'],
+      trophies: 750,
+      abilities: { rotate: 10, hold: 10, reroll: 10, bomb: 10 },
+    },
+    highlights: ['Aurora Demirhanesi 3D Teması', 'Fırtına Çeliği Sesli Blok Seti', '10× Tüm Yetenekler + 750 Kupa'],
+  },
 ];
+
+export const KUBO_PASS_GOLD_BUNDLE: StoreBundle = {
+  id: 'kubo_pass_gold',
+  playProductId: 'com.kuboclash.pass_gold',
+  name: 'Kubo Pass • Altın Yol',
+  tagline: 'Sezon boyunca çift ödül yolu, 3 blok görünümü ve Altın İmparatorluk!',
+  priceTRY: 69.99,
+  originalPriceTRY: 119.99,
+  badge: 'Sezon Bileti',
+  accentGradient: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)',
+  artworkUrl: '/themes/golden-empire.jpg',
+  oneTimeOnly: false,
+  contents: {
+    trophies: 50,
+  },
+  highlights: [
+    '20 Kademe Altın Ödül Yolu',
+    'Kristal, Zümrüt & Altın Bloklar',
+    'Altın İmparatorluk Teması',
+    '+50 Anında Kupa',
+  ],
+};
+
+export const FIRST_PURCHASE_BONUS = {
+  trophies: 150,
+  bomb: 2,
+} as const;
 
 export function formatTRY(amount: number): string {
   return `₺${amount.toFixed(2).replace('.', ',')}`;
+}
+
+export function getBundleSavingsPct(bundle: StoreBundle): number {
+  if (!bundle.originalPriceTRY || bundle.originalPriceTRY <= bundle.priceTRY) return 0;
+  return Math.round((1 - bundle.priceTRY / bundle.originalPriceTRY) * 100);
+}
+
+export function getBundleSavingsTRY(bundle: StoreBundle): number {
+  if (!bundle.originalPriceTRY || bundle.originalPriceTRY <= bundle.priceTRY) return 0;
+  return Math.max(0, Number((bundle.originalPriceTRY - bundle.priceTRY).toFixed(2)));
+}
+
+/**
+ * Picks today's featured Flash Deal bundle based on Turkey date (UTC+3),
+ * prioritizing the starter pack until purchased, then rotating unowned deals.
+ */
+export function getDailyFlashDealBundle(
+  purchasedBundles: readonly string[],
+  now = new Date()
+): StoreBundle {
+  const starter = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_starter_champ');
+  if (starter && !purchasedBundles.includes(starter.id)) {
+    return starter;
+  }
+  const candidates = TL_STORE_BUNDLES.filter(
+    (b) => !(b.oneTimeOnly && purchasedBundles.includes(b.id))
+  );
+  const pool = candidates.length > 0 ? candidates : TL_STORE_BUNDLES;
+  const trTime = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  const daySeed =
+    trTime.getUTCFullYear() * 372 + trTime.getUTCMonth() * 31 + trTime.getUTCDate();
+  return pool[daySeed % pool.length];
 }

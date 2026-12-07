@@ -18,9 +18,28 @@ import {
   CheckTickIcon,
   ChevronRightIcon,
   FlameStreakIcon,
+  SparkleMagicIcon,
+  SwordsArt,
   TreasureChestIcon,
   TrophyArt,
 } from './GameIcons';
+
+const renderQuestMetricIcon = (metric: DailyQuestSpec['metric']) => {
+  switch (metric) {
+    case 'vs_matches':
+    case 'vs_wins':
+      return <SwordsArt size={22} />;
+    case 'max_combo':
+      return <FlameStreakIcon size={22} color="#FB923C" />;
+    case 'lines_cleared':
+    case 'adventure_clears':
+      return <SparkleMagicIcon size={22} color="#34D399" />;
+    case 'classic_points':
+    case 'classic_single':
+    default:
+      return <TrophyArt size={22} />;
+  }
+};
 
 export type DailyHubTab = 'quests' | 'streak';
 
@@ -124,15 +143,39 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                   <span className="daily-claimed-pill">
                     <CheckTickIcon size={13} color="#15803d" /> Alındı
                   </span>
-                ) : (
+                ) : chestReady ? (
                   <GameButton
-                    variant={chestReady ? 'green' : 'slate'}
-                    disabled={!chestReady}
-                    style={{ padding: '8px 12px', fontSize: 12, flexShrink: 0 }}
+                    variant="green"
+                    style={{ minHeight: 44, padding: '8px 14px', fontSize: 12.5, flexShrink: 0 }}
                     onClick={onClaimDailyChest}
                   >
-                    {chestReady ? 'Sandığı Aç' : `${completedCount}/3`}
+                    Sandığı Aç
                   </GameButton>
+                ) : (
+                  <span
+                    className="tabular-nums"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      background:
+                        completedCount > 0
+                          ? 'linear-gradient(180deg, #fef08a 0%, #fde047 100%)'
+                          : 'linear-gradient(180deg, #e2ecfb 0%, #cbdcf5 100%)',
+                      border: completedCount > 0 ? '2px solid #d97706' : '2px solid #93add8',
+                      boxShadow: completedCount > 0 ? '0 2px 0 #92400e' : '0 2px 0 #6c89bd',
+                      color: completedCount > 0 ? '#78350f' : '#1e3a8a',
+                      fontFamily: "'Fredoka', sans-serif",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <TrophyArt size={14} /> {completedCount}/3
+                  </span>
                 )}
               </div>
 
@@ -147,16 +190,34 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                   return (
                     <div key={q.id} className={`daily-quest-card ${done && !claimed ? 'ready' : ''}`}>
                       <div className="daily-quest-top">
-                        <div style={{ minWidth: 0 }}>
-                          <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700 }}>
-                            {q.title}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              width: 42,
+                              height: 42,
+                              borderRadius: 13,
+                              background: 'linear-gradient(180deg, #1d4ed8 0%, #0f1e4a 100%)',
+                              border: '2px solid #60a5fa',
+                              boxShadow: 'inset 0 1.5px 0 rgba(191, 219, 254, 0.35), 0 3px 0 #0c183e',
+                              display: 'grid',
+                              placeItems: 'center',
+                              flexShrink: 0,
+                            }}
+                            aria-hidden="true"
+                          >
+                            {renderQuestMetricIcon(q.metric)}
                           </div>
-                          <div style={{ fontSize: 11.5, color: 'var(--ink-mid)', fontWeight: 700 }}>
-                            {q.subtitle}
+                          <div style={{ minWidth: 0 }}>
+                            <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700 }}>
+                              {q.title}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: 'var(--ink-mid)', fontWeight: 700 }}>
+                              {q.subtitle}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="daily-quest-reward-tags">
+                        <div className="daily-quest-reward-tags tabular-nums">
                           <span className="daily-reward-chip">
                             +{q.rewardTrophies} <TrophyArt size={12} />
                           </span>
@@ -189,7 +250,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                         ) : done ? (
                           <GameButton
                             variant="green"
-                            style={{ padding: '8px 13px', fontSize: 12.5, flexShrink: 0 }}
+                            style={{ minHeight: 44, padding: '8px 14px', fontSize: 12.5, flexShrink: 0 }}
                             onClick={() => onClaimQuest(q.id)}
                           >
                             Ödülü Al
@@ -198,6 +259,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
                           <button
                             type="button"
                             className="btn-game btn-slate daily-go-btn"
+                            style={{ minHeight: 44 }}
                             onClick={() => onJumpToAction(q.actionTarget)}
                           >
                             <span>Oyna</span>

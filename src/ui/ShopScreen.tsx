@@ -1,11 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { AbilityType, Piece } from '../engine/types';
+import { createPortal } from 'react-dom';
+import { AbilityType } from '../engine/types';
+import { BundleInspectorModal, SAMPLE_PIECES } from './BundleInspectorModal';
 import { PieceMini } from '../render/PieceMini';
+import { SKIN_PLACEMENT_SFX, sound } from '../render/audio';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
 import { billing, BillingProviderMode } from '../systems/billing';
-import { ABILITY_CATALOG, PlayerProfile } from '../systems/economy';
+import { canBreakPiggyBank, KUBO_PIGGY_BANK_BUNDLE, syncPiggyBankState } from '../systems/piggyBank';
+import { ABILITY_CATALOG, formatCountdown, PlayerProfile } from '../systems/economy';
+import { getDailyResetDate } from '../systems/dailyTournament';
 import { DAILY_REWARDED_AD_LIMIT, REWARDED_AD_OFFERS, RewardedAdPlacement } from '../systems/rewardedAds';
-import { formatTRY, StoreBundle, TL_STORE_BUNDLES } from '../systems/storeBundles';
+import {
+  FIRST_PURCHASE_BONUS,
+  formatTRY,
+  getBundleSavingsPct,
+  getBundleSavingsTRY,
+  getDailyFlashDealBundle,
+  KUBO_PASS_GOLD_BUNDLE,
+  StoreBundle,
+  TL_STORE_BUNDLES,
+} from '../systems/storeBundles';
 import {
   BLOCK_SKINS,
   BlockSkin,
@@ -21,6 +35,7 @@ import {
   CheckTickIcon,
   CloseCrossIcon,
   CrownArt,
+  CrownTierIcon,
   EyePreviewIcon,
   FilmRewardIcon,
   LockPadIcon,
@@ -29,7 +44,10 @@ import {
   ShieldProtectIcon,
   ShopBagGameIcon,
   ShopCategoryArt,
+  SoundOnIcon,
   SparkleMagicIcon,
+  TimerClockIcon,
+  TreasureChestIcon,
   TrophyArt,
 } from './GameIcons';
 
@@ -43,6 +61,9 @@ interface ShopScreenProps {
   onBuyOrEquipSkin: (skinId: BlockSkinStyle) => void;
   onBuyAbility: (ability: AbilityType) => void;
   onPurchaseBundle: (bundle: StoreBundle) => void | Promise<void>;
+  onPurchasePassGoldIap?: () => void | Promise<void>;
+  onOpenKuboPass?: () => void;
+  onOpenPiggyBank?: () => void;
   onRestorePurchases?: () => void | Promise<void>;
   onClaimRewardedAd?: (placement: RewardedAdPlacement) => void | Promise<void>;
   billingMode?: BillingProviderMode;
@@ -51,47 +72,7 @@ interface ShopScreenProps {
   onTryTheme: (themeId: string) => void;
 }
 
-const SAMPLE_PIECES: Piece[] = [
-  {
-    id: 'shop_l',
-    shapeId: 'l4_a',
-    colorIndex: 0,
-    width: 2,
-    height: 3,
-    cells: [
-      { r: 0, c: 0 },
-      { r: 1, c: 0 },
-      { r: 2, c: 0 },
-      { r: 2, c: 1 },
-    ],
-  },
-  {
-    id: 'shop_sq',
-    shapeId: 'sq2',
-    colorIndex: 2,
-    width: 2,
-    height: 2,
-    cells: [
-      { r: 0, c: 0 },
-      { r: 0, c: 1 },
-      { r: 1, c: 0 },
-      { r: 1, c: 1 },
-    ],
-  },
-  {
-    id: 'shop_t',
-    shapeId: 't_up',
-    colorIndex: 1,
-    width: 3,
-    height: 2,
-    cells: [
-      { r: 0, c: 1 },
-      { r: 1, c: 0 },
-      { r: 1, c: 1 },
-      { r: 1, c: 2 },
-    ],
-  },
-];
+// Shared SAMPLE_PIECES imported from ./BundleInspectorModal
 
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   profile,
@@ -101,6 +82,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   onBuyOrEquipSkin,
   onBuyAbility,
   onPurchaseBundle,
+  onPurchasePassGoldIap,
+  onOpenKuboPass,
+  onOpenPiggyBank,
   onRestorePurchases,
   onClaimRewardedAd,
   billingMode = 'sandbox',
@@ -115,6 +99,16 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   const [previewSkin, setPreviewSkin] = useState<BlockSkin | null>(null);
   const [inspectBundle, setInspectBundle] = useState<StoreBundle | null>(null);
   const [watchingAd, setWatchingAd] = useState<RewardedAdPlacement | null>(null);
+  const [flashCountdown, setFlashCountdown] = useState(() =>
+    formatCountdown(getDailyResetDate().getTime() - Date.now())
+  );
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setFlashCountdown(formatCountdown(getDailyResetDate().getTime() - Date.now()));
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const triggerOptInAd = async (placement: RewardedAdPlacement) => {
     if (!onClaimRewardedAd || watchingAd || remainingAds <= 0) return;
@@ -186,12 +180,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           </div>
           <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 2 }}>
             {tab === 'bundles'
-              ? 'İçeriği incele, temaları satın almadan canlı dene'
+              ? 'Paketleri incele, temaları canlı dene'
               : tab === 'themes'
-                ? 'Temalar sadece oyun sırasında aktif olur'
+                ? 'Temalar yalnızca oyun içinde görünür'
                 : tab === 'skins'
-                  ? 'Tüm modlarda anında aktif olur'
-                  : '1v1 VS modunda adil oyun için kapalıdır'}
+                  ? 'Tüm modlarda anında geçerli'
+                  : '1v1 VS modunda kapalıdır'}
           </div>
         </div>
         <span className="shop-count-pill tabular-nums">
@@ -207,22 +201,135 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       {/* TAB 1: SLEEK 2-COLUMN BUNDLE SHOWCASE (Tap any pack to inspect everything inside!) */}
       {tab === 'bundles' && (
         <>
+          {profile.purchasedBundles.length === 0 && (
+            <div className="daily-chest-banner ready" style={{ marginBottom: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                <TreasureChestIcon size={32} />
+                <div style={{ textAlign: 'left', minWidth: 0 }}>
+                  <div className="font-display" style={{ fontSize: 13.5, fontWeight: 700, color: '#451a03' }}>
+                    İLK ALIŞVERİŞ HEDİYESİ AKTİF!
+                  </div>
+                  <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#78350f' }}>
+                    İlk paketinde +{FIRST_PURCHASE_BONUS.trophies} Kupa &amp; +{FIRST_PURCHASE_BONUS.bomb} Bomba Hediye!
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!profile.kuboPass?.goldUnlocked && onPurchasePassGoldIap && (
+            <div className="pass-gold-upsell-banner" style={{ marginBottom: 4 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="vault-emblem-badge gold" style={{ width: 42, height: 42 }}>
+                  <CrownTierIcon size={22} color="#451A03" />
+                </div>
+                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                  <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, color: '#fef08a' }}>
+                    {KUBO_PASS_GOLD_BUNDLE.name}
+                  </div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#dbeafe' }}>
+                    Çift Ödül Yolu • 3 Blok Seti • +50 Kupa
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                {onOpenKuboPass && (
+                  <button
+                    type="button"
+                    className="btn-game btn-slate btn-compact"
+                    style={{ flex: 1 }}
+                    onClick={onOpenKuboPass}
+                  >
+                    Yolu İncele
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-game btn-green btn-compact tabular-nums"
+                  style={{ flex: 1.35 }}
+                  disabled={billingBusy}
+                  onClick={() => void onPurchasePassGoldIap()}
+                >
+                  {formatTRY(KUBO_PASS_GOLD_BUNDLE.priceTRY)} Al
+                </button>
+              </div>
+            </div>
+          )}
+
+          {onOpenPiggyBank && (() => {
+            const piggy = syncPiggyBankState(profile.piggyBank);
+            const piggyReady = canBreakPiggyBank(piggy);
+            return (
+              <div className="reward-ad-card" style={{ marginBottom: 4 }}>
+                <div
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: 14,
+                    background: 'linear-gradient(180deg, #1e3a8a 0%, #172554 100%)',
+                    border: '2px solid #facc15',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <TreasureChestIcon size={32} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="reward-ad-badge tabular-nums">
+                    Altın Kumbara • {piggy.storedTrophies}/{piggy.capacity}
+                  </div>
+                  <div className="font-display" style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>
+                    Biriken Kupalarını Al
+                  </div>
+                  <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700, marginTop: 1 }}>
+                    {piggyReady ? 'Kırmaya hazır!' : 'Maç oynadıkça otomatik dolar'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-game btn-gold tabular-nums"
+                  style={{ minHeight: 44, padding: '8px 13px', fontSize: 13, flexShrink: 0 }}
+                  onClick={onOpenPiggyBank}
+                >
+                  {piggyReady ? formatTRY(KUBO_PIGGY_BANK_BUNDLE.priceTRY) : 'İncele'}
+                </button>
+              </div>
+            );
+          })()}
+
           {onClaimRewardedAd && (
             <div className="reward-ad-card">
-              <div style={{ flex: 1 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                  background: 'linear-gradient(180deg, #2563eb 0%, #172554 100%)',
+                  border: '2px solid #fde047',
+                  boxShadow: 'inset 0 1.5px 0 rgba(254, 240, 138, 0.35), 0 3px 0 #0c183e',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+                aria-hidden="true"
+              >
+                <TreasureChestIcon size={34} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="reward-ad-badge tabular-nums">
-                  <FilmRewardIcon size={13} /> {REWARDED_AD_OFFERS.daily_trophies.title} • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
+                  <FilmRewardIcon size={13} /> Ücretsiz Günlük Ödül • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
                 </div>
-                <div className="font-display" style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
+                <div className="font-display" style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>
                   +10 Bonus Kupa Kazan
                 </div>
-                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 600, marginTop: 1 }}>
-                  Tamamen isteğe bağlı • Zorunlu reklam yok
+                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  İsteğe bağlı ödül • Zorunlu reklam yok
                 </div>
               </div>
               <button
                 className="btn-game btn-gold"
-                style={{ padding: '9px 13px', fontSize: 13, flexShrink: 0 }}
+                style={{ minHeight: 44, padding: '9px 14px', fontSize: 13, flexShrink: 0 }}
                 disabled={remainingAds <= 0 || Boolean(watchingAd)}
                 onClick={() => void triggerOptInAd('daily_trophies')}
               >
@@ -256,87 +363,126 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             ))}
           </div>
 
-          <div className="pack-grid">
-            {TL_STORE_BUNDLES.filter((b) => {
-              if (bundleFilter === 'collections') return Boolean(b.contents.themes?.length || b.contents.skins?.length);
-              if (bundleFilter === 'trophies') return !b.contents.themes?.length && !b.contents.skins?.length;
-              return true;
-            }).map((bundle) => {
-              const alreadyOwned = bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id);
-              const resolvedArtwork = resolveBundleArtwork(bundle.artworkUrl);
-              const itemCount =
-                (bundle.contents.themes?.length ?? 0) +
-                (bundle.contents.skins?.length ?? 0) +
-                (bundle.contents.abilities ? 1 : 0) +
-                (bundle.contents.trophies ? 1 : 0);
+          <div key={bundleFilter} className="pack-grid tab-stage">
+            {(() => {
+              const filtered = TL_STORE_BUNDLES.filter((b) => {
+                if (bundleFilter === 'collections') return Boolean(b.contents.themes?.length || b.contents.skins?.length);
+                if (bundleFilter === 'trophies') return !b.contents.themes?.length && !b.contents.skins?.length;
+                return true;
+              });
+              const sorted = [...filtered].sort((a, b) => {
+                const aOwned = a.oneTimeOnly && profile.purchasedBundles.includes(a.id) ? 1 : 0;
+                const bOwned = b.oneTimeOnly && profile.purchasedBundles.includes(b.id) ? 1 : 0;
+                return aOwned - bOwned;
+              });
+              const dailyFlash = getDailyFlashDealBundle(profile.purchasedBundles);
+              const spotlightBundle =
+                bundleFilter === 'all' && sorted.some((b) => b.id === dailyFlash.id)
+                  ? dailyFlash
+                  : sorted.find((b) => !(b.oneTimeOnly && profile.purchasedBundles.includes(b.id))) ?? sorted[0];
 
-              return (
-                <button
-                  key={bundle.id}
-                  className={`theme-pack-card ${alreadyOwned ? 'equipped' : ''}`}
-                  onClick={() => setInspectBundle(bundle)}
-                >
-                  <div
-                    className="theme-pack-art"
-                    style={{
-                      height: 122,
-                      backgroundImage: resolvedArtwork
-                        ? `url('${resolvedArtwork}')`
-                        : bundle.accentGradient,
-                    }}
+              return sorted.map((bundle) => {
+                const alreadyOwned = bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id);
+                const isSpotlight = spotlightBundle?.id === bundle.id;
+                const resolvedArtwork = resolveBundleArtwork(bundle.artworkUrl);
+                const itemCount =
+                  (bundle.contents.themes?.length ?? 0) +
+                  (bundle.contents.skins?.length ?? 0) +
+                  (bundle.contents.abilities ? 1 : 0) +
+                  (bundle.contents.trophies ? 1 : 0);
+                const discountPct = getBundleSavingsPct(bundle);
+                const savingsTry = getBundleSavingsTRY(bundle);
+
+                return (
+                  <button
+                    key={bundle.id}
+                    className={`theme-pack-card ${alreadyOwned ? 'equipped' : isSpotlight ? 'exclusive-gold' : ''}`}
+                    style={isSpotlight ? { gridColumn: '1 / -1' } : undefined}
+                    onClick={() => setInspectBundle(bundle)}
                   >
-                    {alreadyOwned ? (
-                      <span className="pack-badge active">Alındı</span>
-                    ) : bundle.badge ? (
-                      <span className="pack-badge">{bundle.badge}</span>
-                    ) : null}
-
-                    {!resolvedArtwork && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          display: 'grid',
-                          placeItems: 'center',
-                          zIndex: 1,
-                        }}
-                      >
-                        <BundlePackArtwork bundleId={bundle.id} />
-                      </div>
-                    )}
-
-                    <span className="pack-preview-hint tabular-nums">
-                      <EyePreviewIcon size={12} /> İçeriği Gör ({itemCount})
-                    </span>
-                  </div>
-
-                  <div className="theme-pack-footer">
-                    <div>
-                      <div className="pack-title" style={{ fontSize: 14 }}>
-                        {bundle.name}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 2 }}>
-                        {bundle.highlights[0]}
-                      </div>
-                    </div>
-                    <div className="pack-price-bar">
+                    <div
+                      className="theme-pack-art"
+                      style={{
+                        height: isSpotlight ? 148 : 126,
+                        backgroundImage: resolvedArtwork
+                          ? `url('${resolvedArtwork}')`
+                          : bundle.accentGradient,
+                      }}
+                    >
                       {alreadyOwned ? (
-                        <span className="price-capsule active" style={{ width: '100%' }}>
-                          <CheckTickIcon size={14} color="#f8fafc" /> Sahipsin
+                        <span className="pack-badge active">Alındı</span>
+                      ) : isSpotlight ? (
+                        <span className="pack-badge tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <TimerClockIcon size={11} color="#451a03" />
+                          GÜNÜN FIRSATI • {flashCountdown}{discountPct > 0 ? ` • -%${discountPct}` : ''}
                         </span>
-                      ) : (
-                        <span className="price-capsule try tabular-nums">
-                          {bundle.originalPriceTRY && (
-                            <span className="price-strike">{formatTRY(bundle.originalPriceTRY)}</span>
-                          )}
-                          <span>{billing.getDisplayPrice(bundle)}</span>
-                        </span>
+                      ) : bundle.badge ? (
+                        <span className="pack-badge">{bundle.badge}</span>
+                      ) : null}
+
+                      {!resolvedArtwork && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            display: 'grid',
+                            placeItems: 'center',
+                            paddingBottom: 24,
+                            zIndex: 1,
+                          }}
+                        >
+                          <BundlePackArtwork bundleId={bundle.id} />
+                        </div>
                       )}
+
+                      <span className="pack-preview-hint tabular-nums" style={{ marginLeft: 'auto' }}>
+                        <EyePreviewIcon size={12} /> İçeriği Gör ({itemCount})
+                      </span>
                     </div>
-                  </div>
-                </button>
-              );
-            })}
+
+                    <div className="theme-pack-footer" style={{ gap: 6 }}>
+                      <div>
+                        <div className="pack-title" style={{ fontSize: isSpotlight ? 16 : 14 }}>
+                          {bundle.name}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 2 }}>
+                          {isSpotlight ? bundle.highlights.slice(0, 2).join(' • ') : bundle.highlights[0]}
+                        </div>
+                      </div>
+                      <div className="pack-price-bar" style={{ marginTop: 'auto', gap: 6 }}>
+                        {alreadyOwned ? (
+                          <span className="price-capsule active" style={{ width: '100%' }}>
+                            <CheckTickIcon size={14} color="#f8fafc" /> Sahipsin
+                          </span>
+                        ) : (
+                          <>
+                            <span className="price-capsule try tabular-nums" style={isSpotlight ? { flex: 1, justifyContent: 'center', fontSize: 13.5 } : undefined}>
+                              {bundle.originalPriceTRY && (
+                                <span className="price-strike">{formatTRY(bundle.originalPriceTRY)}</span>
+                              )}
+                              <span>{billing.getDisplayPrice(bundle)}</span>
+                            </span>
+                            {isSpotlight && savingsTry > 0 && (
+                              <span
+                                className="arcade-chip tabular-nums"
+                                style={{
+                                  background: 'rgba(22, 163, 74, 0.14)',
+                                  borderColor: 'rgba(22, 163, 74, 0.4)',
+                                  color: '#15803d',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {formatTRY(savingsTry)} Tasarruf
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              });
+            })()}
           </div>
 
           <div className="billing-footer-bar">
@@ -386,7 +532,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             ))}
           </div>
 
-          <div className="pack-grid">
+          <div key={themeFilter} className="pack-grid tab-stage">
           {showcaseThemes.filter((theme) => {
             const owned = profile.unlockedThemes.includes(theme.id);
             if (themeFilter === 'owned') return owned;
@@ -513,20 +659,36 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         <>
           {onClaimRewardedAd && (
             <div className="reward-ad-card">
-              <div style={{ flex: 1 }}>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                  background: 'linear-gradient(180deg, #2563eb 0%, #172554 100%)',
+                  border: '2px solid #fde047',
+                  boxShadow: 'inset 0 1.5px 0 rgba(254, 240, 138, 0.35), 0 3px 0 #0c183e',
+                  display: 'grid',
+                  placeItems: 'center',
+                  flexShrink: 0,
+                }}
+                aria-hidden="true"
+              >
+                <FilmRewardIcon size={28} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="reward-ad-badge tabular-nums">
-                  <FilmRewardIcon size={13} /> {REWARDED_AD_OFFERS.free_ability.title} • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
+                  <SparkleMagicIcon size={12} color="#FDE047" /> Ücretsiz Günlük Ödül • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
                 </div>
-                <div className="font-display" style={{ fontSize: 16, fontWeight: 700, marginTop: 2 }}>
+                <div className="font-display" style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>
                   +1 Ücretsiz Yetenek Kazan
                 </div>
-                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 600, marginTop: 1 }}>
-                  İsteğe bağlı video ile rastgele bölüm yeteneği al
+                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  İsteğe bağlı video • Rastgele yetenek
                 </div>
               </div>
               <button
                 className="btn-game btn-gold"
-                style={{ padding: '9px 13px', fontSize: 13, flexShrink: 0 }}
+                style={{ minHeight: 44, padding: '9px 14px', fontSize: 13, flexShrink: 0 }}
                 disabled={remainingAds <= 0 || Boolean(watchingAd)}
                 onClick={() => void triggerOptInAd('free_ability')}
               >
@@ -548,7 +710,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   </div>
                   <div>
                     <div className="pack-title">{ab.name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 600, marginTop: 3, lineHeight: 1.35 }}>
+                    <div style={{ fontSize: 11, color: 'var(--ink-mid)', fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>
                       {ab.description}
                     </div>
                   </div>
@@ -570,194 +732,18 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       </div>
 
       {/* DETAILED BUNDLE CONTENT INSPECTOR MODAL */}
-      {inspectBundle && (
-        <div className="modal-backdrop" onClick={() => setInspectBundle(null)}>
-          <div className="modal-card bundle-detail-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
-              {inspectBundle.badge ? (
-                <span className="bundle-badge">{inspectBundle.badge}</span>
-              ) : (
-                <span className="font-display" style={{ fontSize: 14, color: 'var(--kc-ink-on-dark, #f8fafc)' }}>
-                  Paket İçeriği
-                </span>
-              )}
-              <button className="modal-inline-close" onClick={() => setInspectBundle(null)} aria-label="Kapat">
-                <CloseCrossIcon size={18} />
-              </button>
-            </div>
-
-            <h2 className="font-display" style={{ margin: 0, fontSize: 23 }}>
-              {inspectBundle.name}
-            </h2>
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>{inspectBundle.tagline}</p>
-
-            {/* Visual Breakdown of EVERY item inside the bundle */}
-            <div className="bundle-contents-list">
-              {/* Themes in bundle (tappable to live-try!) */}
-              {Array.from(
-                new Set((inspectBundle.contents.themes ?? []).map((tId) => getThemeById(tId).id))
-              ).map((resolvedId) => {
-                const t = getThemeById(resolvedId);
-                return (
-                  <div key={resolvedId} className="bundle-item-row">
-                    <div
-                      className="bundle-item-thumb"
-                      style={{ backgroundImage: `url('${t.imageUrl}')` }}
-                    />
-                    <div style={{ flex: 1, textAlign: 'left' }}>
-                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase' }}>
-                        Özel Tema Paketi
-                      </div>
-                      <div className="font-display" style={{ fontSize: 15 }}>
-                        {t.name}
-                      </div>
-                    </div>
-                    <button
-                      className="btn-game btn-slate"
-                      style={{ padding: '6px 12px', fontSize: 12 }}
-                      onClick={() => {
-                        setInspectBundle(null);
-                        onTryTheme(t.id);
-                      }}
-                    >
-                      <PlayArrowIcon size={12} color="#1d4ed8" /> Dene
-                    </button>
-                  </div>
-                );
-              })}
-
-              {/* Block Skins in bundle */}
-              {inspectBundle.contents.skins?.map((sId) => {
-                const s = getBlockSkinById(sId);
-                return (
-                  <div key={sId} className="bundle-item-row">
-                    <div
-                      className="bundle-item-thumb"
-                      style={{
-                        display: 'grid',
-                        placeItems: 'center',
-                        background: 'radial-gradient(circle at 50% 45%, #24469c 0%, #12204a 100%)',
-                        borderColor: '#60a5fa',
-                      }}
-                    >
-                      <PieceMini piece={SAMPLE_PIECES[1]} skin={s} cellSize={14} />
-                    </div>
-                    <div style={{ flex: 1, textAlign: 'left' }}>
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
-                        Özel Blok Seti
-                      </div>
-                      <div className="font-display" style={{ fontSize: 15 }}>
-                        {s.name}
-                      </div>
-                    </div>
-                    <button
-                      className="btn-game btn-slate"
-                      style={{ padding: '6px 12px', fontSize: 12 }}
-                      onClick={() => {
-                        setInspectBundle(null);
-                        setPreviewSkin(s);
-                      }}
-                    >
-                      <EyePreviewIcon size={13} /> Gör
-                    </button>
-                  </div>
-                );
-              })}
-
-              {/* Abilities in bundle */}
-              {inspectBundle.contents.abilities && (
-                <div className="bundle-item-row">
-                  <div
-                    className="bundle-item-thumb"
-                    style={{
-                      display: 'grid',
-                      placeItems: 'center',
-                      background: 'linear-gradient(180deg, #bfdbfe 0%, #93c5fd 100%)',
-                      borderColor: '#3b82f6',
-                    }}
-                  >
-                    <SparkleMagicIcon size={22} color="#fbbf24" />
-                  </div>
-                  <div style={{ flex: 1, textAlign: 'left' }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#15803d', textTransform: 'uppercase' }}>
-                      Bölüm Yetenekleri
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, marginTop: 3, flexWrap: 'wrap' }}>
-                      {(Object.entries(inspectBundle.contents.abilities) as Array<[AbilityType, number]>).map(
-                        ([abId, qty]) => (
-                          <span
-                            key={abId}
-                            className="tabular-nums"
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 3,
-                              fontSize: 12,
-                              fontWeight: 800,
-                              color: 'var(--ink-dark)',
-                            }}
-                          >
-                            <AbilityIconArt type={abId} size={16} /> ×{qty}
-                          </span>
-                        )
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Trophies in bundle */}
-              {inspectBundle.contents.trophies && (
-                <div className="bundle-item-row">
-                  <div
-                    className="bundle-item-thumb"
-                    style={{
-                      display: 'grid',
-                      placeItems: 'center',
-                      background: 'linear-gradient(180deg, #fef08a 0%, #f59e0b 100%)',
-                      borderColor: '#d97706',
-                    }}
-                  >
-                    <TrophyArt size={26} />
-                  </div>
-                  <div style={{ flex: 1, textAlign: 'left' }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
-                      Bonus Kupa
-                    </div>
-                    <div className="font-display tabular-nums" style={{ fontSize: 17, color: '#b45309' }}>
-                      +{inspectBundle.contents.trophies.toLocaleString('tr-TR')} Kupa
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Purchase CTA */}
-            {inspectBundle.oneTimeOnly && profile.purchasedBundles.includes(inspectBundle.id) ? (
-              <button className="btn-game btn-green" style={{ width: '100%' }} onClick={() => setInspectBundle(null)}>
-                <CheckTickIcon size={18} color="#f8fafc" /> Bu Pakete Zaten Sahipsin
-              </button>
-            ) : (
-              <button
-                className="btn-game btn-green tabular-nums"
-                style={{ width: '100%' }}
-                disabled={billingBusy}
-                onClick={async () => {
-                  const chosen = inspectBundle;
-                  setInspectBundle(null);
-                  await onPurchaseBundle(chosen);
-                }}
-              >
-                <ShopBagGameIcon size={18} />
-                {billingBusy ? 'İşleniyor...' : `Satın Al • ${billing.getDisplayPrice(inspectBundle)}`}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <BundleInspectorModal
+        bundle={inspectBundle}
+        profile={profile}
+        billingBusy={Boolean(billingBusy)}
+        onClose={() => setInspectBundle(null)}
+        onPurchaseBundle={onPurchaseBundle}
+        onTryTheme={onTryTheme}
+        onPreviewSkin={setPreviewSkin}
+      />
 
       {/* FULL INTERACTIVE THEME PACK PREVIEW MODAL (with Live Test-Drive!) */}
-      {previewTheme && (
+      {previewTheme && createPortal(
         <div className="modal-backdrop" onClick={() => setPreviewTheme(null)}>
           <div
             className="preview-modal-card"
@@ -773,7 +759,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#fde047' }}>
                   {previewTheme.exclusiveReward ? 'Özel Şampiyon Ödülü' : 'Tema Paketi Önizleme'}
                 </div>
-                <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26 }}>
+                <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 700 }}>
                   {previewTheme.name}
                 </h2>
               </div>
@@ -790,7 +776,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 ))}
               </div>
 
-              <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', textAlign: 'center', lineHeight: 1.4 }}>
+              <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', fontWeight: 700, textAlign: 'center', lineHeight: 1.4 }}>
                 {previewTheme.description}
               </p>
 
@@ -843,11 +829,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* FULL BLOCK SKIN PREVIEW MODAL */}
-      {previewSkin && (
+      {previewSkin && createPortal(
         <div className="modal-backdrop" onClick={() => setPreviewSkin(null)}>
           <div
             className="preview-modal-card"
@@ -863,7 +850,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#fde047' }}>
                   Blok Seti Önizleme
                 </div>
-                <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26 }}>
+                <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 700 }}>
                   {previewSkin.name}
                 </h2>
               </div>
@@ -872,9 +859,20 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 <ThemePreviewBoard theme={activeTheme} skin={previewSkin} size={220} />
               </div>
 
-              <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', textAlign: 'center', lineHeight: 1.4 }}>
+              <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', fontWeight: 700, textAlign: 'center', lineHeight: 1.4 }}>
                 {previewSkin.description}
               </p>
+
+              <button
+                type="button"
+                className="btn-game btn-slate"
+                style={{ width: '100%', minHeight: 44, fontSize: 13 }}
+                onClick={() => {
+                  sound.playPlace(previewSkin.id);
+                }}
+              >
+                <SoundOnIcon size={16} /> Sesi Dene ({SKIN_PLACEMENT_SFX[previewSkin.id].label})
+              </button>
 
               {profile.activeBlockSkin === previewSkin.id ? (
                 <button className="btn-game btn-green" style={{ width: '100%' }} onClick={() => setPreviewSkin(null)}>
@@ -909,7 +907,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

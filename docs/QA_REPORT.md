@@ -125,3 +125,17 @@ Tur 1 denetiminde `<8/10` puanla sorumlu ajanlara iade edilen tüm dokunma hedef
 2. **`ShopScreen` Paketler (`GameIcons.tsx` `BundlePackArtwork`):** Temalar sekmesindeki `.jpg` kartların yanında sandık/kese vektörleri hafifçe daha yalın kalmaktadır; puan `8/10` olduğundan yayın engeli değildir.
 
 **Nihai Denetim Kararı:** Tüm 9 ekran/modül **`8–9 / 10`** puan ile geçmiştir. KuboClash üretim & yayın adayı kalite kapısı **ONAYLANDI**.
+
+---
+
+## 6. Tur 3 — Artışlı Kalite & Regresyon Denetimi (2026-12-03)
+
+- **Denetlenen 16 Dosya:** `src/ui/RewardRevealModal.tsx`, `src/ui/KuboPassModal.tsx`, `src/ui/App.tsx`, `src/styles.css`, `src/systems/storeBundles.ts`, `server/index.ts`, `src/ui/ProfileModal.tsx`, `src/ui/ShopScreen.tsx`, `src/ui/VsLobbyScreen.tsx`, `src/ui/RankRoadmapModal.tsx`, `src/ui/RoomWaitingModal.tsx`, `src/ui/HomeScreen.tsx`, `src/ui/ClubModal.tsx`, `src/ui/DailyHubModal.tsx`, `src/ui/LeaderboardScreen.tsx`, `src/ui/PlayArena.tsx`.
+- **Statik Denetim Sonuçları:**
+  1. `#000000` / `rgba(0,0,0`: **PASS** (`0` eşleşme).
+  2. `backdrop-filter` / yasaklı neon (`#a855f7`, `#e879f9`, `#f472b6`): **PASS** (`0` eşleşme).
+  3. `lucide-react` importları: **PASS** (`0` eşleşme).
+  4. `Fredoka` ağırlık disiplini (`500`/`600`/`700`, `800`/`900` yok): **PASS** (`styles.css` ve TSX içinde `Fredoka` + `800/900` çakışması `0`; `.combo-mult-tag`, `.level-moves-chip`, `.price-strike` `styles.css:5703-5708` üzerinde açıkça `Nunito` 800 kullanır).
+  5. `prefers-reduced-motion: reduce`: **PASS** (`styles.css:5760-5792` içinde `.tab-stage`, `.trophy-pill.is-bumping`, `.toast-banner`, `.reward-reveal-rays`, `.reward-reveal-ring`, `.reward-spark`, `.reward-reveal-hero-icon`, `.reward-reveal-chip`, `.adventure-map-panel`, `.adventure-win-star-item`, `.modal-backdrop`, `.modal-card` kapsanmıştır).
+  6. Dokunma hedefleri `>=44px` & `tabular-nums`: **PASS** (`.btn-game:277`, `.vault-close-btn:828`, `.pass-pedestal:1061`, `.weekly-ribbon:698`, `.mini-link-btn:3218`, `.shop-filter-pill:2300`, `.vs-emote-btn:4831`, `.room-minimize-btn:3401`, `.room-close-mini:3168`, `.tab-btn:2245` tamamı `>=44px`; dinamik sayaçlar `tabular-nums` ile sarılı).
+- **Test & Build Doğrulaması:** `pnpm.cmd test` (**12 test dosyası / 40 test geçti**), `pnpm.cmd run build` (`tsc -b && vite build` — **0 hata**, `index` `418.49 kB`, `react-vendor` `223.22 kB`, `capacitor-vendor` `12.33 kB`, CSS `123.17 kB`).

@@ -10,7 +10,13 @@ import {
 } from '../rewardedAds';
 import { THEME_VFX_PROFILES } from '../../design/tokens';
 import { SKIN_PLACEMENT_SFX } from '../../render/audio';
-import { TL_STORE_BUNDLES } from '../storeBundles';
+import {
+  getBundleSavingsPct,
+  getBundleSavingsTRY,
+  getDailyFlashDealBundle,
+  KUBO_PASS_GOLD_BUNDLE,
+  TL_STORE_BUNDLES,
+} from '../storeBundles';
 import { BLOCK_SKINS, GAME_THEMES } from '../themes';
 
 class MemoryStorage implements Storage {
@@ -44,11 +50,21 @@ describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
   });
 
   it('assigns unique Google Play Product IDs to every store bundle', () => {
-    const skus = TL_STORE_BUNDLES.map((b) => b.playProductId);
-    expect(new Set(skus).size).toBe(TL_STORE_BUNDLES.length);
+    const allBundles = [...TL_STORE_BUNDLES, KUBO_PASS_GOLD_BUNDLE];
+    const skus = allBundles.map((b) => b.playProductId);
+    expect(new Set(skus).size).toBe(allBundles.length);
     for (const sku of skus) {
       expect(sku.startsWith('com.kuboclash.')).toBe(true);
     }
+    expect(KUBO_PASS_GOLD_BUNDLE.playProductId).toBe('com.kuboclash.pass_gold');
+    expect(KUBO_PASS_GOLD_BUNDLE.priceTRY).toBe(69.99);
+    expect(KUBO_PASS_GOLD_BUNDLE.contents.trophies).toBe(50);
+
+    const starter = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_starter_champ')!;
+    expect(getDailyFlashDealBundle([]).id).toBe('bundle_starter_champ');
+    expect(getDailyFlashDealBundle(['bundle_starter_champ']).id).not.toBe('bundle_starter_champ');
+    expect(getBundleSavingsPct(starter)).toBe(50);
+    expect(getBundleSavingsTRY(starter)).toBe(40);
   });
 
   it('completes sandbox bundle purchase, persists receipt, and restores one-time packs', async () => {

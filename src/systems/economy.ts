@@ -1,6 +1,24 @@
 import { calculateSeasonSoftResetMmr, getLeagueForRating } from '../engine/scoring';
 import { AbilityType, LeagueTier } from '../engine/types';
-import { createInitialDailyState, DailyProgressState, syncDailyState } from './dailyQuests';
+import {
+  createInitialDailyState,
+  DailyProgressState,
+  syncDailyState,
+} from './dailyQuests';
+import { ClubState, syncClubState } from './clubSystem';
+import {
+  createInitialLiveEventState,
+  LiveEventProgressState,
+  syncLiveEventState,
+} from './liveEvents';
+import {
+  createInitialTournamentState,
+  DailyTournamentState,
+  syncDailyTournamentState,
+} from './dailyTournament';
+import { createInitialKuboPassState, KuboPassState, syncKuboPassState } from './kuboPass';
+import { LuckyWheelState } from './luckyWheel';
+import { PiggyBankState } from './piggyBank';
 import { BlockSkinStyle, normalizeThemeId } from './themes';
 
 export interface AbilityCatalogItem {
@@ -93,6 +111,13 @@ export interface PlayerProfile {
   adventureStars?: Record<number, number>;
   claimedStarChests?: number[];
   dailyState?: DailyProgressState;
+  dailyTournament?: DailyTournamentState;
+  kuboPass?: KuboPassState;
+  piggyBank?: PiggyBankState;
+  luckyWheel?: LuckyWheelState;
+  club?: ClubState | null;
+  claimedClubChestPeriods?: string[];
+  liveEventState?: LiveEventProgressState;
   tutorialCompleted?: boolean;
   unlockedAchievements: string[];
   featuredAchievements: string[];
@@ -257,6 +282,11 @@ export function createDefaultProfile(): PlayerProfile {
     adventureStars: {},
     claimedStarChests: [],
     dailyState: createInitialDailyState(),
+    dailyTournament: createInitialTournamentState(),
+    kuboPass: createInitialKuboPassState(),
+    club: null,
+    claimedClubChestPeriods: [],
+    liveEventState: createInitialLiveEventState(),
     tutorialCompleted: false,
     unlockedAchievements: [],
     featuredAchievements: [],
@@ -377,6 +407,21 @@ export function loadProfile(): {
       adventureStars: parsed.adventureStars && typeof parsed.adventureStars === 'object' ? parsed.adventureStars : {},
       claimedStarChests: Array.isArray(parsed.claimedStarChests) ? parsed.claimedStarChests : [],
       dailyState: syncDailyState(parsed.dailyState),
+      dailyTournament: syncDailyTournamentState({
+        ...defaults,
+        ...parsed,
+        id: needsUniqueId ? defaults.id : parsed.id!,
+      }),
+      kuboPass: syncKuboPassState(parsed.kuboPass, currentVsSeason),
+      club: syncClubState(parsed.club, {
+        ...defaults,
+        ...parsed,
+        id: needsUniqueId ? defaults.id : parsed.id!,
+      }),
+      claimedClubChestPeriods: Array.isArray(parsed.claimedClubChestPeriods)
+        ? parsed.claimedClubChestPeriods
+        : [],
+      liveEventState: syncLiveEventState(parsed.liveEventState),
       tutorialCompleted: Boolean(
         parsed.tutorialCompleted ?? ((parsed.bestClassicScore ?? 0) > 0 || (parsed.vsWins ?? 0) > 0)
       ),
