@@ -488,6 +488,10 @@ const MainGameApp: React.FC = () => {
       window.dispatchEvent(new CustomEvent('kuboclash:hardware-back'));
       return;
     }
+    const localBackEvent = new CustomEvent('kuboclash:close-local-modal', { cancelable: true });
+    if (!window.dispatchEvent(localBackEvent)) {
+      return;
+    }
     if (screen !== 'home') {
       setScreen('home');
       return;
@@ -1020,16 +1024,16 @@ const MainGameApp: React.FC = () => {
     return { wedge: spun.wedge, wedgeIndex: spun.wedgeIndex };
   };
 
-  const handlePurchaseBundle = async (bundle: StoreBundle) => {
-    if (billingBusy) return;
-    if (bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id)) return;
+  const handlePurchaseBundle = async (bundle: StoreBundle): Promise<boolean> => {
+    if (billingBusy) return false;
+    if (bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id)) return false;
     const isFirstPurchase = profile.purchasedBundles.length === 0;
     setBillingBusy(true);
     try {
       const result = await billing.purchaseBundle(bundle, profile.id);
       if (result.status !== 'purchased') {
         showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
-        return;
+        return false;
       }
       sound.playNewRecord();
       void haptics.heavy();
@@ -1074,6 +1078,10 @@ const MainGameApp: React.FC = () => {
             : 'Test Mağazası paketin hesabına tanımlandı!',
         items: revealItems.length > 0 ? revealItems : [{ kind: 'trophies', label: bundle.name }],
       });
+      return true;
+    } catch {
+      showToast('Satın alma sırasında bir hata oluştu.');
+      return false;
     } finally {
       setBillingBusy(false);
     }
@@ -1246,8 +1254,69 @@ const MainGameApp: React.FC = () => {
     setInvitedFriendIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
   };
 
+  // Desktop mouse drag-to-scroll & backdrop wheel forwarding for .screen-stage
+  const mouseScrollRef = useRef<{
+    active: boolean;
+    startY: number;
+    startScrollTop: number;
+    moved: boolean;
+  }>({ active: false, startY: 0, startScrollTop: 0, moved: false });
+  const suppressClickAfterDragRef = useRef(false);
+
+  const handleStageMouseDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const stage = screenStageRef.current;
+    if (!stage) return;
+    mouseScrollRef.current = {
+      active: true,
+      startY: e.clientY,
+      startScrollTop: stage.scrollTop,
+      moved: false,
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (!mouseScrollRef.current.active) return;
+      const dy = ev.clientY - mouseScrollRef.current.startY;
+      if (!mouseScrollRef.current.moved && Math.abs(dy) > 6) {
+        mouseScrollRef.current.moved = true;
+      }
+      if (mouseScrollRef.current.moved && screenStageRef.current) {
+        screenStageRef.current.scrollTop = mouseScrollRef.current.startScrollTop - dy;
+      }
+    };
+
+    const onUp = () => {
+      if (mouseScrollRef.current.moved) {
+        suppressClickAfterDragRef.current = true;
+        window.setTimeout(() => {
+          suppressClickAfterDragRef.current = false;
+        }, 60);
+      }
+      mouseScrollRef.current.active = false;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const handleBackdropWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (isInGame) return;
+    if (document.querySelector('.modal-backdrop')) return;
+    const stage = screenStageRef.current;
+    if (!stage) return;
+    if (!stage.contains(e.target as Node)) {
+      stage.scrollTop += e.deltaY;
+    }
+  };
+
   return (
-    <div className="app-backdrop">
+    <div className="app-backdrop" onWheel={handleBackdropWheel}>
       <div className={`phone-shell ${isInGame ? 'in-game' : ''}`}>
         {isInGame && (
           <div className={`ambient-layer ${theme.ambientEffect}`} aria-hidden="true">
@@ -1424,7 +1493,18 @@ const MainGameApp: React.FC = () => {
           )}
 
           {!isInGame && (
-            <div ref={screenStageRef} key={screen} className={`screen-stage ${screenTransitionClass}`}>
+            <div
+              ref={screenStageRef}
+              key={screen}
+              className={`screen-stage ${screenTransitionClass}`}
+              onPointerDownCapture={handleStageMouseDown}
+              onClickCapture={(e) => {
+                if (suppressClickAfterDragRef.current) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+            >
               {screen === 'home' && (
                 <HomeScreen
                   profile={profile}
@@ -1432,15 +1512,6 @@ const MainGameApp: React.FC = () => {
                     sound.playClick();
                     setActiveLiveEvent(null);
                     setScreen('classic');
-                  }}
-                  onStartVs={() => {
-                    sound.playClick();
-                    setScreen('vs_lobby');
-                  }}
-                  onStartLevel={(lvlId) => {
-                    sound.playClick();
-                    setAdventureLevelId(lvlId);
-                    setScreen('adventure');
                   }}
                   onOpenLeaderboard={() => setScreen('leaderboard')}
                   onOpenRankRoadmap={() => {
@@ -1481,7 +1552,6 @@ const MainGameApp: React.FC = () => {
                     sound.playClick();
                     setWheelModalOpen(true);
                   }}
-                  onClaimStarChest={handleClaimStarChest}
                 />
               )}
 
@@ -1554,15 +1624,8 @@ const MainGameApp: React.FC = () => {
                   onBuyOrEquipTheme={handleBuyOrEquipTheme}
                   onBuyOrEquipSkin={handleBuyOrEquipSkin}
                   onBuyAbility={handleBuyAbility}
-                  onPurchaseBundle={handlePurchaseBundle}
-                  onPurchasePassGoldIap={handlePurchaseKuboPassGoldIap}
-                  onOpenKuboPass={() => {
-                    sound.playClick();
-                    setKuboPassModalOpen(true);
-                  }}
-                  onOpenPiggyBank={() => {
-                    sound.playClick();
-                    setPiggyModalOpen(true);
+                  onPurchaseBundle={async (bundle) => {
+                    await handlePurchaseBundle(bundle);
                   }}
                   onRestorePurchases={handleRestorePurchases}
                   onClaimRewardedAd={handleClaimRewardedAd}
@@ -1642,11 +1705,10 @@ const MainGameApp: React.FC = () => {
                   }
                   return outcome.granted;
                 }}
-                onQuickBuyAbilityPack={async () => {
+                onQuickBuyAbilityPack={async (): Promise<boolean> => {
                   const pack = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_ability_boost');
-                  if (pack) {
-                    await handlePurchaseBundle(pack);
-                  }
+                  if (!pack) return false;
+                  return handlePurchaseBundle(pack);
                 }}
                 billingBusy={billingBusy}
                 onClassicFinish={handleClassicFinish}
@@ -1813,7 +1875,9 @@ const MainGameApp: React.FC = () => {
           profile={profile}
           billingBusy={billingBusy}
           onClose={() => setHomeFlashBundle(null)}
-          onPurchaseBundle={handlePurchaseBundle}
+          onPurchaseBundle={async (bundle) => {
+            await handlePurchaseBundle(bundle);
+          }}
         />
 
         {profileModalOpen && (

@@ -13,7 +13,14 @@
   padding-bottom: 0;
 }
 
-.phone-shell:not(.in-game) > .screen-stage {
+.phone-shell:not(.in-game) > .shell-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-shell:not(.in-game) .screen-stage {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -24,11 +31,11 @@
   scrollbar-color: rgba(147, 173, 216, 0.45) transparent;
 }
 
-.phone-shell:not(.in-game) > .screen-stage::-webkit-scrollbar {
+.phone-shell:not(.in-game) .screen-stage::-webkit-scrollbar {
   width: 4px;
 }
 
-.phone-shell:not(.in-game) > .screen-stage::-webkit-scrollbar-thumb {
+.phone-shell:not(.in-game) .screen-stage::-webkit-scrollbar-thumb {
   background: rgba(147, 173, 216, 0.45);
   border-radius: 999px;
 }
@@ -76,7 +83,7 @@
 
 /* Lock background scroll whenever any modal is open (including screen-local modals) */
 body:has(.modal-backdrop),
-.phone-shell:has(.modal-backdrop) > .screen-stage {
+.phone-shell:has(.modal-backdrop) .screen-stage {
   overflow: hidden !important;
   touch-action: none;
 }
@@ -246,7 +253,7 @@ select,
   z-index: 0;
 }
 
-.theme-pack-art > :not(.theme-pack-img):not(.pack-badge):not(.pack-preview-hint) {
+.theme-pack-art > :not(.theme-pack-img):not(.pack-badge):not(.pack-preview-hint):not(.shop-locked-chain-overlay) {
   position: relative;
   z-index: 2;
 }
@@ -1405,4 +1412,351 @@ select,
 .home-stat-label {
   color: #dbeafe;
   font-weight: 800;
+}
+
+/* ==========================================
+   11. SHOP 3D STOREFRONT REDESIGN
+   ========================================== */
+.shop-hero-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #1e3a8a 0%, #111e42 100%);
+  border: 2px solid rgba(96, 165, 250, 0.5);
+  box-shadow:
+    inset 0 2px 0 rgba(191, 219, 254, 0.28),
+    0 5px 0 #09102a,
+    0 10px 18px rgba(9, 16, 42, 0.34);
+}
+
+.shop-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.shop-hero-emblem-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  border: 2px solid #93c5fd;
+  box-shadow:
+    0 3px 0 #0c183e,
+    inset 0 2px 0 rgba(255, 255, 255, 0.38);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.shop-hero-title {
+  font-family: 'Baloo 2', 'Nunito', sans-serif;
+  font-size: clamp(15px, 4.1vw, 17.5px);
+  font-weight: 700;
+  line-height: 1.12;
+  color: #f8fafc;
+  text-shadow: 0 2px 0 #09102a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-hero-sub {
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #bae6fd;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 5px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  font-family: 'Baloo 2', 'Nunito', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fef9c3;
+  background: linear-gradient(180deg, #1d4ed8 0%, #0f172a 100%);
+  border: 1.5px solid #fde047;
+  box-shadow:
+    inset 0 1.5px 0 rgba(254, 249, 195, 0.3),
+    0 2px 0 #09102a;
+  white-space: nowrap;
+}
+
+/* 4-Tab Bar: icon + single-line label, zero overflow at 360px */
+.shop-tab-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  min-height: 44px;
+  min-width: 0;
+  font-size: clamp(10.5px, 2.8vw, 12px);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.shop-tab-btn > svg,
+.shop-tab-btn > img {
+  flex-shrink: 0;
+}
+
+.shop-tab-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Locked Card Crossed Chains + 3D Padlock Overlay */
+.shop-locked-chain-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle, rgba(9, 16, 42, 0.45) 0%, rgba(9, 16, 42, 0.72) 100%);
+}
+
+.shop-chain-band {
+  position: absolute;
+  top: 50%;
+  left: -18%;
+  width: 136%;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  opacity: 0.9;
+  filter: drop-shadow(0 2px 2px rgba(9, 16, 42, 0.65));
+}
+
+.shop-chain-band.diag-a {
+  transform: translateY(-50%) rotate(-20deg);
+}
+
+.shop-chain-band.diag-b {
+  transform: translateY(-50%) rotate(20deg);
+}
+
+.shop-chain-band svg {
+  width: 100%;
+  height: 16px;
+  display: block;
+}
+
+.shop-lock-medallion {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 8px;
+}
+
+.shop-lock-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1e3a8a 0%, #09102a 100%);
+  border: 1.5px solid #facc15;
+  color: #fef08a;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 #09102a;
+}
+
+.skin-sfx-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  bottom: auto;
+  left: auto;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(147, 197, 253, 0.55);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+  max-width: calc(100% - 58px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Keep badges & preview pills above locked chain overlay without overlap */
+.theme-pack-art .pack-badge,
+.skin-pack-stage .pack-badge {
+  z-index: 3;
+}
+
+.theme-pack-art .pack-preview-hint,
+.skin-pack-stage .pack-preview-hint {
+  z-index: 3;
+}
+
+/* 3D Storefront Pack Cards */
+.theme-pack-card {
+  border-radius: 18px;
+  border: 2.5px solid #93c5fd;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 5px 0 #1e40af,
+    0 10px 20px rgba(9, 16, 42, 0.28);
+}
+
+.theme-pack-card:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 2px 0 #1e40af,
+    0 5px 12px rgba(9, 16, 42, 0.26);
+}
+
+.theme-pack-card.equipped {
+  border-color: #22c55e;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 5px 0 #15803d,
+    0 0 0 2px rgba(74, 222, 128, 0.3),
+    0 10px 20px rgba(9, 16, 42, 0.3);
+}
+
+.theme-pack-card.equipped:active {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 2px 0 #15803d,
+    0 5px 12px rgba(9, 16, 42, 0.26);
+}
+
+.theme-pack-card.exclusive-gold {
+  border-color: #facc15;
+  box-shadow:
+    inset 0 2px 0 rgba(254, 249, 195, 0.85),
+    0 5px 0 #b45309,
+    0 10px 22px rgba(9, 16, 42, 0.34);
+}
+
+.theme-pack-card.exclusive-gold:active {
+  box-shadow:
+    inset 0 2px 0 rgba(254, 249, 195, 0.65),
+    0 2px 0 #b45309,
+    0 5px 12px rgba(9, 16, 42, 0.28);
+}
+
+/* 3D Ability Cards */
+.ability-card-3d {
+  border-radius: 18px;
+  padding: 12px 10px;
+  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+  border: 2.5px solid #93c5fd;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 5px 0 #1e40af,
+    0 10px 20px rgba(9, 16, 42, 0.26);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  color: #111e42;
+}
+
+.ability-emblem-box {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #1e3a8a 0%, #111e42 100%);
+  border: 2px solid #60a5fa;
+  box-shadow:
+    inset 0 2px 0 rgba(191, 219, 254, 0.28),
+    0 4px 0 #09102a;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ability-stock-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: 'Baloo 2', 'Nunito', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  background: linear-gradient(180deg, #1e3a8a 0%, #0f172a 100%);
+  border: 1.5px solid #60a5fa;
+  box-shadow: 0 2px 0 #09102a;
+}
+
+.ability-card-3d .btn-game {
+  min-height: 44px;
+}
+
+/* 360x640 & 390x844 Storefront Spacing & Bottom Nav Clearance */
+.screen-body:has(.shop-hero-header),
+.screen-body:has(.shop-tab-btn) {
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 375px), (max-height: 680px) {
+  .shop-hero-header {
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 16px;
+  }
+
+  .shop-hero-emblem-box {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .shop-tab-btn {
+    font-size: 10.5px;
+    gap: 3px;
+    padding: 6px 3px;
+  }
+
+  .ability-card-3d {
+    padding: 10px 8px;
+    gap: 6px;
+  }
+
+  .ability-emblem-box {
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+  }
 }

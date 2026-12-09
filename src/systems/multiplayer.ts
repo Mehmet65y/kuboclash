@@ -110,9 +110,15 @@ function getWsUrl(): string {
 }
 
 class MultiplayerClient {
+  private static readonly MAX_RECONNECT_ATTEMPTS = 10;
+  private static readonly BASE_RECONNECT_MS = 1000;
+  private static readonly MAX_RECONNECT_MS = 15_000;
+
   private ws: WebSocket | null = null;
   private listeners = new Set<Listener>();
   private reconnectTimer: number | null = null;
+  private reconnectAttempts = 0;
+  private manualDisconnect = false;
   private lastProfile: PlayerProfile | null = null;
 
   public connected = false;
@@ -125,12 +131,48 @@ class MultiplayerClient {
 
   private emit(ev: MultiplayerEvent) {
     for (const fn of this.listeners) {
-      fn(ev);
+      try {
+        fn(ev);
+      } catch {
+        // Isolate subscriber errors so other listeners continue to receive events
+      }
     }
   }
 
   public connect(profile: PlayerProfile) {
     this.lastProfile = profile;
+    this.manualDisconnect = false;
+    this.reconnectAttempts = 0;
+    this.connectInternal(profile);
+  }
+
+  public disconnect() {
+    this.manualDisconnect = true;
+    this.reconnectAttempts = 0;
+    if (typeof window !== 'undefined' && this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onclose = null;
+      ws.onerror = null;
+      try {
+        ws.close();
+      } catch {
+        // Ignore close errors
+      }
+    }
+    if (this.connected) {
+      this.connected = false;
+      this.emit({ type: 'connection', connected: false });
+    }
+  }
+
+  private connectInternal(profile: PlayerProfile) {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
 
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
@@ -144,6 +186,7 @@ class MultiplayerClient {
       this.ws = ws;
 
       ws.onopen = () => {
+        this.reconnectAttempts = 0;
         this.connected = true;
         this.emit({ type: 'connection', connected: true });
         if (this.lastProfile) {
@@ -176,13 +219,26 @@ class MultiplayerClient {
   }
 
   private scheduleReconnect() {
-    if (typeof window === 'undefined' || this.reconnectTimer !== null) return;
+    if (
+      typeof window === 'undefined' ||
+      this.manualDisconnect ||
+      this.reconnectTimer !== null ||
+      !this.lastProfile ||
+      this.reconnectAttempts >= MultiplayerClient.MAX_RECONNECT_ATTEMPTS
+    ) {
+      return;
+    }
+    const delay = Math.min(
+      MultiplayerClient.MAX_RECONNECT_MS,
+      MultiplayerClient.BASE_RECONNECT_MS * 2 ** this.reconnectAttempts
+    );
+    this.reconnectAttempts += 1;
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.lastProfile) {
-        this.connect(this.lastProfile);
+      if (!this.manualDisconnect && this.lastProfile) {
+        this.connectInternal(this.lastProfile);
       }
-    }, 2000);
+    }, delay);
   }
 
   private handleIncoming(data: Record<string, unknown>) {

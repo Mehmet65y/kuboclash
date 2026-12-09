@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getLeagueForRating } from '../engine/scoring';
 import { sound } from '../render/audio';
 import {
@@ -42,7 +42,18 @@ export const ClubModal: React.FC<ClubModalProps> = ({
   const [clubNameInput, setClubNameInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [browseTab, setBrowseTab] = useState<'join' | 'create'>('join');
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const club = syncClubState(profile.club, profile);
+
+  useEffect(() => {
+    if (!confirmLeave) return;
+    const id = window.setTimeout(() => setConfirmLeave(false), 4000);
+    return () => clearTimeout(id);
+  }, [confirmLeave]);
+
+  useEffect(() => {
+    setConfirmLeave(false);
+  }, [club?.id]);
   const totalLines = getClubTotalLines(club);
   const chestReady = isClubChestReady(club);
   const pct = club ? Math.min(100, Math.round((totalLines / club.weeklyTargetLines) * 100)) : 0;
@@ -218,6 +229,13 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                       window.setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 180);
                     }}
                     onChange={(e) => setClubNameInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && clubNameInput.trim().length >= 3) {
+                        sound.playClick();
+                        onCreateClub(clubNameInput);
+                        setClubNameInput('');
+                      }
+                    }}
                   />
                 </div>
                 <GameButton
@@ -293,7 +311,7 @@ export const ClubModal: React.FC<ClubModalProps> = ({
 
             {/* Club Roster */}
             <div className="club-roster-head">
-              <span>ÜYELER ({club.members.length}/20)</span>
+              <span className="tabular-nums">ÜYELER ({club.members.length}/20)</span>
               <span>HAFTALIK KATKI</span>
             </div>
             <div className="club-roster-scroll">
@@ -337,10 +355,15 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                 style={{ padding: '7px 13px', fontSize: 12 }}
                 onClick={() => {
                   sound.playClick();
+                  if (!confirmLeave) {
+                    setConfirmLeave(true);
+                    return;
+                  }
+                  setConfirmLeave(false);
                   onLeaveClub();
                 }}
               >
-                Kulüpten Ayrıl
+                {confirmLeave ? 'Emin misin? Tekrar dokun' : 'Kulüpten Ayrıl'}
               </GameButton>
             </div>
           </>

@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
 import { getCrownById } from '../systems/achievements';
@@ -152,6 +153,22 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
     }, 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    const onCloseLocalModal = (e: Event) => {
+      if (previewImperial) {
+        e.preventDefault();
+        setPreviewImperial(false);
+        return;
+      }
+      if (selectedPlayer) {
+        e.preventDefault();
+        setSelectedPlayer(null);
+      }
+    };
+    window.addEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+    return () => window.removeEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+  }, [previewImperial, selectedPlayer]);
 
   const imperialTheme = getThemeById('golden-empire');
   const activeSkin = getBlockSkinById(profile.activeBlockSkin);
@@ -774,7 +791,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       </div>
 
       {/* PUBLIC LEADERBOARD PLAYER PROFILE MODAL */}
-      {selectedPlayer && resolvedSelectedSummary && (
+      {selectedPlayer && resolvedSelectedSummary && createPortal(
         <div className="modal-backdrop" onClick={() => setSelectedPlayer(null)}>
           <div className="modal-card profile-sheet" onClick={(e) => e.stopPropagation()}>
             <StudioModalHeader title="Oyuncu Profili" onClose={() => setSelectedPlayer(null)} />
@@ -926,11 +943,12 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* EXCLUSIVE WEEKLY #1 THEME PREVIEW MODAL */}
-      {previewImperial && (
+      {previewImperial && createPortal(
         <div className="modal-backdrop" onClick={() => setPreviewImperial(false)}>
           <div
             className="preview-modal-card"
@@ -971,7 +989,8 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

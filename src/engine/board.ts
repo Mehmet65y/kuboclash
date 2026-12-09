@@ -90,6 +90,21 @@ export function placePieceAndResolve(
   col: number,
   rng?: SeededRng
 ): ResolveResult {
+  if (!canPlacePiece(grid, piece, row, col)) {
+    return {
+      nextGrid: cloneGrid(grid),
+      placedCells: 0,
+      clearedRows: [],
+      clearedCols: [],
+      clearedCoords: [],
+      bombExplosions: [],
+      prismChains: [],
+      iceBroken: 0,
+      goldCubesCleared: 0,
+      allClear: false,
+    };
+  }
+
   const next = cloneGrid(grid);
 
   for (const cell of piece.cells) {

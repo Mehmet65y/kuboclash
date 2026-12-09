@@ -92,7 +92,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
         <div className="tab-bar" style={{ width: '100%' }}>
           <button
             type="button"
-            className={`tab-btn ${tab === 'quests' ? 'active' : ''}`}
+            className={`tab-btn tabular-nums ${tab === 'quests' ? 'active' : ''}`}
             onClick={() => {
               sound.playClick();
               setTab('quests');
@@ -277,7 +277,7 @@ export const DailyHubModal: React.FC<DailyHubModalProps> = ({
               <div className="daily-streak-header-strip">
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <FlameStreakIcon size={18} color="#F97316" />
-                  <span className="font-display" style={{ fontSize: 15, fontWeight: 700 }}>
+                  <span className="font-display tabular-nums" style={{ fontSize: 15, fontWeight: 700 }}>
                     Aktif Giriş Serisi: {daily.loginStreak}/7 Gün
                   </span>
                 </div>

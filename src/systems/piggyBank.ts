@@ -40,11 +40,13 @@ export function syncPiggyBankState(
   state: PiggyBankState | undefined
 ): PiggyBankState {
   if (!state) return createInitialPiggyBankState();
+  const rawStored = Number.isFinite(state.storedTrophies) ? state.storedTrophies : 0;
+  const rawBroken = Number.isFinite(state.brokenCount) ? state.brokenCount : 0;
   return {
-    storedTrophies: Math.max(0, Math.min(PIGGY_BANK_CAPACITY, state.storedTrophies)),
+    storedTrophies: Math.max(0, Math.min(PIGGY_BANK_CAPACITY, rawStored)),
     capacity: PIGGY_BANK_CAPACITY,
-    brokenCount: Math.max(0, state.brokenCount ?? 0),
-    lastFilledAt: state.lastFilledAt || Date.now(),
+    brokenCount: Math.max(0, rawBroken),
+    lastFilledAt: Number.isFinite(state.lastFilledAt) && state.lastFilledAt > 0 ? state.lastFilledAt : Date.now(),
   };
 }
 

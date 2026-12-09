@@ -179,7 +179,7 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
     let filled = 0;
     for (let r = 0; r < simGrid.length; r++) {
       for (let c = 0; c < simGrid[r].length; c++) {
-        if (simGrid[r][c] !== null) filled += 1;
+        if (simGrid[r][c]?.filled) filled += 1;
       }
     }
     const occupancy = filled / 64;

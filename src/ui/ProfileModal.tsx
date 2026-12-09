@@ -9,6 +9,7 @@ import {
 import { copyPlainText } from '../systems/clipboard';
 import { PlayerProfile } from '../systems/economy';
 import { LiveFriendInfo } from '../systems/multiplayer';
+import { getShowcaseThemes } from '../systems/themes';
 import { RankTagPill, StudioModalHeader } from './components/StudioUI';
 import {
   AwardMedalIcon,
@@ -326,7 +327,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <div className="modal-stat-box">
                 <div className="score-label">AÇILAN TEMA</div>
                 <div className="font-display tabular-nums" style={{ fontSize: 20, marginTop: 3, color: '#1d4ed8' }}>
-                  {profile.unlockedThemes.length} / 8
+                  {profile.unlockedThemes.length} / {getShowcaseThemes(true).length}
                 </div>
               </div>
             </div>
@@ -381,16 +382,25 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       const trimmed = nameDraft.trim();
-                      if (trimmed.length >= 2) onSaveUsername(trimmed);
+                      if (trimmed.length >= 2) {
+                        onSaveUsername(trimmed);
+                      } else {
+                        onShowToast?.('Oyuncu adı en az 2 karakter olmalıdır.');
+                      }
                     }
                   }}
                 />
                 <button
                   className="btn-game btn-green"
                   style={{ minHeight: 44, padding: '9px 16px', fontSize: 14, flexShrink: 0 }}
+                  disabled={nameDraft.trim().length < 2}
                   onClick={() => {
                     const trimmed = nameDraft.trim();
-                    if (trimmed.length >= 2) onSaveUsername(trimmed);
+                    if (trimmed.length >= 2) {
+                      onSaveUsername(trimmed);
+                    } else {
+                      onShowToast?.('Oyuncu adı en az 2 karakter olmalıdır.');
+                    }
                   }}
                 >
                   Kaydet

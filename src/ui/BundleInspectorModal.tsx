@@ -1,7 +1,10 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AbilityType, Piece } from '../engine/types';
+import { AbilityType } from '../engine/types';
 import { PieceMini } from '../render/PieceMini';
+import { SAMPLE_PIECES } from './bundleSamples';
+
+export { SAMPLE_PIECES };
 import { billing } from '../systems/billing';
 import { PlayerProfile } from '../systems/economy';
 import {
@@ -22,47 +25,7 @@ import {
   TrophyArt,
 } from './GameIcons';
 
-export const SAMPLE_PIECES: Piece[] = [
-  {
-    id: 'shop_l',
-    shapeId: 'l4_a',
-    colorIndex: 0,
-    width: 2,
-    height: 3,
-    cells: [
-      { r: 0, c: 0 },
-      { r: 1, c: 0 },
-      { r: 2, c: 0 },
-      { r: 2, c: 1 },
-    ],
-  },
-  {
-    id: 'shop_sq',
-    shapeId: 'sq2',
-    colorIndex: 2,
-    width: 2,
-    height: 2,
-    cells: [
-      { r: 0, c: 0 },
-      { r: 0, c: 1 },
-      { r: 1, c: 0 },
-      { r: 1, c: 1 },
-    ],
-  },
-  {
-    id: 'shop_t',
-    shapeId: 't_up',
-    colorIndex: 1,
-    width: 3,
-    height: 2,
-    cells: [
-      { r: 0, c: 1 },
-      { r: 1, c: 0 },
-      { r: 1, c: 1 },
-      { r: 1, c: 2 },
-    ],
-  },
-];
+// Shared SAMPLE_PIECES imported from ./bundleSamples
 
 interface BundleInspectorModalProps {
   bundle: StoreBundle | null;
@@ -300,3 +263,5 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
     document.body
   );
 };
+
+export default BundleInspectorModal;

@@ -15,43 +15,27 @@ import {
 } from '../systems/kuboPass';
 import { isClubChestReady, syncClubState } from '../systems/clubSystem';
 import { getActiveLiveEvent, syncLiveEventState } from '../systems/liveEvents';
-import {
-  ADVENTURE_LEVELS,
-  ADVENTURE_STAR_CHESTS,
-  ADVENTURE_WORLDS,
-  AdventureWorldId,
-  getAdventureLevel,
-  getLevelStars,
-  getTotalAdventureStars,
-} from '../systems/levels';
+import { ADVENTURE_LEVELS } from '../systems/levels';
 import { getCuratedThemes, getThemeById } from '../systems/themes';
 import {
-  AdventureMapIcon,
   AwardMedalIcon,
   CalendarGiftIcon,
-  CheckTickIcon,
   ChevronRightIcon,
   ClassicInfiniteIcon,
   CrownTierIcon,
   FlameStreakIcon,
   KuboCrest,
   LeagueShieldArt,
-  LockPadIcon,
   ShopBagGameIcon,
   SparkleMagicIcon,
-  StarRatingIcon,
-  SwordsArt,
   TimerClockIcon,
   TreasureChestIcon,
-  TrophyArt,
   UsersDuoIcon,
 } from './GameIcons';
 
 interface HomeScreenProps {
   profile: PlayerProfile;
   onStartClassic: () => void;
-  onStartVs: () => void;
-  onStartLevel: (levelId: number) => void;
   onOpenLeaderboard: () => void;
   onOpenRankRoadmap: () => void;
   onOpenShop: () => void;
@@ -62,14 +46,11 @@ interface HomeScreenProps {
   onOpenFlashDeal?: (bundle: StoreBundle) => void;
   onOpenPiggyBank?: () => void;
   onOpenLuckyWheel?: () => void;
-  onClaimStarChest: (starsRequired: number) => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   profile,
   onStartClassic,
-  onStartVs,
-  onStartLevel,
   onOpenLeaderboard,
   onOpenRankRoadmap,
   onOpenShop,
@@ -80,7 +61,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenFlashDeal,
   onOpenPiggyBank,
   onOpenLuckyWheel,
-  onClaimStarChest,
 }) => {
   const [countdown, setCountdown] = useState(() =>
     formatCountdown(getWeeklyResetDate().getTime() - Date.now())
@@ -88,7 +68,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [flashCountdown, setFlashCountdown] = useState(() =>
     formatCountdown(getDailyResetDate().getTime() - Date.now())
   );
-  const [showLevels, setShowLevels] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -113,20 +92,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     ? resolvedTheme
     : curatedThemes[0] ?? resolvedTheme;
 
-  const highestUnlocked = Math.min(
-    ADVENTURE_LEVELS.length,
-    Math.max(1, ...profile.completedLevels.map((n) => n + 1))
-  );
-  const [selectedWorld, setSelectedWorld] = useState<AdventureWorldId>(
-    () => getAdventureLevel(highestUnlocked).worldId
-  );
-  const totalStars = getTotalAdventureStars(profile);
-  const maxStars = ADVENTURE_LEVELS.length * 3;
-  const claimedChests = profile.claimedStarChests ?? [];
-  const hasReadyStarChest = ADVENTURE_STAR_CHESTS.some(
-    (c) => totalStars >= c.starsRequired && !claimedChests.includes(c.starsRequired)
-  );
-  const worldLevels = ADVENTURE_LEVELS.filter((l) => l.worldId === selectedWorld);
   const claimableDaily = countClaimableDailyRewards(profile);
   const kuboPass = syncKuboPassState(profile.kuboPass);
   const kuboPassLevel = getKuboPassLevel(kuboPass.xp);
@@ -234,116 +199,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Expandable 3-World Adventure Map & Star Chests */}
-      {showLevels && (
-        <div className="game-panel studio-panel adventure-map-panel">
-          <div className="adventure-map-header">
-            <span className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
-              Macera Haritası
-            </span>
-            <span className="adventure-star-counter tabular-nums">
-              <StarRatingIcon size={14} filled /> {totalStars}/{maxStars} Yıldız
-            </span>
-          </div>
-
-          {/* Star Milestone Chest Strip */}
-          <div className="star-chest-strip">
-            {ADVENTURE_STAR_CHESTS.map((chest) => {
-              const claimed = claimedChests.includes(chest.starsRequired);
-              const ready = !claimed && totalStars >= chest.starsRequired;
-              return (
-                <button
-                  key={chest.starsRequired}
-                  type="button"
-                  className={`star-chest-pill ${claimed ? 'claimed' : ready ? 'ready' : ''}`}
-                  disabled={!ready}
-                  title={`${chest.title}: +${chest.rewardTrophies} Kupa ${chest.rewardAbilityLabel}`}
-                  onClick={() => onClaimStarChest(chest.starsRequired)}
-                >
-                  {claimed ? (
-                    <CheckTickIcon size={15} color="#16A34A" />
-                  ) : (
-                    <TreasureChestIcon size={17} />
-                  )}
-                  <span className="tabular-nums">{chest.starsRequired}★</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 3 Themed Worlds Selector */}
-          <div className="tab-bar" style={{ marginBottom: 10 }}>
-            {ADVENTURE_WORLDS.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                className={`tab-btn ${selectedWorld === w.id ? 'active' : ''}`}
-                style={{ fontSize: 11.5, padding: '8px 6px' }}
-                onClick={() => setSelectedWorld(w.id)}
-              >
-                {w.shortTitle}
-              </button>
-            ))}
-          </div>
-
-          <div key={selectedWorld} className="level-grid tab-stage">
-            {worldLevels.map((lvl) => {
-              const done = profile.completedLevels.includes(lvl.id);
-              const unlocked = lvl.id <= highestUnlocked;
-              const stars = getLevelStars(profile, lvl.id);
-              return (
-                <button
-                  key={lvl.id}
-                  type="button"
-                  className={`level-node ${done ? 'done' : unlocked ? 'next' : 'locked'}`}
-                  disabled={!unlocked}
-                  onClick={() => onStartLevel(lvl.id)}
-                >
-                  {lvl.maxMoves && (
-                    <span className="level-moves-chip tabular-nums">{lvl.maxMoves}H</span>
-                  )}
-                  <span
-                    className="tabular-nums"
-                    style={{
-                      fontSize: 14.5,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 3,
-                    }}
-                  >
-                    {!unlocked && <LockPadIcon size={12} color="#64748B" />}
-                    {lvl.id}
-                  </span>
-                  {done ? (
-                    <span className="level-stars-row" aria-label={`${stars} yıldız`}>
-                      {[1, 2, 3].map((i) => (
-                        <StarRatingIcon key={i} size={10} filled={i <= stars} />
-                      ))}
-                    </span>
-                  ) : (
-                    <span
-                      className="tabular-nums"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 2,
-                        fontSize: 10,
-                        color: '#b45309',
-                        fontWeight: 700,
-                      }}
-                    >
-                      +{lvl.rewardTrophies}
-                      <TrophyArt size={11} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Compact Social Club & Limited-Time Live Event Strip */}
       <div className="home-live-strip">

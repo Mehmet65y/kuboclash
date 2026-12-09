@@ -186,4 +186,45 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
+
+  it('prevents same playerId self-matching and rejects implausible vs:progress scores', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-guard-'));
+    const lb = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+    const mm = new Matchmaker(lb, path.join(tmpDir, 'players.json'));
+
+    const ws1 = new MockSocket();
+    const ws2 = new MockSocket();
+    const ws3 = new MockSocket();
+    const s1 = mm.registerSocket(ws1 as unknown as WebSocket);
+    const s2 = mm.registerSocket(ws2 as unknown as WebSocket);
+    const s3 = mm.registerSocket(ws3 as unknown as WebSocket);
+
+    mm.handleMessage(s1, JSON.stringify({ type: 'hello', playerId: 'KC-SAME01', username: 'Tab1', vsRating: 500 }));
+    mm.handleMessage(s2, JSON.stringify({ type: 'hello', playerId: 'KC-SAME01', username: 'Tab2', vsRating: 500 }));
+    mm.handleMessage(s3, JSON.stringify({ type: 'hello', playerId: 'KC-OTHER1', username: 'Rakip', vsRating: 500 }));
+
+    // Two tabs with same playerId must NOT pair in queue
+    mm.handleMessage(s1, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+    mm.handleMessage(s2, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+    expect(ws1.sent.some((m) => m.type === 'vs:match_found')).toBe(false);
+    expect(ws2.sent.some((m) => m.type === 'vs:match_found')).toBe(false);
+
+    // Same playerId must NOT join own room
+    mm.handleMessage(s1, JSON.stringify({ type: 'vs:room_create', tierId: 'blitz_1000', isPrivate: false }));
+    const created = [...ws1.sent].reverse().find((m) => m.type === 'vs:room_created') as { room: { code: string } };
+    mm.handleMessage(s2, JSON.stringify({ type: 'vs:room_join', code: created.room.code }));
+    expect(ws2.sent.some((m) => m.type === 'vs:error')).toBe(true);
+    expect(ws2.sent.some((m) => m.type === 'vs:room_joined')).toBe(false);
+
+    // Match s1 vs s3 and test score anti-cheat cap
+    mm.handleMessage(s1, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+    mm.handleMessage(s3, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+    expect(ws1.sent.some((m) => m.type === 'vs:match_found')).toBe(true);
+
+    mm.handleMessage(s1, JSON.stringify({ type: 'vs:progress', score: 999999, eliminated: false }));
+    expect(ws1.sent.some((m) => m.type === 'vs:result')).toBe(false);
+    expect(ws3.sent.some((m) => m.type === 'vs:opponent_progress' && m.score === 999999)).toBe(false);
+
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
 });

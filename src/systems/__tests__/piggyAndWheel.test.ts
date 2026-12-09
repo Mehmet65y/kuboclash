@@ -6,6 +6,7 @@ import {
   canBreakPiggyBank,
   KUBO_PIGGY_BANK_BUNDLE,
   PIGGY_BANK_CAPACITY,
+  syncPiggyBankState,
 } from '../piggyBank';
 import {
   applyLuckyWheelSpin,
@@ -59,5 +60,17 @@ describe('Kubo Kumbara (Piggy Bank) & Şans Çarkı (Lucky Wheel)', () => {
 
     // Next day resets free spin
     expect(canFreeSpinWheel(trophySpin!.nextProfile.luckyWheel, day2)).toBe(true);
+  });
+
+  it('sanitizes NaN or non-finite storedTrophies in syncPiggyBankState', () => {
+    const synced = syncPiggyBankState({
+      storedTrophies: Number.NaN,
+      capacity: 600,
+      brokenCount: Number.NaN,
+      lastFilledAt: 0,
+    });
+    expect(synced.storedTrophies).toBe(0);
+    expect(synced.brokenCount).toBe(0);
+    expect(synced.lastFilledAt).toBeGreaterThan(0);
   });
 });

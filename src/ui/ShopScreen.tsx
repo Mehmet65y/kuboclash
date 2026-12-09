@@ -1,12 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AbilityType } from '../engine/types';
-import { BundleInspectorModal, SAMPLE_PIECES } from './BundleInspectorModal';
+import { SAMPLE_PIECES } from './bundleSamples';
 import { PieceMini } from '../render/PieceMini';
 import { SKIN_PLACEMENT_SFX, sound } from '../render/audio';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
 import { billing, BillingProviderMode } from '../systems/billing';
-import { canBreakPiggyBank, KUBO_PIGGY_BANK_BUNDLE, syncPiggyBankState } from '../systems/piggyBank';
 import { ABILITY_CATALOG, formatCountdown, PlayerProfile } from '../systems/economy';
 import { getDailyResetDate } from '../systems/dailyTournament';
 import { DAILY_REWARDED_AD_LIMIT, REWARDED_AD_OFFERS, RewardedAdPlacement } from '../systems/rewardedAds';
@@ -16,7 +15,6 @@ import {
   getBundleSavingsPct,
   getBundleSavingsTRY,
   getDailyFlashDealBundle,
-  KUBO_PASS_GOLD_BUNDLE,
   StoreBundle,
   TL_STORE_BUNDLES,
 } from '../systems/storeBundles';
@@ -28,17 +26,19 @@ import {
   getBlockSkinById,
   getShowcaseThemes,
   getThemeById,
+  getThemeThumbnailUrl,
 } from '../systems/themes';
 import {
   AbilityIconArt,
   BundlePackArtwork,
+  ChainBand3D,
   CheckTickIcon,
   CloseCrossIcon,
   CrownArt,
   CrownTierIcon,
   EyePreviewIcon,
   FilmRewardIcon,
-  LockPadIcon,
+  Padlock3DArt,
   PlayArrowIcon,
   RefreshTrayIcon,
   ShieldProtectIcon,
@@ -61,9 +61,6 @@ interface ShopScreenProps {
   onBuyOrEquipSkin: (skinId: BlockSkinStyle) => void;
   onBuyAbility: (ability: AbilityType) => void;
   onPurchaseBundle: (bundle: StoreBundle) => void | Promise<void>;
-  onPurchasePassGoldIap?: () => void | Promise<void>;
-  onOpenKuboPass?: () => void;
-  onOpenPiggyBank?: () => void;
   onRestorePurchases?: () => void | Promise<void>;
   onClaimRewardedAd?: (placement: RewardedAdPlacement) => void | Promise<void>;
   billingMode?: BillingProviderMode;
@@ -72,7 +69,7 @@ interface ShopScreenProps {
   onTryTheme: (themeId: string) => void;
 }
 
-// Shared SAMPLE_PIECES imported from ./BundleInspectorModal
+const BundleInspectorModal = React.lazy(() => import('./BundleInspectorModal'));
 
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   profile,
@@ -82,9 +79,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   onBuyOrEquipSkin,
   onBuyAbility,
   onPurchaseBundle,
-  onPurchasePassGoldIap,
-  onOpenKuboPass,
-  onOpenPiggyBank,
   onRestorePurchases,
   onClaimRewardedAd,
   billingMode = 'sandbox',
@@ -109,6 +103,27 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     }, 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    const onCloseLocalModal = (e: Event) => {
+      if (previewSkin) {
+        e.preventDefault();
+        setPreviewSkin(null);
+        return;
+      }
+      if (previewTheme) {
+        e.preventDefault();
+        setPreviewTheme(null);
+        return;
+      }
+      if (inspectBundle) {
+        e.preventDefault();
+        setInspectBundle(null);
+      }
+    };
+    window.addEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+    return () => window.removeEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+  }, [previewSkin, previewTheme, inspectBundle]);
 
   const triggerOptInAd = async (placement: RewardedAdPlacement) => {
     if (!onClaimRewardedAd || watchingAd || remainingAds <= 0) return;
@@ -143,7 +158,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     if (!artworkUrl) return undefined;
     if (artworkUrl.endsWith('.svg')) {
       const slug = artworkUrl.replace(/^\/themes\//, '').replace(/\.svg$/i, '');
-      return getThemeById(slug).imageUrl;
+      return getThemeThumbnailUrl(getThemeById(slug));
     }
     return artworkUrl;
   }, []);
@@ -182,43 +197,48 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     <div className="screen-body">
       <div className="tab-bar">
         <button className={`tab-btn shop-tab-btn ${tab === 'bundles' ? 'active' : ''}`} onClick={() => selectTab('bundles')}>
-          <ShopCategoryArt kind="bundles" size={16} />
+          <ShopCategoryArt kind="bundles" size={14} />
           <span>Paketler</span>
         </button>
         <button className={`tab-btn shop-tab-btn ${tab === 'themes' ? 'active' : ''}`} onClick={() => selectTab('themes')}>
-          <ShopCategoryArt kind="themes" size={16} />
+          <ShopCategoryArt kind="themes" size={14} />
           <span>Temalar</span>
         </button>
         <button className={`tab-btn shop-tab-btn ${tab === 'skins' ? 'active' : ''}`} onClick={() => selectTab('skins')}>
-          <ShopCategoryArt kind="skins" size={16} />
+          <ShopCategoryArt kind="skins" size={14} />
           <span>Bloklar</span>
         </button>
         <button className={`tab-btn shop-tab-btn ${tab === 'abilities' ? 'active' : ''}`} onClick={() => selectTab('abilities')}>
-          <ShopCategoryArt kind="abilities" size={16} />
-          <span>Yetenek</span>
+          <ShopCategoryArt kind="abilities" size={14} />
+          <span>Güçler</span>
         </button>
       </div>
 
-      {/* Toy-Crafted Shop Shelf Header */}
-      <div className="shop-banner-strip">
-        <div>
-          <div className="font-display" style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>
-            {tab === 'bundles'
-              ? 'Özel Fırsat Paketleri'
-              : tab === 'themes'
-                ? 'Arena Tema Koleksiyonu'
-                : tab === 'skins'
-                  ? '3D Blok Görünümleri'
-                  : 'Macera & Klasik Yetenekleri'}
+      {/* 3D Royal Sapphire Shop Showcase Header */}
+      <div className="shop-hero-header">
+        <div className="shop-hero-left">
+          <div className="shop-hero-emblem-box">
+            <ShopBagGameIcon size={22} color="#FDE047" />
           </div>
-          <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 2 }}>
-            {tab === 'bundles'
-              ? 'Paketleri incele, temaları canlı dene'
-              : tab === 'themes'
-                ? 'Temalar yalnızca oyun içinde görünür'
-                : tab === 'skins'
-                  ? 'Tüm modlarda anında geçerli'
-                  : '1v1 VS modunda kapalıdır'}
+          <div style={{ minWidth: 0 }}>
+            <div className="font-display shop-hero-title">
+              {tab === 'bundles'
+                ? 'Özel Fırsat Paketleri'
+                : tab === 'themes'
+                  ? 'Arena Tema Koleksiyonu'
+                  : tab === 'skins'
+                    ? '3D Blok Görünümleri'
+                    : 'Macera & Klasik Güçleri'}
+            </div>
+            <div className="shop-hero-sub">
+              {tab === 'bundles'
+                ? 'Paketleri incele, temaları canlı dene'
+                : tab === 'themes'
+                  ? 'Temalar yalnızca oyun içinde görünür'
+                  : tab === 'skins'
+                    ? 'Tüm modlarda anında geçerli'
+                    : '1v1 VS modunda kapalıdır'}
+            </div>
           </div>
         </div>
         <span className="shop-count-pill tabular-nums">
@@ -234,141 +254,56 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       {/* TAB 1: SLEEK 2-COLUMN BUNDLE SHOWCASE (Tap any pack to inspect everything inside!) */}
       {tab === 'bundles' && (
         <>
-          {profile.purchasedBundles.length === 0 && (
-            <div className="daily-chest-banner ready" style={{ marginBottom: 4 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                <TreasureChestIcon size={32} />
-                <div style={{ textAlign: 'left', minWidth: 0 }}>
-                  <div className="font-display" style={{ fontSize: 13.5, fontWeight: 700, color: '#451a03' }}>
-                    İLK ALIŞVERİŞ HEDİYESİ AKTİF!
-                  </div>
-                  <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#78350f' }}>
-                    İlk paketinde +{FIRST_PURCHASE_BONUS.trophies} Kupa &amp; +{FIRST_PURCHASE_BONUS.bomb} Bomba Hediye!
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {!profile.kuboPass?.goldUnlocked && onPurchasePassGoldIap && (
-            <div className="pass-gold-upsell-banner" style={{ marginBottom: 4 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div className="vault-emblem-badge gold" style={{ width: 42, height: 42 }}>
-                  <CrownTierIcon size={22} color="#451A03" />
-                </div>
-                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                  <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, color: '#fef08a' }}>
-                    {KUBO_PASS_GOLD_BUNDLE.name}
-                  </div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#dbeafe' }}>
-                    Çift Ödül Yolu • 3 Blok Seti • +50 Kupa
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                {onOpenKuboPass && (
-                  <button
-                    type="button"
-                    className="btn-game btn-slate btn-compact"
-                    style={{ flex: 1 }}
-                    onClick={onOpenKuboPass}
-                  >
-                    Yolu İncele
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn-game btn-green btn-compact tabular-nums"
-                  style={{ flex: 1.35 }}
-                  disabled={billingBusy}
-                  onClick={() => void onPurchasePassGoldIap()}
-                >
-                  {formatTRY(KUBO_PASS_GOLD_BUNDLE.priceTRY)} Al
-                </button>
-              </div>
-            </div>
-          )}
-
-          {onOpenPiggyBank && (() => {
-            const piggy = syncPiggyBankState(profile.piggyBank);
-            const piggyReady = canBreakPiggyBank(piggy);
-            return (
-              <div className="reward-ad-card" style={{ marginBottom: 4 }}>
+          {/* Compact 1-strip promo row (First Purchase + Free Daily Trophy Ad) */}
+          {(profile.purchasedBundles.length === 0 || onClaimRewardedAd) && (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
+              {profile.purchasedBundles.length === 0 && (
                 <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 14,
-                    background: 'linear-gradient(180deg, #1e3a8a 0%, #172554 100%)',
-                    border: '2px solid #facc15',
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                  }}
+                  className="daily-chest-banner ready shop-promo-card"
+                  style={{ flex: 1, marginBottom: 0, padding: '6px 9px' }}
                 >
-                  <TreasureChestIcon size={32} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <TreasureChestIcon size={24} />
+                    <div style={{ textAlign: 'left', minWidth: 0 }}>
+                      <div className="font-display" style={{ fontSize: 12, fontWeight: 700, color: '#451a03', lineHeight: 1.15 }}>
+                        İlk Alışveriş Hediyesi
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: '#78350f', lineHeight: 1.15 }}>
+                        +{FIRST_PURCHASE_BONUS.trophies} Kupa &amp; +{FIRST_PURCHASE_BONUS.bomb} Bomba
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="reward-ad-badge tabular-nums">
-                    Altın Kumbara • {piggy.storedTrophies}/{piggy.capacity}
-                  </div>
-                  <div className="font-display" style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>
-                    Biriken Kupalarını Al
-                  </div>
-                  <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700, marginTop: 1 }}>
-                    {piggyReady ? 'Kırmaya hazır!' : 'Maç oynadıkça otomatik dolar'}
-                  </div>
-                </div>
+              )}
+
+              {onClaimRewardedAd && (
                 <button
                   type="button"
                   className="btn-game btn-gold tabular-nums"
-                  style={{ minHeight: 44, padding: '8px 13px', fontSize: 13, flexShrink: 0 }}
-                  onClick={onOpenPiggyBank}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 10px',
+                    fontSize: 11.5,
+                    borderRadius: 14,
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                  disabled={remainingAds <= 0 || Boolean(watchingAd)}
+                  onClick={() => void triggerOptInAd('daily_trophies')}
+                  title={`Ücretsiz Günlük Ödül (${remainingAds}/${DAILY_REWARDED_AD_LIMIT})`}
                 >
-                  {piggyReady ? formatTRY(KUBO_PIGGY_BANK_BUNDLE.priceTRY) : 'İncele'}
+                  <FilmRewardIcon size={14} color="#451a03" />
+                  <span>
+                    {watchingAd === 'daily_trophies'
+                      ? 'Ödül...'
+                      : remainingAds > 0
+                        ? `+10 Kupa (${remainingAds})`
+                        : 'Yarın'}
+                  </span>
                 </button>
-              </div>
-            );
-          })()}
-
-          {onClaimRewardedAd && (
-            <div className="reward-ad-card">
-              <div
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 14,
-                  background: 'linear-gradient(180deg, #2563eb 0%, #172554 100%)',
-                  border: '2px solid #fde047',
-                  boxShadow: 'inset 0 1.5px 0 rgba(254, 240, 138, 0.35), 0 3px 0 #0c183e',
-                  display: 'grid',
-                  placeItems: 'center',
-                  flexShrink: 0,
-                }}
-                aria-hidden="true"
-              >
-                <TreasureChestIcon size={34} />
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="reward-ad-badge tabular-nums">
-                  <FilmRewardIcon size={13} /> Ücretsiz Günlük Ödül • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
-                </div>
-                <div className="font-display" style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>
-                  +10 Bonus Kupa Kazan
-                </div>
-                <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  İsteğe bağlı ödül • Zorunlu reklam yok
-                </div>
-              </div>
-              <button
-                className="btn-game btn-gold"
-                style={{ minHeight: 44, padding: '9px 14px', fontSize: 13, flexShrink: 0 }}
-                disabled={remainingAds <= 0 || Boolean(watchingAd)}
-                onClick={() => void triggerOptInAd('daily_trophies')}
-              >
-                <PlayArrowIcon size={14} color="#451a03" />
-                {watchingAd === 'daily_trophies' ? 'Ödül...' : remainingAds > 0 ? 'İzle' : 'Yarın'}
-              </button>
+              )}
             </div>
           )}
 
@@ -412,7 +347,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 return (
                   <button
                     key={bundle.id}
-                    className={`theme-pack-card ${alreadyOwned ? 'equipped' : isSpotlight ? 'exclusive-gold' : ''}`}
+                    className={`theme-pack-card ${alreadyOwned ? 'equipped' : isSpotlight ? 'exclusive-gold shop-spotlight-card' : ''}`}
                     style={isSpotlight ? { gridColumn: '1 / -1' } : undefined}
                     onClick={() => setInspectBundle(bundle)}
                   >
@@ -575,7 +510,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               >
                 <div className="theme-pack-art">
                   <img
-                    src={theme.imageUrl}
+                    src={getThemeThumbnailUrl(theme)}
                     alt={theme.name}
                     className="theme-pack-img"
                     loading="lazy"
@@ -583,6 +518,22 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     width={180}
                     height={126}
                   />
+                  {!owned && (isExclusive || profile.trophies < theme.price) && (
+                    <div className="shop-locked-chain-overlay" aria-hidden="true">
+                      <div className="shop-chain-band diag-a">
+                        <ChainBand3D className="shop-chain-svg" />
+                      </div>
+                      <div className="shop-chain-band diag-b">
+                        <ChainBand3D className="shop-chain-svg" />
+                      </div>
+                      <div className="shop-lock-medallion">
+                        <Padlock3DArt size={28} />
+                        <span className="shop-lock-pill tabular-nums">
+                          {isExclusive ? 'Haftalık 1.' : `${theme.price.toLocaleString('tr-TR')} Kupa`}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                   {active ? (
                     <span className="pack-badge active">Aktif</span>
                   ) : theme.badge ? (
@@ -610,14 +561,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         <CrownArt size={13} color="#facc15" /> Haftalık 1.
                       </span>
                     ) : (
-                      <>
-                        <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
-                          <TrophyArt size={14} /> {theme.price.toLocaleString('tr-TR')}
-                        </span>
-                        {profile.trophies < theme.price && (
-                          <LockPadIcon size={15} color="#475569" />
-                        )}
-                      </>
+                      <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
+                        <TrophyArt size={14} /> {theme.price.toLocaleString('tr-TR')}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -643,6 +589,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               >
                 <div className="skin-pack-stage">
                   {active && <span className="pack-badge active">Aktif</span>}
+                  <span className="skin-sfx-badge">
+                    <SoundOnIcon size={11} /> {SKIN_PLACEMENT_SFX[skin.id].label}
+                  </span>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 7 }}>
                     <PieceMini piece={SAMPLE_PIECES[0]} skin={skin} cellSize={15} />
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
@@ -650,6 +599,22 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       <PieceMini piece={SAMPLE_PIECES[2]} skin={skin} cellSize={13} />
                     </div>
                   </div>
+                  {!owned && profile.trophies < skin.price && (
+                    <div className="shop-locked-chain-overlay" aria-hidden="true">
+                      <div className="shop-chain-band diag-a">
+                        <ChainBand3D className="shop-chain-svg" />
+                      </div>
+                      <div className="shop-chain-band diag-b">
+                        <ChainBand3D className="shop-chain-svg" />
+                      </div>
+                      <div className="shop-lock-medallion">
+                        <Padlock3DArt size={26} />
+                        <span className="shop-lock-pill tabular-nums">
+                          {skin.price.toLocaleString('tr-TR')} Kupa
+                        </span>
+                      </div>
+                    </div>
+                  )}
                   <span className="pack-preview-hint" style={{ position: 'absolute', bottom: 6, right: 6 }}>
                     <EyePreviewIcon size={12} /> Önizle
                   </span>
@@ -667,14 +632,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         Sahipsin • Seç
                       </span>
                     ) : (
-                      <>
-                        <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
-                          <TrophyArt size={14} /> {skin.price.toLocaleString('tr-TR')}
-                        </span>
-                        {profile.trophies < skin.price && (
-                          <LockPadIcon size={15} color="#475569" />
-                        )}
-                      </>
+                      <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
+                        <TrophyArt size={14} /> {skin.price.toLocaleString('tr-TR')}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -688,7 +648,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       {tab === 'abilities' && (
         <>
           {onClaimRewardedAd && (
-            <div className="reward-ad-card">
+            <div className="reward-ad-card shop-promo-card">
               <div
                 style={{
                   width: 48,
@@ -734,20 +694,22 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               const canAfford = profile.trophies >= ab.price;
 
               return (
-                <div key={ab.id} className="ability-card">
-                  <div className="ability-icon-stage">
-                    <AbilityIconArt type={ab.id} size={52} />
+                <div key={ab.id} className="ability-card ability-card-3d">
+                  <div className="ability-card-top">
+                    <div className="ability-emblem-box">
+                      <AbilityIconArt type={ab.id} size={36} />
+                    </div>
+                    <span className="ability-stock-pill tabular-nums">Stok: {stock}</span>
                   </div>
-                  <div>
+                  <div style={{ flex: 1 }}>
                     <div className="pack-title">{ab.name}</div>
                     <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>
                       {ab.description}
                     </div>
                   </div>
-                  <div className="ability-stock-pill tabular-nums">Stok: {stock}</div>
                   <button
-                    className="btn-game btn-gold tabular-nums"
-                    style={{ width: '100%', padding: '9px 10px', fontSize: 13 }}
+                    className={`btn-game ${canAfford ? 'btn-gold' : 'btn-slate'} tabular-nums`}
+                    style={{ width: '100%', minHeight: 44, padding: '9px 10px', fontSize: 13 }}
                     disabled={!canAfford}
                     onClick={() => onBuyAbility(ab.id)}
                   >
@@ -762,15 +724,19 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       </div>
 
       {/* DETAILED BUNDLE CONTENT INSPECTOR MODAL */}
-      <BundleInspectorModal
-        bundle={inspectBundle}
-        profile={profile}
-        billingBusy={Boolean(billingBusy)}
-        onClose={() => setInspectBundle(null)}
-        onPurchaseBundle={onPurchaseBundle}
-        onTryTheme={onTryTheme}
-        onPreviewSkin={setPreviewSkin}
-      />
+      {inspectBundle && (
+        <Suspense fallback={null}>
+          <BundleInspectorModal
+            bundle={inspectBundle}
+            profile={profile}
+            billingBusy={Boolean(billingBusy)}
+            onClose={() => setInspectBundle(null)}
+            onPurchaseBundle={onPurchaseBundle}
+            onTryTheme={onTryTheme}
+            onPreviewSkin={setPreviewSkin}
+          />
+        </Suspense>
+      )}
 
       {/* FULL INTERACTIVE THEME PACK PREVIEW MODAL (with Live Test-Drive!) */}
       {previewTheme && createPortal(

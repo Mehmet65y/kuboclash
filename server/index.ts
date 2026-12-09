@@ -30,6 +30,7 @@ const MIME_TYPES: Record<string, string> = {
 
 const leaderboard = new LeaderboardStore();
 const matchmaker = new Matchmaker(leaderboard);
+const usedBillingOrderIds = new Set<string>();
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
@@ -125,7 +126,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const receipt = (body.receipt ?? {}) as Record<string, unknown>;
       const productId = String(receipt.playProductId || '');
-      const orderId = String(receipt.orderId || '');
+      const orderId = String(receipt.orderId || '').trim();
       const mode = String(receipt.mode || 'sandbox');
       const matched =
         productId === KUBO_PASS_GOLD_BUNDLE.playProductId
@@ -137,6 +138,11 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, verified: false, error: 'Unknown product SKU or orderId' });
         return;
       }
+      if (usedBillingOrderIds.has(orderId)) {
+        sendJson(res, 409, { ok: false, verified: false, error: 'Order already verified' });
+        return;
+      }
+      usedBillingOrderIds.add(orderId);
       // Production hook: verify purchaseToken via Google Play Developer API (androidpublisher v3)
       // using GOOGLE_PLAY_SERVICE_ACCOUNT_JSON when mode === 'google_play'.
       sendJson(res, 200, {
@@ -178,8 +184,15 @@ const server = http.createServer(async (req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws' });
+const HEARTBEAT_INTERVAL_MS = 30_000;
+const aliveSockets = new WeakMap<import('ws').WebSocket, boolean>();
 
 wss.on('connection', (ws) => {
+  aliveSockets.set(ws, true);
+  ws.on('pong', () => {
+    aliveSockets.set(ws, true);
+  });
+
   const session = matchmaker.registerSocket(ws);
   ws.on('message', (data) => {
     matchmaker.handleMessage(session, data.toString());
@@ -187,6 +200,23 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     matchmaker.handleDisconnect(session.sessionId);
   });
+});
+
+const heartbeatInterval = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (aliveSockets.get(ws) === false) {
+      ws.terminate();
+      continue;
+    }
+    aliveSockets.set(ws, false);
+    ws.ping();
+  }
+  matchmaker.pruneStaleState();
+}, HEARTBEAT_INTERVAL_MS);
+heartbeatInterval.unref?.();
+
+wss.on('close', () => {
+  clearInterval(heartbeatInterval);
 });
 
 async function boot() {

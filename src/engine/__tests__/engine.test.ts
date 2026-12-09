@@ -494,4 +494,25 @@ describe('KuboClash core engine', () => {
     expect(resolved.clearedRows).toEqual([0]);
     expect(resolved.goldCubesCleared).toBe(1);
   });
+
+  it('returns safely without mutating grid when placePieceAndResolve is called with invalid placement', () => {
+    const g = createEmptyGrid();
+    g[0][0] = { filled: true, colorIndex: 3, special: 'none' };
+    const piece = {
+      id: 'invalid-test',
+      shapeId: 'dot',
+      cells: [{ r: 0, c: 0 }],
+      colorIndex: 1,
+      width: 1,
+      height: 1,
+    };
+
+    const overlapRes = placePieceAndResolve(g, piece, 0, 0);
+    expect(overlapRes.placedCells).toBe(0);
+    expect(overlapRes.nextGrid[0][0].colorIndex).toBe(3);
+
+    const oobRes = placePieceAndResolve(g, piece, -1, 0);
+    expect(oobRes.placedCells).toBe(0);
+    expect(oobRes.nextGrid[0][0].filled).toBe(true);
+  });
 });

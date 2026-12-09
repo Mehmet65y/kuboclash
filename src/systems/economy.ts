@@ -427,8 +427,17 @@ export function loadProfile(): {
       ),
       activeTheme: normalizeThemeId(parsed.activeTheme ?? 'classic-arena'),
       unlockedThemes: Array.from(
-        new Set(['classic-arena', ...(parsed.unlockedThemes ?? []).map(normalizeThemeId)])
+        new Set([
+          'classic-arena',
+          ...(Array.isArray(parsed.unlockedThemes) ? parsed.unlockedThemes : []).map(normalizeThemeId),
+        ])
       ),
+      unlockedBlockSkins: Array.isArray(parsed.unlockedBlockSkins)
+        ? parsed.unlockedBlockSkins
+        : defaults.unlockedBlockSkins,
+      completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+      unlockedCrowns: Array.isArray(parsed.unlockedCrowns) ? parsed.unlockedCrowns : [],
+      purchasedBundles: Array.isArray(parsed.purchasedBundles) ? parsed.purchasedBundles : [],
       abilities: {
         ...defaults.abilities,
         ...(parsed.abilities ?? {}),
@@ -439,7 +448,7 @@ export function loadProfile(): {
     }
 
     let weeklyRewardClaimed = 0;
-    if (merged.weeklyPeriodId !== currentPeriod) {
+    if (merged.weeklyPeriodId < currentPeriod) {
       const finishedFirst = merged.weeklyBestScore > 6840;
       if (finishedFirst) weeklyRewardClaimed = 300;
       else if (merged.weeklyBestScore >= 4850) weeklyRewardClaimed = 180;
@@ -451,7 +460,7 @@ export function loadProfile(): {
     }
 
     let seasonBadgeAwarded: SeasonRankBadge | null = null;
-    if (merged.vsSeasonId !== currentVsSeason) {
+    if (merged.vsSeasonId < currentVsSeason) {
       const settled = settleVsSeason(merged, currentVsSeason);
       merged = settled.nextProfile;
       seasonBadgeAwarded = settled.badge;

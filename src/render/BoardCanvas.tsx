@@ -24,6 +24,7 @@ export interface BoardCanvasProps {
   bombTargetMode: boolean;
   bombHoverCoord: Coord | null;
   effectEvent: BoardEffectEvent | null;
+  vfxResetSignal?: number;
   activeStreak?: number;
   boardRef: React.RefObject<HTMLCanvasElement | null>;
   onBombCellClick?: (coord: Coord) => void;
@@ -195,6 +196,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
   bombTargetMode,
   bombHoverCoord,
   effectEvent,
+  vfxResetSignal = 0,
   activeStreak = 0,
   boardRef,
   onBombCellClick,
@@ -244,11 +246,19 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
   ]);
 
   useEffect(() => {
+    if (vfxResetSignal === 0) return;
+    vfxRef.current.reset();
+    placeSquashRef.current.clear();
+    lastEffectIdRef.current = 0;
+    requestRenderRef.current();
+  }, [vfxResetSignal]);
+
+  useEffect(() => {
     if (!effectEvent || effectEvent.id === lastEffectIdRef.current) return;
     lastEffectIdRef.current = effectEvent.id;
 
     const canvas = boardRef.current;
-    const size = canvas ? canvas.clientWidth : 340;
+    const size = canvas?.clientWidth || 340;
     vfxRef.current.trigger(effectEvent, size, SPACING_TOKENS.boardPaddingPx, skin, theme);
 
     const reducedMotion =
@@ -719,6 +729,9 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
         onBombHoverChange(getCoordFromEvent(e));
       }}
       onPointerLeave={() => {
+        if (bombTargetMode && onBombHoverChange) onBombHoverChange(null);
+      }}
+      onPointerCancel={() => {
         if (bombTargetMode && onBombHoverChange) onBombHoverChange(null);
       }}
       onPointerDown={(e) => {

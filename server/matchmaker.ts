@@ -432,7 +432,11 @@ export class Matchmaker {
           return;
         }
         const host = this.sessions.get(room.hostSessionId);
-        if (!host || host.sessionId === session.sessionId) {
+        if (
+          !host ||
+          host.sessionId === session.sessionId ||
+          host.playerId.trim().toUpperCase() === session.playerId.trim().toUpperCase()
+        ) {
           this.send(session, { type: 'vs:error', message: 'Kendi odana katılamazsın.' });
           return;
         }
@@ -514,7 +518,13 @@ export class Matchmaker {
         const opp = match.players.find((p) => p.sessionId !== session.sessionId);
         if (!me || !opp) return;
 
-        const incomingScore = Math.max(0, Math.floor(Number(msg.score) || 0));
+        const elapsedSec = Math.max(0, (Date.now() - match.startedAt) / 1000);
+        const maxAllowed = Math.max(5000, elapsedSec * 500 + 3000);
+        const rawScore = Number(msg.score);
+        if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > maxAllowed) {
+          return;
+        }
+        const incomingScore = Math.floor(rawScore);
         const usedRescue = Boolean(msg.rescue) && me.rescuesUsed === 0;
         if (usedRescue) {
           me.rescuesUsed = 1;
@@ -567,7 +577,12 @@ export class Matchmaker {
         const opp = match.players.find((p) => p.sessionId !== session.sessionId);
         if (!me || !opp) return;
 
-        me.score = Math.max(me.score, Math.floor(Number(msg.score) || 0));
+        const elapsedSec = Math.max(0, (Date.now() - match.startedAt) / 1000);
+        const maxAllowed = Math.max(5000, elapsedSec * 500 + 3000);
+        const rawScore = Number(msg.score);
+        if (Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= maxAllowed) {
+          me.score = Math.max(me.score, Math.floor(rawScore));
+        }
         me.finished = true;
         me.eliminated = Boolean(msg.eliminated);
 
@@ -721,8 +736,10 @@ export class Matchmaker {
 
   private tryPairQueue(joiner: ClientSession) {
     if (!joiner.queueTierId) return;
+    const joinerPlayerKey = joiner.playerId.trim().toUpperCase();
     for (const candidate of this.sessions.values()) {
       if (candidate.sessionId === joiner.sessionId) continue;
+      if (candidate.playerId.trim().toUpperCase() === joinerPlayerKey) continue;
       if (candidate.queueTierId !== joiner.queueTierId) continue;
       if (candidate.matchId) continue;
 
@@ -925,6 +942,49 @@ export class Matchmaker {
       acceptedSessionIds: new Set<string>(),
     });
     this.broadcastPresence();
+  }
+
+  public pruneStaleState(now = Date.now(), roomTtlMs = 15 * 60 * 1000): void {
+    let roomsChanged = false;
+    for (const [code, room] of this.rooms.entries()) {
+      const host = this.sessions.get(room.hostSessionId);
+      const isExpired = now - room.createdAt > roomTtlMs;
+      if (!host || isExpired) {
+        this.rooms.delete(code);
+        roomsChanged = true;
+        if (host && host.roomCode === code) {
+          host.roomCode = null;
+          this.send(host, {
+            type: 'vs:room_closed',
+            code,
+            message: 'Oda zaman aşımına uğradı.',
+          });
+        }
+        if (room.guestSessionId) {
+          const guest = this.sessions.get(room.guestSessionId);
+          if (guest && guest.roomCode === code) {
+            guest.roomCode = null;
+            this.send(guest, {
+              type: 'vs:room_closed',
+              code,
+              message: 'Oda zaman aşımına uğradı.',
+            });
+          }
+        }
+      }
+    }
+
+    for (const match of Array.from(this.matches.values())) {
+      const matchTtlMs = (match.tier.durationSeconds + 120) * 1000;
+      if (!match.ended && now - match.startedAt > matchTtlMs) {
+        this.resolveByScore(match, 'Maç zaman aşımına uğradı.');
+      }
+    }
+
+    this.pruneRecentMatches();
+    if (roomsChanged) {
+      this.broadcastPresence();
+    }
   }
 
   private pruneRecentMatches() {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { ANIMATION_TOKENS, getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
 import {
@@ -95,7 +96,7 @@ interface PlayArenaProps {
   onWatchReviveAd?: () => Promise<boolean>;
   onBuyAbility?: (ability: AbilityType) => void;
   onWatchAbilityAd?: (ability: AbilityType) => Promise<boolean>;
-  onQuickBuyAbilityPack?: () => Promise<void>;
+  onQuickBuyAbilityPack?: () => Promise<boolean | void> | boolean | void;
   billingBusy?: boolean;
   onClassicFinish: (score: number, earnedTrophies: number) => void;
   onAdventureWin: (levelId: number, rewardTrophies: number, stars: 1 | 2 | 3) => void;
@@ -215,6 +216,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [movesUsed, setMovesUsed] = useState(0);
   const [goldFeverTurns, setGoldFeverTurns] = useState(0);
   const [eventRemaining, setEventRemaining] = useState<number>(() => liveEvent?.durationSeconds ?? 0);
+  const eventRemainingRef = useRef(eventRemaining);
+  eventRemainingRef.current = eventRemaining;
+  const eventEndTimeMsRef = useRef<number | null>(null);
   const [tutorialStep, setTutorialStep] = useState<0 | 1 | 2>(() =>
     mode === 'classic' && !trialThemeId && !profile.tutorialCompleted ? 1 : 0
   );
@@ -223,6 +227,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [hoverCoord, setHoverCoord] = useState<Coord | null>(null);
   const [effectEvent, setEffectEvent] = useState<BoardEffectEvent | null>(null);
+  const [vfxResetSignal, setVfxResetSignal] = useState(0);
 
   const [activeAbility, setActiveAbility] = useState<'rotate' | 'hold' | 'bomb' | null>(null);
   const [bombHoverCoord, setBombHoverCoord] = useState<Coord | null>(null);
@@ -255,6 +260,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [oppEmoteBubble, setOppEmoteBubble] = useState<{ id: number; emoteId: VsEmoteId } | null>(null);
   const selfEmoteTimerRef = useRef<number | null>(null);
   const oppEmoteTimerRef = useRef<number | null>(null);
+  const oppEmoteReplyTimerRef = useRef<number | null>(null);
   const [oppRadarAlert, setOppRadarAlert] = useState<{
     id: number;
     label: string;
@@ -293,6 +299,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   oppScoreRef.current = oppScore;
   const vsRemainingRef = useRef(vsRemaining);
   vsRemainingRef.current = vsRemaining;
+  const vsEndTimeMsRef = useRef<number | null>(null);
+  const vsTimeoutSentRef = useRef(false);
   const vsRescuesLeftRef = useRef(vsRescuesLeft);
   vsRescuesLeftRef.current = vsRescuesLeft;
   const vsRatingRef = useRef(profile.vsRating);
@@ -360,7 +368,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       const h = wrapEl.clientHeight;
       if (w <= 0 || h <= 0) return;
       const maxCap = mode === 'vs' ? 372 : 408;
-      const nextSize = Math.max(240, Math.floor(Math.min(w - 16, h - 6, maxCap)));
+      const availableSize = Math.floor(Math.min(w - 16, h - 6));
+      const minSize = Math.max(0, Math.min(240, availableSize));
+      const nextSize = Math.max(minSize, Math.min(availableSize, maxCap));
       if (nextSize !== lastSize) {
         lastSize = nextSize;
         wrapEl.style.setProperty('--arena-board-size', `${nextSize}px`);
@@ -417,12 +427,18 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       const forceFreshQueue = options === true;
       const rematchOpp = typeof options === 'object' ? options.rematchSameOpponent : undefined;
       vsFinishedRef.current = false;
+      vsEndTimeMsRef.current = null;
+      vsTimeoutSentRef.current = false;
       sessionReportedRef.current = false;
       linesTotalRef.current = 0;
       maxStreakRef.current = 0;
       vsRescuesLeftRef.current = 1;
       oppDangerAlertedRef.current = false;
       previousBestRef.current = profile.bestClassicScore;
+      if (oppEmoteReplyTimerRef.current) {
+        window.clearTimeout(oppEmoteReplyTimerRef.current);
+        oppEmoteReplyTimerRef.current = null;
+      }
       setVsRescuesLeft(1);
       setVsEliminated(false);
       setVsRescueBanner(null);
@@ -439,6 +455,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setRecordBannerVisible(false);
       recordCelebratedRef.current = false;
       setTrayBatchSeq((n) => n + 1);
+      setEffectEvent(null);
+      setVfxResetSignal((n) => n + 1);
       setEndState(null);
       setVsResult(null);
       setActiveAbility(null);
@@ -452,7 +470,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setIceBrokenTotal(0);
       setMovesUsed(0);
       setGoldFeverTurns(0);
-      setEventRemaining(liveEvent?.durationSeconds ?? 0);
+      const initialEventDuration = liveEvent?.durationSeconds ?? 0;
+      eventRemainingRef.current = initialEventDuration;
+      eventEndTimeMsRef.current = initialEventDuration > 0 ? Date.now() + initialEventDuration * 1000 : null;
+      setEventRemaining(initialEventDuration);
       setDrag(null);
       setHoverCoord(null);
 
@@ -526,7 +547,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setTray(firstTray);
       setVsStage('playing');
     },
-    [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds, liveEvent]
+    [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds, liveEvent, profile.bestClassicScore]
   );
 
   // Run only once per PlayArena mount (App.tsx keys PlayArena by mode/level/room)
@@ -650,25 +671,41 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   );
 
   useEffect(() => {
-    if (mode !== 'vs' || vsStage !== 'playing' || !vsOpponent || vsLeaveConfirmOpen) return;
+    if (mode !== 'vs' || vsStage !== 'playing' || !vsOpponent) return;
 
-    const timerId = window.setInterval(() => {
-      setVsRemaining((prev) => {
-        if (prev <= 1) {
-          if (isLiveHumanRef.current) {
+    if (vsEndTimeMsRef.current === null) {
+      vsEndTimeMsRef.current = Date.now() + vsRemainingRef.current * 1000;
+    }
+
+    const syncVsRemaining = () => {
+      if (vsFinishedRef.current || vsEndTimeMsRef.current === null) return;
+      const nextRem = Math.max(0, Math.ceil((vsEndTimeMsRef.current - Date.now()) / 1000));
+      setVsRemaining(nextRem);
+      if (nextRem <= 0) {
+        setDrag(null);
+        setHoverCoord(null);
+        if (isLiveHumanRef.current) {
+          if (!vsTimeoutSentRef.current) {
+            vsTimeoutSentRef.current = true;
             multiplayer.sendFinish(scoreRef.current, false);
-          } else {
-            const pScore = scoreRef.current;
-            const oScore = oppScoreRef.current;
-            if (pScore > oScore) finishVsMatch(true, false, 0);
-            else if (pScore < oScore) finishVsMatch(false, false, 0);
-            else finishVsMatch(false, true, 0);
           }
-          return 0;
+        } else {
+          const pScore = scoreRef.current;
+          const oScore = oppScoreRef.current;
+          if (pScore > oScore) finishVsMatch(true, false, 0);
+          else if (pScore < oScore) finishVsMatch(false, false, 0);
+          else finishVsMatch(false, true, 0);
         }
-        return prev - 1;
-      });
-    }, 1000);
+      }
+    };
+
+    const timerId = window.setInterval(syncVsRemaining, 500);
+    const onVisibility = () => {
+      if (!document.hidden) {
+        syncVsRemaining();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     if (isLiveHumanMatch) {
       const unsub = multiplayer.subscribe((ev) => {
@@ -709,6 +746,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       });
       return () => {
         clearInterval(timerId);
+        document.removeEventListener('visibilitychange', onVisibility);
         unsub();
       };
     }
@@ -738,6 +776,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
     return () => {
       clearInterval(timerId);
+      document.removeEventListener('visibilitychange', onVisibility);
       clearInterval(botInterval);
     };
   }, [
@@ -746,7 +785,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     vsOpponent,
     finishVsMatch,
     vsTargetScore,
-    vsLeaveConfirmOpen,
     isLiveHumanMatch,
     onVsFinish,
     activeVsTier.maxSpeedMultiplier,
@@ -775,6 +813,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (emoteCooldownTimerRef.current) window.clearTimeout(emoteCooldownTimerRef.current);
       if (selfEmoteTimerRef.current) window.clearTimeout(selfEmoteTimerRef.current);
       if (oppEmoteTimerRef.current) window.clearTimeout(oppEmoteTimerRef.current);
+      if (oppEmoteReplyTimerRef.current) window.clearTimeout(oppEmoteReplyTimerRef.current);
       if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
       if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
       if (phaseTimerRef.current) window.clearTimeout(phaseTimerRef.current);
@@ -802,9 +841,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         multiplayer.sendEmote(emoteId);
       } else if (!emotesMutedRef.current) {
         if (emoteId === 'gg') {
-          window.setTimeout(() => showOppEmote('gg'), 620);
+          if (oppEmoteReplyTimerRef.current) window.clearTimeout(oppEmoteReplyTimerRef.current);
+          oppEmoteReplyTimerRef.current = window.setTimeout(() => showOppEmote('gg'), 620);
         } else if (Math.random() < 0.36) {
-          window.setTimeout(() => showOppEmote(emoteId === 'fire' ? 'applause' : 'fire'), 740);
+          if (oppEmoteReplyTimerRef.current) window.clearTimeout(oppEmoteReplyTimerRef.current);
+          oppEmoteReplyTimerRef.current = window.setTimeout(
+            () => showOppEmote(emoteId === 'fire' ? 'applause' : 'fire'),
+            740
+          );
         }
       }
     },
@@ -890,6 +934,52 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       return false;
     },
     [mode, level, onAdventureWin, reportSessionOnce]
+  );
+
+  const handleDeadlockGameOver = useCallback(
+    (currentScore: number) => {
+      if (isTrialMode) {
+        sound.playLose();
+        initSession();
+        return;
+      }
+      if (mode === 'classic') {
+        if (classicRevivesLeft > 0) {
+          sound.playClick();
+          setClassicRevivePrompt(true);
+        } else {
+          sound.playLose();
+          effectSeqRef.current += 1;
+          setEffectEvent({
+            id: effectSeqRef.current,
+            clearedCoords: [],
+            bombExplosions: [],
+            prismChains: [],
+            shake: true,
+            gameOver: true,
+          });
+          const earnedTrophies = calculateClassicTrophies(currentScore);
+          const isNewRecord = currentScore > previousBestRef.current && currentScore > 0;
+          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+          reportSessionOnce('classic', currentScore);
+          onClassicFinish(currentScore, earnedTrophies);
+        }
+      } else {
+        sound.playLose();
+        effectSeqRef.current += 1;
+        setEffectEvent({
+          id: effectSeqRef.current,
+          clearedCoords: [],
+          bombExplosions: [],
+          prismChains: [],
+          shake: true,
+          gameOver: true,
+        });
+        reportSessionOnce('adventure', currentScore, false);
+        setEndState({ kind: 'adventure_lose' });
+      }
+    },
+    [isTrialMode, initSession, mode, classicRevivesLeft, reportSessionOnce, onClassicFinish]
   );
 
   const commitPlacement = useCallback(
@@ -1097,7 +1187,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (mode === 'vs') {
         const boardSnap = encodeMiniBoard(resolved.nextGrid);
         if (!isLiveHumanRef.current && linesCleared >= 3 && Math.random() < 0.55) {
-          window.setTimeout(() => showOppEmote(linesCleared >= 4 ? 'sweat' : 'applause'), 560);
+          if (oppEmoteReplyTimerRef.current) window.clearTimeout(oppEmoteReplyTimerRef.current);
+          oppEmoteReplyTimerRef.current = window.setTimeout(
+            () => showOppEmote(linesCleared >= 4 ? 'sweat' : 'applause'),
+            560
+          );
         }
         if (nextScore >= vsTargetScore) {
           if (isLiveHumanRef.current) {
@@ -1185,46 +1279,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       const playablePieces = [...nextTray, nextHold];
       if (!canAnyPieceFit(resolved.nextGrid, playablePieces)) {
-        if (isTrialMode) {
-          sound.playLose();
-          initSession();
-          return true;
-        }
-        if (mode === 'classic') {
-          if (classicRevivesLeft > 0) {
-            sound.playClick();
-            setClassicRevivePrompt(true);
-          } else {
-            sound.playLose();
-            effectSeqRef.current += 1;
-            setEffectEvent({
-              id: effectSeqRef.current,
-              clearedCoords: [],
-              bombExplosions: [],
-              prismChains: [],
-              shake: true,
-              gameOver: true,
-            });
-            const earnedTrophies = calculateClassicTrophies(nextScore);
-            const isNewRecord = nextScore > previousBestRef.current && nextScore > 0;
-            setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
-            reportSessionOnce('classic', nextScore);
-            onClassicFinish(nextScore, earnedTrophies);
-          }
-        } else {
-          sound.playLose();
-          effectSeqRef.current += 1;
-          setEffectEvent({
-            id: effectSeqRef.current,
-            clearedCoords: [],
-            bombExplosions: [],
-            prismChains: [],
-            shake: true,
-            gameOver: true,
-          });
-          reportSessionOnce('adventure', nextScore, false);
-          setEndState({ kind: 'adventure_lose' });
-        }
+        handleDeadlockGameOver(nextScore);
       }
 
       return true;
@@ -1244,11 +1299,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       holdPiece,
       mode,
       isTrialMode,
-      classicRevivesLeft,
       level,
       finishVsMatch,
       checkAdventureVictory,
-      onClassicFinish,
+      handleDeadlockGameOver,
       reportSessionOnce,
       tutorialStep,
       onCompleteTutorial,
@@ -1315,11 +1369,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     window.addEventListener('pointermove', handleMove, { passive: false });
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('pointercancel', handleUp);
+    window.addEventListener('lostpointercapture', handleCancelAll);
     window.addEventListener('blur', handleCancelAll);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('lostpointercapture', handleCancelAll);
       window.removeEventListener('blur', handleCancelAll);
     };
   }, [isDragging, getDropCoord]);
@@ -1345,15 +1401,29 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         sound.playClick();
         const previousHold = holdPiece;
         setHoldPiece(piece);
-        setTray((prev) => {
-          const next = prev.map((p, i) => (i === idx ? previousHold : p));
-          if (next.every((p) => p === null)) {
-            return generateTray(grid, rngRef.current, {
-              allowSpecials: mode === 'adventure' ? (level?.allowSpecials ?? true) : score >= 600,
-            });
+        let nextTray = tray.map((p, i) => (i === idx ? previousHold : p));
+        if (nextTray.every((p) => p === null)) {
+          const spawnGold = mode !== 'vs' && !isTrialMode && goldFeverTurns > 0;
+          if (spawnGold) {
+            setGoldFeverTurns(Math.max(0, goldFeverTurns - 1));
           }
-          return next;
-        });
+          nextTray = generateTray(grid, rngRef.current, {
+            allowSpecials:
+              liveEvent
+                ? true
+                : mode === 'adventure'
+                  ? (level?.allowSpecials ?? true)
+                  : score >= 600,
+            specialChance: liveEvent ? liveEvent.specialChance : mode === 'adventure' ? 0.18 : 0.12,
+            bombBias: liveEvent?.bombBias,
+            goldFeverActive: spawnGold,
+          });
+          setTrayBatchSeq((s) => s + 1);
+        }
+        setTray(nextTray);
+        if (!canAnyPieceFit(grid, [...nextTray, piece])) {
+          handleDeadlockGameOver(score);
+        }
       }
       setActiveAbility(null);
       return;
@@ -1425,12 +1495,27 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (type === 'reroll') {
       if (onConsumeAbility('reroll')) {
         sound.playClick();
-        setTray(
-          generateTray(grid, rngRef.current, {
-            allowSpecials: mode === 'adventure' ? (level?.allowSpecials ?? true) : score >= 600,
-          })
-        );
+        const spawnGold = !isTrialMode && goldFeverTurns > 0;
+        if (spawnGold) {
+          setGoldFeverTurns(Math.max(0, goldFeverTurns - 1));
+        }
+        const nextTray = generateTray(grid, rngRef.current, {
+          allowSpecials:
+            liveEvent
+              ? true
+              : mode === 'adventure'
+                ? (level?.allowSpecials ?? true)
+                : score >= 600,
+          specialChance: liveEvent ? liveEvent.specialChance : mode === 'adventure' ? 0.18 : 0.12,
+          bombBias: liveEvent?.bombBias,
+          goldFeverActive: spawnGold,
+        });
+        setTray(nextTray);
+        setTrayBatchSeq((s) => s + 1);
         setActiveAbility(null);
+        if (!canAnyPieceFit(grid, [...nextTray, holdPiece])) {
+          handleDeadlockGameOver(score);
+        }
       }
       return;
     }
@@ -1632,7 +1717,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       comboLevel: Math.max(3, streak),
       streak,
       streakMultiplier: getStreakMultiplier(streak),
-      recordCelebrate: true,
+      recordCelebrate: false,
     });
   };
 
@@ -1660,21 +1745,38 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (!liveEvent?.durationSeconds || mode !== 'classic' || pauseOpen || endState || classicRevivePrompt) {
       return;
     }
-    const id = window.setInterval(() => {
-      setEventRemaining((prev) => {
-        if (prev <= 1) {
-          sound.playWin();
-          const earnedTrophies = calculateClassicTrophies(scoreRef.current);
-          const isNewRecord = scoreRef.current > previousBestRef.current && scoreRef.current > 0;
-          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
-          reportSessionOnce('classic', scoreRef.current);
-          onClassicFinish(scoreRef.current, earnedTrophies);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
+    let finished = false;
+    const endTimeMs = Date.now() + eventRemainingRef.current * 1000;
+    eventEndTimeMsRef.current = endTimeMs;
+
+    const syncEventRemaining = () => {
+      if (finished) return;
+      const nextRem = Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
+      setEventRemaining(nextRem);
+      if (nextRem <= 0) {
+        finished = true;
+        setDrag(null);
+        setHoverCoord(null);
+        sound.playWin();
+        const earnedTrophies = calculateClassicTrophies(scoreRef.current);
+        const isNewRecord = scoreRef.current > previousBestRef.current && scoreRef.current > 0;
+        setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+        reportSessionOnce('classic', scoreRef.current);
+        onClassicFinish(scoreRef.current, earnedTrophies);
+      }
+    };
+
+    const id = window.setInterval(syncEventRemaining, 500);
+    const onVisibility = () => {
+      if (!document.hidden) {
+        syncEventRemaining();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [liveEvent, mode, pauseOpen, endState, classicRevivePrompt, onClassicFinish, reportSessionOnce]);
 
   return (
@@ -2066,6 +2168,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           bombTargetMode={activeAbility === 'bomb'}
           bombHoverCoord={bombHoverCoord}
           effectEvent={effectEvent}
+          vfxResetSignal={vfxResetSignal}
           activeStreak={streak}
           boardRef={boardRef}
           onBombCellClick={handleBombCellClick}
@@ -2190,22 +2293,25 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
-      {/* Floating Dragged Piece (Scaled up + Touch Finger Lift Offset, GPU translate3d) */}
+      {/* Floating Dragged Piece (Portal to body so arena-stage transform never shifts fixed coords) */}
       {drag && (() => {
-        const dragX = drag.pointerX;
+        const halfW = (drag.piece.width * boardCellEstimate * VFX_BUDGET_TOKENS.dragScaleMultiplier) / 2;
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 440;
+        const clampedX = Math.max(halfW + 6, Math.min(vw - halfW - 6, drag.pointerX));
         const dragY = drag.pointerY - (drag.isTouch ? getTouchLiftOffsetPx(boardCellEstimate) : 0);
-        return (
+        const overlay = (
           <div
             className="drag-overlay lifted"
             style={{
               left: 0,
               top: 0,
-              transform: `translate3d(${dragX}px, ${dragY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
+              transform: `translate3d(${clampedX}px, ${dragY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
             }}
           >
             <PieceMini piece={drag.piece} skin={skin} cellSize={boardCellEstimate} />
           </div>
         );
+        return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
       })()}
 
       {/* Pause & Settings Modal (Classic / Adventure / Trial) */}
@@ -2794,7 +2900,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                       if (reviveBusy || billingBusy) return;
                       setReviveBusy(true);
                       try {
-                        await onQuickBuyAbilityPack();
+                        const ok = await onQuickBuyAbilityPack();
+                        if (ok === false) return;
                         executeClassicRevive();
                       } finally {
                         setReviveBusy(false);

@@ -329,7 +329,12 @@ class SoundEngine {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        this.ctx = null;
+        return null;
+      }
       try {
         const comp = this.ctx.createDynamicsCompressor();
         comp.threshold.setValueAtTime(-12, this.ctx.currentTime);
@@ -344,7 +349,7 @@ class SoundEngine {
       }
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
