@@ -85,6 +85,22 @@ export async function initializeAdMobAndConsent(): Promise<void> {
   return adMobInitPromise;
 }
 
+/**
+ * Re-opens the Google UMP GDPR consent / privacy preferences form for EU/UK users.
+ */
+export async function openAdPrivacyOptions(): Promise<'opened' | 'unavailable'> {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) {
+    return 'unavailable';
+  }
+  try {
+    await initializeAdMobAndConsent();
+    await AdMob.showPrivacyOptionsForm();
+    return 'opened';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 export const REWARDED_AD_OFFERS: Record<RewardedAdPlacement, RewardedAdConfig> = {
   daily_trophies: {
     placement: 'daily_trophies',

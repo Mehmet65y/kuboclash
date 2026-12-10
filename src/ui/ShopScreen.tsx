@@ -1,5 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AppLanguage, formatNumber, t } from '../systems/i18n';
 import { AbilityType } from '../engine/types';
 import { SAMPLE_PIECES } from './bundleSamples';
 import { PieceMini } from '../render/PieceMini';
@@ -55,6 +56,7 @@ export type ShopTab = 'bundles' | 'themes' | 'skins' | 'abilities';
 
 interface ShopScreenProps {
   profile: PlayerProfile;
+  language?: AppLanguage;
   initialTab?: ShopTab;
   onTabChange?: (tab: ShopTab) => void;
   onBuyOrEquipTheme: (themeId: string) => void;
@@ -107,6 +109,7 @@ const ModalLoadingFallback: React.FC = () => (
 
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   profile,
+  language = 'en',
   initialTab = 'bundles',
   onTabChange,
   onBuyOrEquipTheme,
@@ -266,7 +269,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             </div>
             <div className="shop-hero-sub">
               {tab === 'bundles'
-                ? 'Paketleri incele, temaları canlı dene'
+                ? t(language, 'shop_subtitle')
                 : tab === 'themes'
                   ? 'Temalar yalnızca oyun içinde görünür'
                   : tab === 'skins'
@@ -566,13 +569,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                   )}
                   {active ? (
-                    <span className="pack-badge active">Aktif</span>
+                    <span className="pack-badge active">{t(language, 'shop_active_badge')}</span>
                   ) : theme.badge ? (
                     <span className="pack-badge">{theme.badge}</span>
                   ) : null}
 
                   <span className="pack-preview-hint">
-                    <PlayArrowIcon size={11} /> İncele &amp; Dene
+                    <PlayArrowIcon size={11} /> {t(language, 'shop_preview_try')}
                   </span>
                 </div>
 
@@ -581,11 +584,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   <div className="pack-price-bar">
                     {active ? (
                       <span className="price-capsule active" style={{ width: '100%' }}>
-                        <CheckTickIcon size={14} color="#f8fafc" /> Kuşanıldı
+                        <CheckTickIcon size={14} color="#f8fafc" /> {t(language, 'shop_equipped')}
                       </span>
                     ) : owned ? (
                       <span className="price-capsule owned" style={{ width: '100%' }}>
-                        Sahipsin • Seç
+                        {t(language, 'shop_owned_select')}
                       </span>
                     ) : isExclusive ? (
                       <span className="price-capsule exclusive" style={{ width: '100%' }}>
@@ -593,7 +596,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </span>
                     ) : (
                       <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
-                        <TrophyArt size={14} /> {theme.price.toLocaleString('tr-TR')}
+                        <TrophyArt size={14} /> {formatNumber(language, theme.price)}
                       </span>
                     )}
                   </div>
@@ -644,7 +647,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                   )}
                   <span className="pack-preview-hint" style={{ position: 'absolute', bottom: 6, right: 6 }}>
-                    <EyePreviewIcon size={12} /> Önizle
+                    <EyePreviewIcon size={12} /> {t(language, 'shop_preview')}
                   </span>
                 </div>
 
@@ -653,15 +656,15 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   <div className="pack-price-bar">
                     {active ? (
                       <span className="price-capsule active" style={{ width: '100%' }}>
-                        <CheckTickIcon size={14} color="#f8fafc" /> Kuşanıldı
+                        <CheckTickIcon size={14} color="#f8fafc" /> {t(language, 'shop_equipped')}
                       </span>
                     ) : owned ? (
                       <span className="price-capsule owned" style={{ width: '100%' }}>
-                        Sahipsin • Seç
+                        {t(language, 'shop_owned_select')}
                       </span>
                     ) : (
                       <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
-                        <TrophyArt size={14} /> {skin.price.toLocaleString('tr-TR')}
+                        <TrophyArt size={14} /> {formatNumber(language, skin.price)}
                       </span>
                     )}
                   </div>

@@ -1,7 +1,21 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Settings } from 'lucide-react';
-import { AppLanguage, loadLanguage, saveLanguage, t } from '../systems/i18n';
+import {
+  AppLanguage,
+  applyLanguageDocumentAttrs,
+  formatNumber,
+  loadLanguage,
+  saveLanguage,
+  t,
+} from '../systems/i18n';
+import {
+  applyGraphicsQuality,
+  clearAllSavedProgress,
+  GraphicsQuality,
+  loadGraphicsQuality,
+  saveGraphicsQuality,
+} from '../systems/preferences';
 import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
@@ -169,6 +183,17 @@ const MainGameApp: React.FC = () => {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [language, setLanguage] = useState<AppLanguage>(() => loadLanguage());
   const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.enabled);
+  const [musicVolume, setMusicVolume] = useState<number>(() => sound.musicVolume);
+  const [sfxVolume, setSfxVolume] = useState<number>(() => sound.sfxVolume);
+  const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>(() => loadGraphicsQuality());
+
+  useEffect(() => {
+    applyLanguageDocumentAttrs(language);
+  }, [language]);
+
+  useEffect(() => {
+    applyGraphicsQuality(graphicsQuality);
+  }, [graphicsQuality]);
   const prevScreenRef = useRef<Screen>('home');
   const screenTransitionClass = useMemo(() => {
     const prevIdx = NAV_TAB_INDEX[prevScreenRef.current];
@@ -450,6 +475,7 @@ const MainGameApp: React.FC = () => {
       rankModalOpen ||
       profileModalOpen ||
       reviewModalOpen ||
+      settingsModalOpen ||
       exitConfirmOpen
   );
 
@@ -463,6 +489,10 @@ const MainGameApp: React.FC = () => {
   // Android hardware Back button & browser popstate integration
   const hardwareBackRef = useRef<() => void>(() => {});
   hardwareBackRef.current = () => {
+    if (settingsModalOpen) {
+      setSettingsModalOpen(false);
+      return;
+    }
     if (rewardReveal) {
       setRewardReveal(null);
       return;
@@ -1460,9 +1490,9 @@ const MainGameApp: React.FC = () => {
               </button>
 
               <div className="pill-group">
-                <button className={`trophy-pill tabular-nums ${trophyBump ? 'is-bumping' : ''}`} onClick={() => setScreen('shop')} title="Mağaza">
+                <button className={`trophy-pill tabular-nums ${trophyBump ? 'is-bumping' : ''}`} onClick={() => setScreen('shop')} title={t(language, 'nav_shop')}>
                   <TrophyArt size={18} />
-                  {profile.trophies.toLocaleString('tr-TR')}
+                  {formatNumber(language, profile.trophies)}
                 </button>
                 <button
                   className={`circle-btn ${profile.soundEnabled ? '' : 'muted'}`}
@@ -1478,8 +1508,8 @@ const MainGameApp: React.FC = () => {
                     sound.playClick();
                     setSettingsModalOpen(true);
                   }}
-                  aria-label={t(language, 'settingsTitle')}
-                  title={t(language, 'settingsTitle')}
+                  aria-label={t(language, 'settings_title')}
+                  title={t(language, 'settings_title')}
                 >
                   <Settings size={18} color="#e2e8f0" />
                 </button>
@@ -1565,6 +1595,7 @@ const MainGameApp: React.FC = () => {
               {screen === 'home' && (
                 <HomeScreen
                   profile={profile}
+                  language={language}
                   onStartClassic={() => {
                     sound.playClick();
                     setActiveLiveEvent(null);
@@ -1615,6 +1646,7 @@ const MainGameApp: React.FC = () => {
               {screen === 'vs_lobby' && (
                 <VsLobbyScreen
                   profile={profile}
+                  language={language}
                   activeRoom={activeRoom}
                   onOpenRoomModal={() => {
                     sound.playClick();
@@ -1641,6 +1673,7 @@ const MainGameApp: React.FC = () => {
               {screen === 'leaderboard' && (
                 <LeaderboardScreen
                   profile={profile}
+                  language={language}
                   onStartVs={() => {
                     sound.playClick();
                     setScreen('vs_lobby');
@@ -1676,6 +1709,7 @@ const MainGameApp: React.FC = () => {
               {screen === 'shop' && (
                 <ShopScreen
                   profile={profile}
+                  language={language}
                   initialTab={shopTab}
                   onTabChange={setShopTab}
                   onBuyOrEquipTheme={handleBuyOrEquipTheme}
@@ -1709,6 +1743,11 @@ const MainGameApp: React.FC = () => {
                 trialThemeId={screen === 'theme_trial' ? trialThemeId : null}
                 liveEvent={screen === 'classic' ? activeLiveEvent : null}
                 profile={profile}
+                language={language}
+                onOpenSettings={() => {
+                  sound.playClick();
+                  setSettingsModalOpen(true);
+                }}
                 onBack={() => {
                   setActiveLiveEvent(null);
                   if (!profile.ftueCompleted) {
@@ -1804,7 +1843,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <HomeGameIcon size={22} color={screen === 'home' ? '#38BDF8' : '#93C5FD'} />
               </span>
-              <span className="nav-label">{t(language, 'navHome')}</span>
+              <span className="nav-label">{t(language, 'nav_home')}</span>
             </button>
             <button
               className={`nav-item ${screen === 'vs_lobby' ? 'active' : ''}`}
@@ -1816,7 +1855,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <SwordsArt size={22} />
               </span>
-              <span className="nav-label">{t(language, 'nav1v1')}</span>
+              <span className="nav-label">{t(language, 'nav_vs')}</span>
             </button>
             <button
               className={`nav-item ${screen === 'leaderboard' ? 'active' : ''}`}
@@ -1828,7 +1867,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <TrophyArt size={22} />
               </span>
-              <span className="nav-label">{t(language, 'navLeaderboard')}</span>
+              <span className="nav-label">{t(language, 'nav_leaderboard')}</span>
             </button>
             <button
               className={`nav-item ${screen === 'shop' ? 'active' : ''}`}
@@ -1841,7 +1880,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <ShopBagGameIcon size={22} color={screen === 'shop' ? '#38BDF8' : '#93C5FD'} />
               </span>
-              <span className="nav-label">{t(language, 'navShop')}</span>
+              <span className="nav-label">{t(language, 'nav_shop')}</span>
             </button>
           </nav>
         )}
@@ -1986,23 +2025,53 @@ const MainGameApp: React.FC = () => {
         {settingsModalOpen && (
           <SettingsModal
             musicEnabled={profile.musicEnabled ?? true}
+            musicVolume={musicVolume}
             soundEnabled={profile.soundEnabled}
+            sfxVolume={sfxVolume}
             hapticsEnabled={hapticsEnabled}
+            graphicsQuality={graphicsQuality}
             language={language}
             playerId={profile.id}
             onToggleMusic={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
+            onChangeMusicVolume={(val) => {
+              sound.setMusicVolume(val);
+              setMusicVolume(val);
+            }}
             onToggleSound={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
+            onChangeSfxVolume={(val) => {
+              sound.setSfxVolume(val);
+              setSfxVolume(val);
+            }}
             onToggleHaptics={() => {
               const next = !hapticsEnabled;
               haptics.setEnabled(next);
               setHapticsEnabled(next);
               if (next) void haptics.light();
             }}
+            onChangeGraphicsQuality={(q) => {
+              saveGraphicsQuality(q);
+              setGraphicsQuality(q);
+              sound.playClick();
+            }}
             onSelectLanguage={(lang) => {
               setLanguage(lang);
               saveLanguage(lang);
               sound.playClick();
             }}
+            onRateGame={() => {
+              sound.playClick();
+              setSettingsModalOpen(false);
+              setReviewModalOpen(true);
+            }}
+            onResetProgress={() => {
+              clearAllSavedProgress();
+              const fresh = loadProfile();
+              setProfile(fresh.profile);
+              setSettingsModalOpen(false);
+              setScreen('home');
+              showToast(t(language, 'settings_reset_done'), 'success');
+            }}
+            onToast={showToast}
             onClose={() => setSettingsModalOpen(false)}
           />
         )}
@@ -2012,31 +2081,7 @@ const MainGameApp: React.FC = () => {
         {reviewModalOpen && (
           <Suspense fallback={<ModalLoadingFallback />}>
             <ReviewPromptModal onClose={() => setReviewModalOpen(false)} />
-          {settingsModalOpen && (
-          <SettingsModal
-            musicEnabled={profile.musicEnabled ?? true}
-            soundEnabled={profile.soundEnabled}
-            hapticsEnabled={hapticsEnabled}
-            language={language}
-            playerId={profile.id}
-            onToggleMusic={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
-            onToggleSound={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
-            onToggleHaptics={() => {
-              const next = !hapticsEnabled;
-              haptics.setEnabled(next);
-              setHapticsEnabled(next);
-              if (next) void haptics.light();
-            }}
-            onSelectLanguage={(lang) => {
-              setLanguage(lang);
-              saveLanguage(lang);
-              sound.playClick();
-            }}
-            onClose={() => setSettingsModalOpen(false)}
-          />
-        )}
-
-        </Suspense>
+          </Suspense>
         )}
 
         {exitConfirmOpen && (
@@ -2056,7 +2101,7 @@ const MainGameApp: React.FC = () => {
                 </button>
               </div>
               <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--ink-mid)', lineHeight: 1.45 }}>
-                KuboClash&apos;ten çıkmak istediğine emin misin?
+                {t(language, 'exit_confirm_msg')}
               </p>
               <div className="modal-actions" style={{ display: 'flex', gap: 10, width: '100%' }}>
                 <button
@@ -2065,7 +2110,7 @@ const MainGameApp: React.FC = () => {
                   style={{ flex: 1, minHeight: 46 }}
                   onClick={() => setExitConfirmOpen(false)}
                 >
-                  Devam Et
+                  {t(language, 'common_continue')}
                 </button>
                 <button
                   type="button"
@@ -2085,7 +2130,7 @@ const MainGameApp: React.FC = () => {
                     }
                   }}
                 >
-                  Çıkış Yap
+                  {t(language, 'common_exit')}
                 </button>
               </div>
             </div>

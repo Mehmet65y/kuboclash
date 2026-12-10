@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AppLanguage, t } from '../systems/i18n';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { PlayerProfile } from '../systems/economy';
 import { multiplayer, PresenceSnapshot } from '../systems/multiplayer';
@@ -35,6 +36,7 @@ import { RankTagPill } from './components/StudioUI';
 
 interface VsLobbyScreenProps {
   profile: PlayerProfile;
+  language?: AppLanguage;
   activeRoom?: ActiveRoomSession | null;
   onOpenRoomModal?: () => void;
   onCancelActiveRoom?: () => void;
@@ -46,6 +48,7 @@ interface VsLobbyScreenProps {
 
 export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
   profile,
+  language = 'en',
   activeRoom = null,
   onOpenRoomModal,
   onCancelActiveRoom,
@@ -221,13 +224,13 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       {/* Sub-navigation: Quick Match / Open Rooms / Create & Invite */}
       <div className="tab-bar vs-tab-bar">
         <button className={`tab-btn ${subTab === 'match' ? 'active' : ''}`} onClick={() => setSubTab('match')}>
-          Eşleşme
+          {t(language, 'vs_tab_matchmaking')}
         </button>
         <button className={`tab-btn tabular-nums ${subTab === 'rooms' ? 'active' : ''}`} onClick={() => setSubTab('rooms')}>
-          Odalar ({rooms.length})
+          {t(language, 'vs_tab_rooms', rooms.length)}
         </button>
         <button className={`tab-btn ${subTab === 'create' ? 'active' : ''}`} onClick={() => setSubTab('create')}>
-          Oda Kur
+          {t(language, 'vs_tab_create')}
         </button>
       </div>
 

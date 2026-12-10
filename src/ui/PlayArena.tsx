@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
+import { Settings } from 'lucide-react';
+import { AppLanguage, formatNumber, t } from '../systems/i18n';
 import { ANIMATION_TOKENS, getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
 import {
   applyAbilityBomb,
@@ -86,6 +88,8 @@ interface PlayArenaProps {
   trialThemeId?: string | null;
   liveEvent?: LiveEventSpec | null;
   profile: PlayerProfile;
+  language?: AppLanguage;
+  onOpenSettings?: () => void;
   onBack: () => void;
   onToggleSound?: () => void;
   onToggleMusic?: () => void;
@@ -142,6 +146,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   trialThemeId = null,
   liveEvent = null,
   profile,
+  language = 'en',
+  onOpenSettings,
   onBack,
   onToggleSound,
   onToggleMusic,
@@ -1861,13 +1867,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               {isTrialMode
                 ? 'DENEME SKORU'
                 : mode === 'vs'
-                  ? 'SKORUN'
+                  ? t(language, 'hud_score')
                   : mode === 'adventure'
-                    ? `BÖLÜM ${level?.id}`
-                    : 'SKOR'}
+                    ? t(language, 'pause_level_label', level?.id ?? 1)
+                    : t(language, 'hud_score')}
             </div>
             <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
-              {displayScore.toLocaleString('tr-TR')}
+              {formatNumber(language, displayScore)}
             </div>
           </div>
 
@@ -1875,13 +1881,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div className={`score-box ${recordLivePassed ? 'record-live-gold' : ''}`}>
               <div className="score-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                 {recordLivePassed && <CrownTierIcon size={12} color="#facc15" />}
-                {recordLivePassed ? 'YENİ REKOR' : 'REKOR'}
+                {t(language, 'hud_record')}
               </div>
               <div
                 className={`score-value score-value-record tabular-nums ${recordLivePassed && scoreTickActive ? 'is-ticking' : ''}`}
                 style={{ color: recordLivePassed ? '#fef08a' : '#fde047' }}
               >
-                {Math.max(profile.bestClassicScore, displayScore).toLocaleString('tr-TR')}
+                {formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}
               </div>
             </div>
           )}
@@ -1902,8 +1908,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 sound.playClick();
                 setPauseOpen(true);
               }}
-              title="Duraklat &amp; Ayarlar"
-              aria-label="Duraklat"
+              title={t(language, 'hud_pause')}
+              aria-label={t(language, 'hud_pause')}
             >
               <PauseBarsIcon size={18} />
             </button>
@@ -2331,7 +2337,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <StudioModalHeader
               title={
                 <>
-                  <PauseBarsIcon size={18} /> Oyun Duraklatıldı
+                  <PauseBarsIcon size={18} /> {t(language, 'pause_title')}
                 </>
               }
               onClose={() => setPauseOpen(false)}
@@ -2339,17 +2345,19 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
             <div className="modal-stats">
               <div className="modal-stat-box">
-                <div className="score-label">MEVCUT SKOR</div>
+                <div className="score-label">{t(language, 'pause_current_score')}</div>
                 <div className="font-display tabular-nums" style={{ fontSize: 22, marginTop: 2, color: '#1d4ed8' }}>
-                  {score.toLocaleString('tr-TR')}
+                  {formatNumber(language, score)}
                 </div>
               </div>
               <div className="modal-stat-box">
-                <div className="score-label">{mode === 'adventure' ? `BÖLÜM ${level?.id}` : 'REKOR'}</div>
+                <div className="score-label">
+                  {mode === 'adventure' ? t(language, 'pause_level_label', level?.id ?? 1) : t(language, 'hud_record')}
+                </div>
                 <div className="font-display tabular-nums" style={{ fontSize: 22, marginTop: 2, color: '#b45309' }}>
                   {mode === 'adventure'
-                    ? `${linesTotal}/${level?.targetLines ?? 0} Satır`
-                    : Math.max(profile.bestClassicScore, score).toLocaleString('tr-TR')}
+                    ? t(language, 'pause_lines_progress', linesTotal, level?.targetLines ?? 0)
+                    : formatNumber(language, Math.max(profile.bestClassicScore, score))}
                 </div>
               </div>
             </div>
@@ -2366,10 +2374,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 >
                   <span className="pause-toggle-left">
                     {profile.soundEnabled ? <SoundOnIcon size={18} color="#1d4ed8" /> : <SoundOffIcon size={18} color="#94a3b8" />}
-                    <span>Ses Efektleri</span>
+                    <span>{t(language, 'settings_sfx')}</span>
                   </span>
                   <span className={`pause-toggle-pill ${profile.soundEnabled ? 'on' : 'off'}`}>
-                    {profile.soundEnabled ? 'Açık' : 'Kapalı'}
+                    {profile.soundEnabled ? t(language, 'common_on') : t(language, 'common_off')}
                   </span>
                 </button>
               )}
@@ -2385,10 +2393,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 >
                   <span className="pause-toggle-left">
                     <MusicNoteIcon size={18} color={(profile.musicEnabled ?? true) ? '#f59e0b' : '#94a3b8'} />
-                    <span>Müzik</span>
+                    <span>{t(language, 'settings_music')}</span>
                   </span>
                   <span className={`pause-toggle-pill ${(profile.musicEnabled ?? true) ? 'on' : 'off'}`}>
-                    {(profile.musicEnabled ?? true) ? 'Açık' : 'Kapalı'}
+                    {(profile.musicEnabled ?? true) ? t(language, 'common_on') : t(language, 'common_off')}
                   </span>
                 </button>
               )}
@@ -2406,39 +2414,52 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               >
                 <span className="pause-toggle-left">
                   <VibrateIcon size={18} color={hapticsEnabled ? '#2563eb' : '#94a3b8'} />
-                  <span>Titreşim</span>
+                  <span>{t(language, 'settings_haptics')}</span>
                 </span>
                 <span className={`pause-toggle-pill ${hapticsEnabled ? 'on' : 'off'}`}>
-                  {hapticsEnabled ? 'Açık' : 'Kapalı'}
+                  {hapticsEnabled ? t(language, 'common_on') : t(language, 'common_off')}
                 </span>
               </button>
             </div>
 
+            {onOpenSettings && (
+              <GameButton
+                variant="slate"
+                style={{ width: '100%', minHeight: 48, padding: '11px 16px', fontSize: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                onClick={() => {
+                  sound.playClick();
+                  onOpenSettings();
+                }}
+              >
+                <Settings size={17} /> {t(language, 'hud_settings')}
+              </GameButton>
+            )}
+
             <GameButton
               variant="green"
-              style={{ width: '100%', padding: '14px 18px', fontSize: 17 }}
+              style={{ width: '100%', minHeight: 48, padding: '14px 18px', fontSize: 17 }}
               onClick={() => {
                 sound.playClick();
                 setPauseOpen(false);
               }}
             >
-              <PlayArrowIcon size={19} color="#f8fafc" /> Devam Et
+              <PlayArrowIcon size={19} color="#f8fafc" /> {t(language, 'pause_resume')}
             </GameButton>
 
             <div style={{ display: 'flex', gap: 10, width: '100%' }}>
               <GameButton
                 variant="blue"
-                style={{ flex: 1, fontSize: 13 }}
+                style={{ flex: 1, minHeight: 48, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
                   initSession(false);
                 }}
               >
-                <RefreshTrayIcon size={16} /> Yeniden Başlat
+                <RefreshTrayIcon size={16} /> {t(language, 'pause_restart')}
               </GameButton>
               <GameButton
                 variant="slate"
-                style={{ flex: 1, fontSize: 13 }}
+                style={{ flex: 1, minHeight: 48, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
                   if (mode === 'classic' && scoreRef.current > 0) {
@@ -2448,7 +2469,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   onBack();
                 }}
               >
-                Ana Menüye Dön
+                {t(language, 'pause_main_menu')}
               </GameButton>
             </div>
           </div>
@@ -2461,15 +2482,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           <div className="modal-card modal-enter">
             <SwordsArt size={44} />
             <h2 className="font-display" style={{ margin: 0, fontSize: 24 }}>
-              Düello Devam Ediyor!
+              {t(language, 'duel_leave_title')}
             </h2>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700, lineHeight: 1.45 }}>
-              Maçtan ayrılırsan bu düellodan çekilmiş sayılırsın ve kupa ödülü kazanamazsın. Devam etmek ister misin?
+              {t(language, 'duel_leave_msg')}
             </p>
             <div style={{ display: 'flex', gap: 10, width: '100%', marginTop: 4 }}>
               <GameButton
                 variant="danger"
-                style={{ flex: 1, fontSize: 14 }}
+                style={{ flex: 1, minHeight: 48, fontSize: 14 }}
                 onClick={() => {
                   if (isLiveHumanRef.current) {
                     multiplayer.sendForfeit();
@@ -2478,17 +2499,17 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   onBack();
                 }}
               >
-                Maçtan Ayrıl
+                {t(language, 'common_exit')}
               </GameButton>
               <GameButton
                 variant="green"
-                style={{ flex: 1.3, padding: '12px 14px', fontSize: 15 }}
+                style={{ flex: 1.3, minHeight: 48, padding: '12px 14px', fontSize: 15 }}
                 onClick={() => {
                   sound.playClick();
                   setVsLeaveConfirmOpen(false);
                 }}
               >
-                Devam Et
+                {t(language, 'common_continue')}
               </GameButton>
             </div>
           </div>

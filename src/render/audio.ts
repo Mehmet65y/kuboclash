@@ -228,12 +228,38 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
   },
 };
 
+function loadSavedVolume(key: string, fallback: number): number {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
+  } catch {
+    // Ignore storage errors
+  }
+  return fallback;
+}
+
+function saveVolume(key: string, value: number): void {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, String(Math.max(0, Math.min(1, value))));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterLimiter: DynamicsCompressorNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   public enabled = true;
   public musicEnabled = true;
+  public sfxVolume = loadSavedVolume('kuboclash_sfx_vol_v1', 0.9);
+  public musicVolume = loadSavedVolume('kuboclash_music_vol_v1', 0.8);
 
   private musicMode: MusicMode = 'off';
   private musicTimer: number | null = null;
@@ -344,8 +370,19 @@ class SoundEngine {
         comp.release.setValueAtTime(0.14, this.ctx.currentTime);
         comp.connect(this.ctx.destination);
         this.masterLimiter = comp;
+        const sfx = this.ctx.createGain();
+        sfx.gain.setValueAtTime(this.sfxVolume, this.ctx.currentTime);
+        sfx.connect(comp);
+        this.sfxGain = sfx;
+
+        const music = this.ctx.createGain();
+        music.gain.setValueAtTime(this.musicVolume, this.ctx.currentTime);
+        music.connect(comp);
+        this.musicGain = music;
       } catch {
         this.masterLimiter = null;
+        this.sfxGain = null;
+        this.musicGain = null;
       }
     }
     if (this.ctx.state === 'suspended') {
@@ -355,7 +392,29 @@ class SoundEngine {
   }
 
   private getOutputNode(ctx: AudioContext): AudioNode {
-    return this.masterLimiter ?? ctx.destination;
+    return this.sfxGain ?? this.masterLimiter ?? ctx.destination;
+  }
+
+  private getMusicOutputNode(ctx: AudioContext): AudioNode {
+    return this.musicGain ?? this.masterLimiter ?? ctx.destination;
+  }
+
+  public setSfxVolume(value: number) {
+    const clamped = Math.max(0, Math.min(1, value));
+    this.sfxVolume = clamped;
+    saveVolume('kuboclash_sfx_vol_v1', clamped);
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setValueAtTime(clamped, this.ctx.currentTime);
+    }
+  }
+
+  public setMusicVolume(value: number) {
+    const clamped = Math.max(0, Math.min(1, value));
+    this.musicVolume = clamped;
+    saveVolume('kuboclash_music_vol_v1', clamped);
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setValueAtTime(clamped, this.ctx.currentTime);
+    }
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -481,7 +540,7 @@ class SoundEngine {
     gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
-    gain.connect(this.getOutputNode(ctx));
+    gain.connect(this.getMusicOutputNode(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }
@@ -511,7 +570,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this.getOutputNode(ctx));
+    gain.connect(this.getMusicOutputNode(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.02);
   }

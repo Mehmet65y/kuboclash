@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { AppLanguage } from '../systems/i18n';
 import { createPortal } from 'react-dom';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
@@ -33,6 +34,7 @@ import {
 
 interface LeaderboardScreenProps {
   profile: PlayerProfile;
+  language?: AppLanguage;
   onStartVs: () => void;
   onStartClassic?: () => void;
   onClaimDailyTournament?: () => void;

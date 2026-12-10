@@ -16,7 +16,8 @@ import {
 import { isClubChestReady, syncClubState } from '../systems/clubSystem';
 import { getActiveLiveEvent, syncLiveEventState } from '../systems/liveEvents';
 import { ADVENTURE_LEVELS } from '../systems/levels';
-import { getCuratedThemes, getThemeById } from '../systems/themes';
+import { AppLanguage, formatNumber, t } from '../systems/i18n';
+import { getThemeById, getCuratedThemes } from '../systems/themes';
 import {
   AwardMedalIcon,
   CalendarGiftIcon,
@@ -35,6 +36,7 @@ import {
 
 interface HomeScreenProps {
   profile: PlayerProfile;
+  language?: AppLanguage;
   onStartClassic: () => void;
   onOpenLeaderboard: () => void;
   onOpenRankRoadmap: () => void;
@@ -50,6 +52,7 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   profile,
+  language = 'en',
   onStartClassic,
   onOpenLeaderboard,
   onOpenRankRoadmap,
@@ -153,7 +156,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             className="arena-swap-pill arena-swap-trigger"
             onClick={onOpenShop}
           >
-            <span>Temalar</span>
+            <span>{t(language, 'home_themes')}</span>
             <ChevronRightIcon size={13} color="#1d4ed8" />
           </button>
         </div>
@@ -175,23 +178,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="home-stats-dock">
           <div className="home-stat-cell">
             <span className="home-stat-label">
-              <AwardMedalIcon size={13} color="#FDE047" /> En İyi
+              <AwardMedalIcon size={13} color="#FDE047" /> {t(language, 'home_best')}
             </span>
             <span className="home-stat-val tabular-nums" style={{ color: '#fde047' }}>
-              {profile.bestClassicScore.toLocaleString('tr-TR')}
+              {formatNumber(language, profile.bestClassicScore)}
             </span>
           </div>
           <div className="home-stat-cell home-stat-divider">
             <span className="home-stat-label">
-              <FlameStreakIcon size={13} color="#FB923C" /> Haftalık
+              <FlameStreakIcon size={13} color="#FB923C" /> {t(language, 'home_weekly')}
             </span>
             <span className="home-stat-val tabular-nums" style={{ color: '#7dd3fc' }}>
-              {profile.weeklyBestScore.toLocaleString('tr-TR')}
+              {formatNumber(language, profile.weeklyBestScore)}
             </span>
           </div>
           <div className="home-stat-cell">
             <span className="home-stat-label">
-              <SparkleMagicIcon size={13} color="#34D399" /> Macera
+              <SparkleMagicIcon size={13} color="#34D399" /> {t(language, 'home_adventure')}
             </span>
             <span className="home-stat-val tabular-nums" style={{ color: '#6ee7b7' }}>
               {profile.completedLevels.length}/{ADVENTURE_LEVELS.length}
@@ -208,8 +211,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <UsersDuoIcon size={19} color="#7DD3FC" />
           </div>
           <div className="home-live-card-text">
-            <span className="home-live-tag">KULÜP</span>
-            <strong>{club ? club.name : 'Katıl / Kur'}</strong>
+            <span className="home-live-tag">{t(language, 'home_club')}</span>
+            <strong>{club ? club.name : t(language, 'home_club_action')}</strong>
           </div>
         </button>
 
@@ -233,7 +236,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <TreasureChestIcon size={19} />
             </div>
             <div className="home-live-card-text">
-              <span className="home-live-tag">KUMBARA</span>
+              <span className="home-live-tag">{t(language, 'home_piggy_bank')}</span>
               <strong className="tabular-nums">{piggy.storedTrophies}/{piggy.capacity}</strong>
             </div>
           </button>
@@ -246,8 +249,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <SparkleMagicIcon size={19} color="#FDE047" />
             </div>
             <div className="home-live-card-text">
-              <span className="home-live-tag">{freeSpinReady ? 'ÜCRETSİZ!' : 'ÇARK'}</span>
-              <strong>Şans Çarkı</strong>
+              <span className="home-live-tag">{freeSpinReady ? t(language, 'home_free_tag') : t(language, 'home_lucky_wheel')}</span>
+              <strong>{t(language, 'home_lucky_wheel')}</strong>
             </div>
           </button>
         )}
@@ -275,7 +278,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <div className="home-action-deck">
         <button type="button" className="btn-game btn-play-hero btn-shine-sweep" onClick={onStartClassic}>
           <ClassicInfiniteIcon size={25} color="#FEF9C3" />
-          KLASİK OYNA
+          {t(language, 'home_classic_play')}
         </button>
       </div>
     </div>
