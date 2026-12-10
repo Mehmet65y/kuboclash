@@ -325,25 +325,34 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   type="button"
                   className="btn-game btn-gold tabular-nums"
                   style={{
-                    minHeight: 44,
-                    padding: '6px 10px',
-                    fontSize: 11.5,
+                    minHeight: 46,
+                    padding: profile.purchasedBundles.length > 0 ? '8px 14px' : '6px 10px',
+                    fontSize: profile.purchasedBundles.length > 0 ? 13 : 11.5,
                     borderRadius: 14,
+                    flex: profile.purchasedBundles.length > 0 ? 1 : undefined,
                     flexShrink: 0,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 5,
+                    justifyContent: profile.purchasedBundles.length > 0 ? 'space-between' : 'center',
+                    gap: 8,
                   }}
                   disabled={remainingAds <= 0 || Boolean(watchingAd)}
                   onClick={() => void triggerOptInAd('daily_trophies')}
                   title={t(language, 'shop_free_ad_badge', remainingAds, DAILY_REWARDED_AD_LIMIT)}
                 >
-                  <FilmRewardIcon size={14} color="#451a03" />
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <FilmRewardIcon size={16} color="#451a03" />
+                    {profile.purchasedBundles.length > 0 && (
+                      <span>{t(language, 'shop_free_ad_badge', remainingAds, DAILY_REWARDED_AD_LIMIT)}</span>
+                    )}
+                  </span>
                   <span>
                     {watchingAd === 'daily_trophies'
                       ? '...'
                       : remainingAds > 0
-                        ? `${tPlural(language, 'reward_trophies_one', 'reward_trophies_other', 10)} (${remainingAds})`
+                        ? profile.purchasedBundles.length > 0
+                          ? tPlural(language, 'reward_trophies_one', 'reward_trophies_other', 10)
+                          : `${tPlural(language, 'reward_trophies_one', 'reward_trophies_other', 10)} (${remainingAds})`
                         : t(language, 'shop_tomorrow')}
                   </span>
                 </button>
@@ -562,7 +571,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     width={180}
                     height={126}
                   />
-                  {!owned && (isExclusive || profile.trophies < theme.price) && (
+                  {!owned && (
                     <div className="shop-locked-chain-overlay" aria-hidden="true">
                       <div className="shop-chain-band diag-a">
                         <ChainBand3D className="shop-chain-svg" />
@@ -640,7 +649,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       <PieceMini piece={SAMPLE_PIECES[2]} skin={skin} cellSize={13} />
                     </div>
                   </div>
-                  {!owned && profile.trophies < skin.price && (
+                  {!owned && (
                     <div className="shop-locked-chain-overlay" aria-hidden="true">
                       <div className="shop-chain-band diag-a">
                         <ChainBand3D className="shop-chain-svg" />
