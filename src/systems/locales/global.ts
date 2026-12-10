@@ -48,7 +48,7 @@ export const ru: TranslationDict = {
   nav_leaderboard: 'Рейтинг',
   nav_shop: 'Магазин',
 
-  home_classic_play: 'КЛАССИКА',
+  home_classic_play: 'ИГРАТЬ',
   home_themes: 'Темы',
   home_best: 'РЕКОРД',
   home_weekly: 'НЕДЕЛЯ',
@@ -201,7 +201,7 @@ export const ar: TranslationDict = {
   nav_leaderboard: 'الترتيب',
   nav_shop: 'المتجر',
 
-  home_classic_play: 'لعب كلاسيكي',
+  home_classic_play: 'العب الآن',
   home_themes: 'السمات',
   home_best: 'الأفضل',
   home_weekly: 'الأسبوعي',
@@ -354,7 +354,7 @@ export const ja: TranslationDict = {
   nav_leaderboard: 'ランキング',
   nav_shop: 'ショップ',
 
-  home_classic_play: 'クラシックプレイ',
+  home_classic_play: '今すぐプレイ',
   home_themes: 'テーマ',
   home_best: 'ベスト',
   home_weekly: '週間',
@@ -507,7 +507,7 @@ export const ko: TranslationDict = {
   nav_leaderboard: '순위',
   nav_shop: '상점',
 
-  home_classic_play: '클래식 플레이',
+  home_classic_play: '지금 플레이',
   home_themes: '테마',
   home_best: '최고 기록',
   home_weekly: '주간',
@@ -659,7 +659,7 @@ export const zh: TranslationDict = {
   nav_leaderboard: '排行榜',
   nav_shop: '商店',
 
-  home_classic_play: '经典模式',
+  home_classic_play: '立即游玩',
   home_themes: '主题',
   home_best: '最高分',
   home_weekly: '每周',

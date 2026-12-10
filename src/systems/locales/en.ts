@@ -48,7 +48,7 @@ export const en: TranslationDict = {
   nav_leaderboard: 'Ranks',
   nav_shop: 'Shop',
 
-  home_classic_play: 'CLASSIC PLAY',
+  home_classic_play: 'PLAY NOW',
   home_themes: 'Themes',
   home_best: 'BEST',
   home_weekly: 'WEEKLY',

@@ -156,16 +156,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenRankRoadmap}
           >
             <LeagueShieldArt size={16} color={league.color} />
-            <span className="tabular-nums">{getLocalizedLeagueName(language, league.id, league.name)} • {profile.vsRating} MMR</span>
+            <span className="tabular-nums">{getLocalizedLeagueName(language, league.id, league.name)} • {profile.vsRating}</span>
           </button>
-          <button
-            type="button"
-            className="arena-swap-pill arena-swap-trigger"
-            onClick={onOpenShop}
-          >
-            <span>{t(language, 'home_themes')}</span>
-            <ChevronRightIcon size={13} color="#1d4ed8" />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            {onOpenPiggyBank && (
+              <button
+                type="button"
+                className="arena-swap-pill arena-swap-trigger tabular-nums"
+                onClick={onOpenPiggyBank}
+                title={t(language, 'home_piggy_bank')}
+                style={{
+                  background: piggyReady
+                    ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)'
+                    : 'rgba(15, 23, 42, 0.72)',
+                  color: piggyReady ? '#451a03' : '#fde047',
+                  borderColor: 'rgba(250, 204, 21, 0.5)',
+                  padding: '0 9px',
+                  gap: 4,
+                }}
+              >
+                <TreasureChestIcon size={14} />
+                <span>{piggy.storedTrophies}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="arena-swap-pill arena-swap-trigger"
+              onClick={onOpenShop}
+            >
+              <span>{t(language, 'home_themes')}</span>
+              <ChevronRightIcon size={13} color="#1d4ed8" />
+            </button>
+          </div>
         </div>
 
         <button
@@ -235,19 +257,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="home-event-prize tabular-nums">+{liveEvent.rewardTrophies}</span>
           )}
         </button>
-
-        {onOpenPiggyBank && (
-          <button type="button" className="home-live-card club" onClick={onOpenPiggyBank}>
-            {piggyReady && <span className="mode-tile-alert-dot" aria-hidden="true" />}
-            <div className="home-live-icon-box" aria-hidden="true">
-              <TreasureChestIcon size={19} />
-            </div>
-            <div className="home-live-card-text">
-              <span className="home-live-tag">{t(language, 'home_piggy_bank')}</span>
-              <strong className="tabular-nums">{piggy.storedTrophies}/{piggy.capacity}</strong>
-            </div>
-          </button>
-        )}
 
         {onOpenLuckyWheel && (
           <button type="button" className="home-live-card event" onClick={onOpenLuckyWheel}>

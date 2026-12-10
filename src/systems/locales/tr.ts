@@ -48,7 +48,7 @@ export const tr: TranslationDict = {
   nav_leaderboard: 'Sıralama',
   nav_shop: 'Mağaza',
 
-  home_classic_play: 'KLASİK OYNA',
+  home_classic_play: 'HEMEN OYNA',
   home_themes: 'Temalar',
   home_best: 'EN İYİ',
   home_weekly: 'HAFTALIK',

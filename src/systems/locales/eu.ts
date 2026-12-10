@@ -48,7 +48,7 @@ export const de: TranslationDict = {
   nav_leaderboard: 'Rangliste',
   nav_shop: 'Shop',
 
-  home_classic_play: 'KLASSISCH SPIELEN',
+  home_classic_play: 'JETZT SPIELEN',
   home_themes: 'Themen',
   home_best: 'REKORD',
   home_weekly: 'WOCHE',
@@ -201,7 +201,7 @@ export const fr: TranslationDict = {
   nav_leaderboard: 'Classement',
   nav_shop: 'Boutique',
 
-  home_classic_play: 'JOUER CLASSIQUE',
+  home_classic_play: 'JOUER',
   home_themes: 'Thèmes',
   home_best: 'RECORD',
   home_weekly: 'SEMAINE',
@@ -354,7 +354,7 @@ export const es: TranslationDict = {
   nav_leaderboard: 'Ranking',
   nav_shop: 'Tienda',
 
-  home_classic_play: 'JUGAR CLÁSICO',
+  home_classic_play: 'JUGAR YA',
   home_themes: 'Temas',
   home_best: 'RÉCORD',
   home_weekly: 'SEMANAL',
@@ -507,7 +507,7 @@ export const pt: TranslationDict = {
   nav_leaderboard: 'Ranking',
   nav_shop: 'Loja',
 
-  home_classic_play: 'JOGAR CLÁSSICO',
+  home_classic_play: 'JOGAR AGORA',
   home_themes: 'Temas',
   home_best: 'RECORDE',
   home_weekly: 'SEMANAL',
