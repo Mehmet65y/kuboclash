@@ -1,5 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
+import { Settings } from 'lucide-react';
+import { AppLanguage, loadLanguage, saveLanguage, t } from '../systems/i18n';
 import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
@@ -113,6 +115,7 @@ const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default:
 const RankRoadmapModal = lazy(() => import('./RankRoadmapModal').then((m) => ({ default: m.RankRoadmapModal })));
 const RoomWaitingModal = lazy(() => import('./RoomWaitingModal').then((m) => ({ default: m.RoomWaitingModal })));
 const ReviewPromptModal = lazy(() => import('./ReviewPromptModal').then((m) => ({ default: m.ReviewPromptModal })));
+const SettingsModal = lazy(() => import('./SettingsModal').then((m) => ({ default: m.SettingsModal })));
 
 const prefetchModals = () => {
   void import('./ClubModal');
@@ -163,6 +166,9 @@ const MainGameApp: React.FC = () => {
       : 'home'
   );
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [language, setLanguage] = useState<AppLanguage>(() => loadLanguage());
+  const [hapticsEnabled, setHapticsEnabled] = useState<boolean>(() => haptics.enabled);
   const prevScreenRef = useRef<Screen>('home');
   const screenTransitionClass = useMemo(() => {
     const prevIdx = NAV_TAB_INDEX[prevScreenRef.current];
@@ -1459,20 +1465,23 @@ const MainGameApp: React.FC = () => {
                   {profile.trophies.toLocaleString('tr-TR')}
                 </button>
                 <button
-                  className={`circle-btn ${profile.musicEnabled ?? true ? '' : 'muted'}`}
-                  onClick={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
-                  aria-label="Müziği Aç/Kapat"
-                  title={profile.musicEnabled ?? true ? 'Müzik Açık' : 'Müzik Kapalı'}
-                >
-                  <MusicNoteIcon size={18} color={profile.musicEnabled ?? true ? '#FDE047' : '#CBD5E1'} />
-                </button>
-                <button
                   className={`circle-btn ${profile.soundEnabled ? '' : 'muted'}`}
                   onClick={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
                   aria-label="Sesi Aç/Kapat"
                   title={profile.soundEnabled ? 'Ses Açık' : 'Ses Kapalı'}
                 >
                   {profile.soundEnabled ? <SoundOnIcon size={18} /> : <SoundOffIcon size={18} />}
+                </button>
+                <button
+                  className="circle-btn"
+                  onClick={() => {
+                    sound.playClick();
+                    setSettingsModalOpen(true);
+                  }}
+                  aria-label={t(language, 'settingsTitle')}
+                  title={t(language, 'settingsTitle')}
+                >
+                  <Settings size={18} color="#e2e8f0" />
                 </button>
               </div>
             </header>
@@ -1795,7 +1804,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <HomeGameIcon size={22} color={screen === 'home' ? '#38BDF8' : '#93C5FD'} />
               </span>
-              <span className="nav-label">Ana Menü</span>
+              <span className="nav-label">{t(language, 'navHome')}</span>
             </button>
             <button
               className={`nav-item ${screen === 'vs_lobby' ? 'active' : ''}`}
@@ -1807,7 +1816,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <SwordsArt size={22} />
               </span>
-              <span className="nav-label">1v1</span>
+              <span className="nav-label">{t(language, 'nav1v1')}</span>
             </button>
             <button
               className={`nav-item ${screen === 'leaderboard' ? 'active' : ''}`}
@@ -1819,7 +1828,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <TrophyArt size={22} />
               </span>
-              <span className="nav-label">Sıralama</span>
+              <span className="nav-label">{t(language, 'navLeaderboard')}</span>
             </button>
             <button
               className={`nav-item ${screen === 'shop' ? 'active' : ''}`}
@@ -1832,7 +1841,7 @@ const MainGameApp: React.FC = () => {
               <span className="nav-icon-wrap">
                 <ShopBagGameIcon size={22} color={screen === 'shop' ? '#38BDF8' : '#93C5FD'} />
               </span>
-              <span className="nav-label">Mağaza</span>
+              <span className="nav-label">{t(language, 'navShop')}</span>
             </button>
           </nav>
         )}
@@ -1974,12 +1983,60 @@ const MainGameApp: React.FC = () => {
             onShowToast={showToast}
           />
         )}
+        {settingsModalOpen && (
+          <SettingsModal
+            musicEnabled={profile.musicEnabled ?? true}
+            soundEnabled={profile.soundEnabled}
+            hapticsEnabled={hapticsEnabled}
+            language={language}
+            playerId={profile.id}
+            onToggleMusic={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
+            onToggleSound={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
+            onToggleHaptics={() => {
+              const next = !hapticsEnabled;
+              haptics.setEnabled(next);
+              setHapticsEnabled(next);
+              if (next) void haptics.light();
+            }}
+            onSelectLanguage={(lang) => {
+              setLanguage(lang);
+              saveLanguage(lang);
+              sound.playClick();
+            }}
+            onClose={() => setSettingsModalOpen(false)}
+          />
+        )}
+
         </Suspense>
 
         {reviewModalOpen && (
           <Suspense fallback={<ModalLoadingFallback />}>
             <ReviewPromptModal onClose={() => setReviewModalOpen(false)} />
-          </Suspense>
+          {settingsModalOpen && (
+          <SettingsModal
+            musicEnabled={profile.musicEnabled ?? true}
+            soundEnabled={profile.soundEnabled}
+            hapticsEnabled={hapticsEnabled}
+            language={language}
+            playerId={profile.id}
+            onToggleMusic={() => updateProfile((p) => ({ ...p, musicEnabled: !(p.musicEnabled ?? true) }))}
+            onToggleSound={() => updateProfile((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
+            onToggleHaptics={() => {
+              const next = !hapticsEnabled;
+              haptics.setEnabled(next);
+              setHapticsEnabled(next);
+              if (next) void haptics.light();
+            }}
+            onSelectLanguage={(lang) => {
+              setLanguage(lang);
+              saveLanguage(lang);
+              sound.playClick();
+            }}
+            onClose={() => setSettingsModalOpen(false)}
+          />
+        )}
+
+        </Suspense>
         )}
 
         {exitConfirmOpen && (
