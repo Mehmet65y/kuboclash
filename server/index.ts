@@ -13,6 +13,7 @@ const IS_PROD = process.argv.includes('--prod') || process.env.NODE_ENV === 'pro
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || (IS_PROD ? '0.0.0.0' : '127.0.0.1');
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const SERVE_STATIC = (process.env.SERVE_STATIC !== 'false') && (IS_PROD || process.env.SERVE_STATIC === '1') && fs.existsSync(path.join(DIST_DIR, 'index.html'));
 
 const MIME_TYPES: Record<string, string> = {
@@ -69,6 +70,28 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
+
+  if (req.method === 'GET' && (url.pathname === '/privacy' || url.pathname === '/privacy.html')) {
+    const file = fs.existsSync(path.join(PUBLIC_DIR, 'privacy.html'))
+      ? path.join(PUBLIC_DIR, 'privacy.html')
+      : path.join(DIST_DIR, 'privacy.html');
+    if (fs.existsSync(file)) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      fs.createReadStream(file).pipe(res);
+      return;
+    }
+  }
+
+  if (req.method === 'GET' && url.pathname === '/app-ads.txt') {
+    const file = fs.existsSync(path.join(PUBLIC_DIR, 'app-ads.txt'))
+      ? path.join(PUBLIC_DIR, 'app-ads.txt')
+      : path.join(DIST_DIR, 'app-ads.txt');
+    if (fs.existsSync(file)) {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      fs.createReadStream(file).pipe(res);
+      return;
+    }
+  }
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
     const presence = matchmaker.getPresenceSnapshot();
