@@ -562,9 +562,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </div>
                       <div className="shop-lock-medallion">
                         <Padlock3DArt size={28} />
-                        <span className="shop-lock-pill tabular-nums">
-                          {isExclusive ? 'Haftalık 1.' : `${theme.price.toLocaleString('tr-TR')} Kupa`}
-                        </span>
                       </div>
                     </div>
                   )}
@@ -643,9 +640,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </div>
                       <div className="shop-lock-medallion">
                         <Padlock3DArt size={26} />
-                        <span className="shop-lock-pill tabular-nums">
-                          {skin.price.toLocaleString('tr-TR')} Kupa
-                        </span>
                       </div>
                     </div>
                   )}

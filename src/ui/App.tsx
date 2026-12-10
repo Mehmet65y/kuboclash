@@ -47,7 +47,12 @@ import { haptics } from '../systems/haptics';
 import { initMobilePlatform } from '../systems/mobilePlatform';
 import { markReviewPromptShown, shouldPromptReview } from '../systems/reviewPrompt';
 import { LiveFriendInfo, multiplayer, RoomInvitePayload } from '../systems/multiplayer';
-import { claimRewardedAd, getRemainingRewardedAds, RewardedAdPlacement } from '../systems/rewardedAds';
+import {
+  claimRewardedAd,
+  getRemainingRewardedAds,
+  initializeAdMobAndConsent,
+  RewardedAdPlacement,
+} from '../systems/rewardedAds';
 import {
   FIRST_PURCHASE_BONUS,
   KUBO_PASS_GOLD_BUNDLE,
@@ -231,6 +236,7 @@ const MainGameApp: React.FC = () => {
 
   useEffect(() => {
     void billing.initialize(TL_STORE_BUNDLES).then((mode) => setBillingMode(mode));
+    void initializeAdMobAndConsent();
     if (initialLoad.seasonBadgeAwarded) {
       const b = initialLoad.seasonBadgeAwarded;
       showToast(`Yeni VS Sezonu! ${b.seasonLabel} ${b.leagueName} Rozeti +${b.rewardTrophies} Kupa kazandın!`);

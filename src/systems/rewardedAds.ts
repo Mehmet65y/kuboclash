@@ -1,4 +1,10 @@
 import { Capacitor } from '@capacitor/core';
+import {
+  AdMob,
+  AdmobConsentStatus,
+  MaxAdContentRating,
+  RewardAdPluginEvents,
+} from '@capacitor-community/admob';
 import { AbilityType } from '../engine/types';
 
 export type RewardedAdPlacement = 'daily_trophies' | 'free_ability' | 'classic_revive';
@@ -27,17 +33,57 @@ export interface RewardedAdOutcome {
   message: string;
 }
 
-interface NativeAdMobPlugin {
-  prepareRewardVideoAd?: (opts: { adId: string; isTesting?: boolean }) => Promise<void>;
-  showRewardVideoAd?: () => Promise<{ type?: string; amount?: number }>;
-}
-
 const STORAGE_KEY = 'kuboclash_rewarded_ads_v1';
 const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 export const DAILY_REWARDED_AD_LIMIT = 3;
 
 /** Official Google AdMob Android Rewarded Test Unit ID (override via VITE_ADMOB_REWARDED_ID for production) */
 export const DEFAULT_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
+
+let adMobInitPromise: Promise<void> | null = null;
+
+function getConfiguredRewardedAdUnitId(): string {
+  return (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_ADMOB_REWARDED_ID ||
+    DEFAULT_ADMOB_REWARDED_UNIT_ID
+  );
+}
+
+/**
+ * Initializes Google Mobile Ads SDK and requests UMP GDPR consent when running on native Android/iOS.
+ * Safe and no-op on web/test environments.
+ */
+export async function initializeAdMobAndConsent(): Promise<void> {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return;
+  if (adMobInitPromise) return adMobInitPromise;
+
+  adMobInitPromise = (async () => {
+    const adId = getConfiguredRewardedAdUnitId();
+    const isTesting = adId === DEFAULT_ADMOB_REWARDED_UNIT_ID;
+
+    try {
+      await AdMob.initialize({
+        initializeForTesting: isTesting,
+        maxAdContentRating: MaxAdContentRating.General,
+      });
+    } catch {
+      // Allow retry if initialization failed transiently
+      adMobInitPromise = null;
+      return;
+    }
+
+    try {
+      const consentInfo = await AdMob.requestConsentInfo();
+      if (consentInfo.isConsentFormAvailable && consentInfo.status === AdmobConsentStatus.REQUIRED) {
+        await AdMob.showConsentForm();
+      }
+    } catch {
+      // Non-blocking: offline or UMP unavailable must not block app startup
+    }
+  })();
+
+  return adMobInitPromise;
+}
 
 export const REWARDED_AD_OFFERS: Record<RewardedAdPlacement, RewardedAdConfig> = {
   daily_trophies: {
@@ -99,12 +145,8 @@ export function saveRewardedAdState(state: RewardedAdState): void {
   }
 }
 
-function getNativeAdMobPlugin(): NativeAdMobPlugin | null {
-  if (typeof window === 'undefined') return null;
-  if (!Capacitor.isNativePlatform()) return null;
-  const plugins = (window as unknown as { Capacitor?: { Plugins?: Record<string, unknown> } }).Capacitor?.Plugins;
-  const candidate = plugins?.AdMob as NativeAdMobPlugin | undefined;
-  return candidate && typeof candidate.showRewardVideoAd === 'function' ? candidate : null;
+function isNativeAdMobAvailable(): boolean {
+  return typeof window !== 'undefined' && Capacitor.isNativePlatform();
 }
 
 export function getRemainingRewardedAds(now = new Date()): number {
@@ -121,7 +163,7 @@ export async function claimRewardedAd(
   if (state.watchedToday >= state.dailyLimit) {
     return {
       granted: false,
-      mode: getNativeAdMobPlugin() ? 'admob' : 'sandbox',
+      mode: isNativeAdMobAvailable() ? 'admob' : 'sandbox',
       trophiesAwarded: 0,
       abilityAwarded: null,
       remainingToday: 0,
@@ -129,22 +171,33 @@ export async function claimRewardedAd(
     };
   }
 
-  const nativeAdMob = getNativeAdMobPlugin();
   let mode: 'admob' | 'sandbox' = 'sandbox';
 
-  if (nativeAdMob?.showRewardVideoAd) {
+  if (isNativeAdMobAvailable()) {
     mode = 'admob';
+    let rewardHandle: { remove: () => Promise<void> } | null = null;
     try {
-      const adId =
-        (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_ADMOB_REWARDED_ID ||
-        DEFAULT_ADMOB_REWARDED_UNIT_ID;
-      if (nativeAdMob.prepareRewardVideoAd) {
-        await nativeAdMob.prepareRewardVideoAd({
-          adId,
-          isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
-        });
+      await initializeAdMobAndConsent();
+      const adId = getConfiguredRewardedAdUnitId();
+      let earnedReward = false;
+      rewardHandle = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
+        earnedReward = true;
+      });
+      await AdMob.prepareRewardVideoAd({
+        adId,
+        isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
+      });
+      const rewardItem = await AdMob.showRewardVideoAd();
+      if (!earnedReward && (!rewardItem || rewardItem.amount <= 0)) {
+        return {
+          granted: false,
+          mode: 'admob',
+          trophiesAwarded: 0,
+          abilityAwarded: null,
+          remainingToday: state.dailyLimit - state.watchedToday,
+          message: 'Video tamamlanmadan kapatıldı; ödül verilmedi.',
+        };
       }
-      await nativeAdMob.showRewardVideoAd();
     } catch {
       return {
         granted: false,
@@ -152,8 +205,12 @@ export async function claimRewardedAd(
         trophiesAwarded: 0,
         abilityAwarded: null,
         remainingToday: state.dailyLimit - state.watchedToday,
-        message: 'Video tamamlanmadan kapatıldı; ödül verilmedi.',
+        message: 'Video yüklenemedi veya tamamlanmadan kapatıldı.',
       };
+    } finally {
+      if (rewardHandle) {
+        void rewardHandle.remove().catch(() => {});
+      }
     }
   }
 
