@@ -6,6 +6,7 @@ import {
   getLocalizedBundleName,
   getLocalizedSkinName,
   getLocalizedThemeName,
+  localizeShopBadge,
 } from '../systems/locales/catalog';
 import { AbilityType } from '../engine/types';
 import { SAMPLE_PIECES } from './bundleSamples';
@@ -285,11 +286,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           </div>
         </div>
         <span className="shop-count-pill tabular-nums">
-          {tab === 'bundles' && `${profile.purchasedBundles.length}/${TL_STORE_BUNDLES.filter((b) => b.oneTimeOnly).length} Özel`}
-          {tab === 'themes' && `${ownedShowcaseCount}/${showcaseThemes.length} Açık`}
-          {tab === 'skins' && `${profile.unlockedBlockSkins.length}/${BLOCK_SKINS.length} Açık`}
+          {tab === 'bundles' && `${profile.purchasedBundles.length}/${TL_STORE_BUNDLES.filter((b) => b.oneTimeOnly).length}`}
+          {tab === 'themes' && `${ownedShowcaseCount}/${showcaseThemes.length}`}
+          {tab === 'skins' && `${profile.unlockedBlockSkins.length}/${BLOCK_SKINS.length}`}
           {tab === 'abilities' &&
-            `${profile.abilities.rotate + profile.abilities.hold + profile.abilities.reroll + profile.abilities.bomb} Stok`}
+            `${profile.abilities.rotate + profile.abilities.hold + profile.abilities.reroll + profile.abilities.bomb}`}
         </span>
       </div>
 
@@ -420,7 +421,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                           {t(language, 'shop_daily_deal')} • {flashCountdown}{discountPct > 0 ? ` • -%${discountPct}` : ''}
                         </span>
                       ) : bundle.badge ? (
-                        <span className="pack-badge">{bundle.badge}</span>
+                        <span className="pack-badge">{localizeShopBadge(language, bundle.badge)}</span>
                       ) : null}
 
                       {!resolvedArtwork && (
@@ -577,7 +578,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   {active ? (
                     <span className="pack-badge active">{t(language, 'shop_active_badge')}</span>
                   ) : theme.badge ? (
-                    <span className="pack-badge">{theme.badge}</span>
+                    <span className="pack-badge">{localizeShopBadge(language, theme.badge)}</span>
                   ) : null}
 
                   <span className="pack-preview-hint">

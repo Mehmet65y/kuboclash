@@ -477,24 +477,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         )}
       </div>
 
-      {/* Double Confirmation for Progress Reset (High-Contrast Dark Card) */}
+      {/* Double Confirmation for Progress Reset (Opaque Dark Card + Darkened Backdrop) */}
       {resetConfirmOpen && (
         <div
           className="modal-backdrop"
-          style={{ zIndex: 120 }}
+          style={{
+            zIndex: 140,
+            background: 'rgba(2, 6, 23, 0.86)',
+            backdropFilter: 'blur(8px)',
+          }}
           onClick={(e) => {
             e.stopPropagation();
             setResetConfirmOpen(false);
           }}
         >
           <div
-            className="modal-card modal-enter"
+            className="modal-enter"
             style={{
-              maxWidth: 360,
-              padding: '20px 18px',
-              gap: 13,
-              background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
-              border: '1.5px solid rgba(248, 113, 113, 0.55)',
+              width: '100%',
+              maxWidth: 356,
+              padding: '22px 18px',
+              borderRadius: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              backgroundColor: '#0f172a',
+              background: 'linear-gradient(180deg, #0f172a 0%, #172554 100%)',
+              border: '2px solid rgba(248, 113, 113, 0.65)',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.85)',
               color: '#f8fafc',
             }}
             onClick={(e) => e.stopPropagation()}
