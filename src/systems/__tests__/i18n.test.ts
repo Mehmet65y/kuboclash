@@ -9,6 +9,12 @@ import {
   tPlural,
   TranslationKey,
 } from '../i18n';
+import {
+  ABILITY_NAMES_I18N,
+  LEAGUE_NAMES_I18N,
+  SKIN_NAMES_I18N,
+  THEME_NAMES_I18N,
+} from '../locales/catalog';
 
 describe('i18n localization integrity', () => {
   const enKeys = Object.keys(LOCALE_DICTIONARIES.en) as TranslationKey[];
@@ -71,5 +77,18 @@ describe('i18n localization integrity', () => {
     expect(isRtlLanguage('ar')).toBe(true);
     expect(isRtlLanguage('en')).toBe(false);
     expect(isRtlLanguage('tr')).toBe(false);
+  });
+
+  it('translates all 20 themes, 16 skins, 8 leagues, and 4 abilities in all 11 languages', () => {
+    const maps = [THEME_NAMES_I18N, SKIN_NAMES_I18N, LEAGUE_NAMES_I18N, ABILITY_NAMES_I18N];
+    for (const map of maps) {
+      for (const [itemId, translations] of Object.entries(map)) {
+        for (const langOpt of SUPPORTED_LANGUAGES) {
+          const val = translations[langOpt.code];
+          expect(typeof val, `Missing ${itemId} for ${langOpt.code}`).toBe('string');
+          expect(val.trim().length, `Empty ${itemId} for ${langOpt.code}`).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });

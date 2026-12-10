@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AppLanguage, t } from '../systems/i18n';
+import { AppLanguage, formatNumber, t } from '../systems/i18n';
+import { getLocalizedLeagueName } from '../systems/locales/catalog';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { PlayerProfile } from '../systems/economy';
 import { multiplayer, PresenceSnapshot } from '../systems/multiplayer';
@@ -203,9 +204,9 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="vs-rank-top-line">
             <div className="vs-rank-identity">
-              <RankTagPill league={currentLeague} crownId={profile.equippedCrown} compact />
+              <RankTagPill league={{ ...currentLeague, name: getLocalizedLeagueName(language, currentLeague.id, currentLeague.name) }} crownId={profile.equippedCrown} compact />
               <span className="font-display tabular-nums vs-rank-mmr">
-                {profile.vsRating.toLocaleString('tr-TR')} MMR
+                {formatNumber(language, profile.vsRating)} MMR
               </span>
             </div>
             <span className="vs-rank-road-pill">Lig Yolu →</span>

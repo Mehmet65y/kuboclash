@@ -9,6 +9,7 @@ import {
   saveLanguage,
   t,
 } from '../systems/i18n';
+import { getLocalizedLeagueName } from '../systems/locales/catalog';
 import {
   applyGraphicsQuality,
   clearAllSavedProgress,
@@ -1485,7 +1486,7 @@ const MainGameApp: React.FC = () => {
                     {profile.username}
                     {equippedCrown && <CrownArt size={14} color={equippedCrown.color} />}
                   </div>
-                  <div className="player-chip-league">{league.name}</div>
+                  <div className="player-chip-league">{getLocalizedLeagueName(language, league.id, league.name)}</div>
                 </div>
               </button>
 

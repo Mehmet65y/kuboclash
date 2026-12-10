@@ -466,16 +466,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         >
           <div
             className="modal-card modal-enter"
-            style={{ maxWidth: 360, padding: '20px 18px', gap: 12 }}
+            style={{
+              maxWidth: 360,
+              padding: '20px 18px',
+              gap: 12,
+              background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
+              border: '1.5px solid rgba(248, 113, 113, 0.5)',
+              color: '#f8fafc',
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
               <AlertTriangle size={22} color="#f87171" />
-              <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: '#b91c1c' }}>
+              <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 800, color: '#fef2f2' }}>
                 {t(language, 'settings_reset_title')}
               </h3>
             </div>
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid, #243b6b)', fontWeight: 600, lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: 13, color: '#e2e8f0', fontWeight: 600, lineHeight: 1.45 }}>
               {t(language, 'settings_reset_confirm_msg')}
             </p>
             <div style={{ display: 'flex', gap: 8, width: '100%' }}>

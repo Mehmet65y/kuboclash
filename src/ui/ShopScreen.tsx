@@ -1,6 +1,11 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AppLanguage, formatNumber, t } from '../systems/i18n';
+import {
+  getLocalizedAbilityName,
+  getLocalizedSkinName,
+  getLocalizedThemeName,
+} from '../systems/locales/catalog';
 import { AbilityType } from '../engine/types';
 import { SAMPLE_PIECES } from './bundleSamples';
 import { PieceMini } from '../render/PieceMini';
@@ -235,19 +240,19 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       <div className="tab-bar">
         <button className={`tab-btn shop-tab-btn ${tab === 'bundles' ? 'active' : ''}`} onClick={() => selectTab('bundles')}>
           <ShopCategoryArt kind="bundles" size={14} />
-          <span>Paketler</span>
+          <span>{t(language, 'shop_tab_bundles')}</span>
         </button>
         <button className={`tab-btn shop-tab-btn ${tab === 'themes' ? 'active' : ''}`} onClick={() => selectTab('themes')}>
           <ShopCategoryArt kind="themes" size={14} />
-          <span>Temalar</span>
+          <span>{t(language, 'shop_tab_themes')}</span>
         </button>
         <button className={`tab-btn shop-tab-btn ${tab === 'skins' ? 'active' : ''}`} onClick={() => selectTab('skins')}>
           <ShopCategoryArt kind="skins" size={14} />
-          <span>Bloklar</span>
+          <span>{t(language, 'shop_tab_skins')}</span>
         </button>
         <button className={`tab-btn shop-tab-btn ${tab === 'abilities' ? 'active' : ''}`} onClick={() => selectTab('abilities')}>
           <ShopCategoryArt kind="abilities" size={14} />
-          <span>Güçler</span>
+          <span>{t(language, 'shop_tab_abilities')}</span>
         </button>
       </div>
 
@@ -438,7 +443,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       )}
 
                       <span className="pack-preview-hint tabular-nums" style={{ marginLeft: 'auto' }}>
-                        <EyePreviewIcon size={12} /> İçeriği Gör ({itemCount})
+                        <EyePreviewIcon size={12} /> {t(language, 'shop_view_contents', itemCount)}
                       </span>
                     </div>
 
@@ -454,7 +459,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       <div className="pack-price-bar" style={{ marginTop: 'auto', gap: 6 }}>
                         {alreadyOwned ? (
                           <span className="price-capsule active" style={{ width: '100%' }}>
-                            <CheckTickIcon size={14} color="#f8fafc" /> Sahipsin
+                            <CheckTickIcon size={14} color="#f8fafc" /> {t(language, 'shop_owned_badge')}
                           </span>
                         ) : (
                           <>
@@ -580,7 +585,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 </div>
 
                 <div className="theme-pack-footer">
-                  <div className="pack-title">{theme.name}</div>
+                  <div className="pack-title">{getLocalizedThemeName(language, theme.id, theme.name)}</div>
                   <div className="pack-price-bar">
                     {active ? (
                       <span className="price-capsule active" style={{ width: '100%' }}>
@@ -652,7 +657,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 </div>
 
                 <div className="theme-pack-footer">
-                  <div className="pack-title">{skin.name}</div>
+                  <div className="pack-title">{getLocalizedSkinName(language, skin.id, skin.name)}</div>
                   <div className="pack-price-bar">
                     {active ? (
                       <span className="price-capsule active" style={{ width: '100%' }}>
@@ -733,7 +738,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <span className="ability-stock-pill tabular-nums">Stok: {stock}</span>
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div className="pack-title">{ab.name}</div>
+                    <div className="pack-title">{getLocalizedAbilityName(language, ab.id, ab.name)}</div>
                     <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>
                       {ab.description}
                     </div>
@@ -787,7 +792,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   {previewTheme.exclusiveReward ? 'Özel Şampiyon Ödülü' : 'Tema Paketi Önizleme'}
                 </div>
                 <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 700 }}>
-                  {previewTheme.name}
+                  {getLocalizedThemeName(language, previewTheme.id, previewTheme.name)}
                 </h2>
               </div>
 
@@ -878,7 +883,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   Blok Seti Önizleme
                 </div>
                 <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 700 }}>
-                  {previewSkin.name}
+                  {getLocalizedSkinName(language, previewSkin.id, previewSkin.name)}
                 </h2>
               </div>
 

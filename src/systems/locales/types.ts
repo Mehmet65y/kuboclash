@@ -93,6 +93,8 @@ export interface TranslationDict {
   home_sprint_title: string;
   home_free_tag: string;
   home_lucky_wheel: string;
+  home_daily: string;
+  home_pass: string;
 
   // In-Game HUD & Pause
   hud_score: string;
@@ -120,6 +122,9 @@ export interface TranslationDict {
   shop_tab_bundles: string;
   shop_tab_themes: string;
   shop_tab_skins: string;
+  shop_tab_abilities: string;
+  shop_view_contents: string;
+  shop_owned_badge: string;
   shop_preview_try: string;
   shop_preview: string;
   shop_equipped: string;

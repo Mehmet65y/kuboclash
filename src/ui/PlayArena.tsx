@@ -2241,10 +2241,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         <div className="ability-bar">
           {(
             [
-              { id: 'rotate', label: 'Döndür' },
-              { id: 'hold', label: 'Yedekle' },
-              { id: 'reroll', label: 'Yenile' },
-              { id: 'bomb', label: 'Bomba' },
+              { id: 'rotate', label: t(language, 'ability_rotate') },
+              { id: 'hold', label: t(language, 'ability_hold') },
+              { id: 'reroll', label: t(language, 'ability_reroll') },
+              { id: 'bomb', label: t(language, 'ability_bomb') },
             ] as const
           ).map((ab) => {
             const count = profile.abilities[ab.id];

@@ -57,6 +57,8 @@ export const tr: TranslationDict = {
   home_sprint_title: 'Hız Fırtınası',
   home_free_tag: 'ÜCRETSİZ!',
   home_lucky_wheel: 'Şans Çarkı',
+  home_daily: 'Günlük',
+  home_pass: 'Pass',
 
   hud_score: 'SKOR',
   hud_record: 'REKOR',
@@ -82,6 +84,9 @@ export const tr: TranslationDict = {
   shop_tab_bundles: 'Paketler',
   shop_tab_themes: 'Temalar',
   shop_tab_skins: 'Bloklar',
+  shop_tab_abilities: 'Güçler',
+  shop_view_contents: 'İçeriği Gör ({0})',
+  shop_owned_badge: 'Sahipsin',
   shop_preview_try: 'İncele & Dene',
   shop_preview: 'Önizle',
   shop_equipped: 'Kuşanıldı',

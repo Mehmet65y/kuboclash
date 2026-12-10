@@ -57,6 +57,8 @@ export const en: TranslationDict = {
   home_sprint_title: 'Speed Rush',
   home_free_tag: 'FREE!',
   home_lucky_wheel: 'Lucky Wheel',
+  home_daily: 'Daily',
+  home_pass: 'Pass',
 
   hud_score: 'SCORE',
   hud_record: 'BEST',
@@ -82,6 +84,9 @@ export const en: TranslationDict = {
   shop_tab_bundles: 'Bundles',
   shop_tab_themes: 'Themes',
   shop_tab_skins: 'Blocks',
+  shop_tab_abilities: 'Powers',
+  shop_view_contents: 'View ({0})',
+  shop_owned_badge: 'Owned',
   shop_preview_try: 'Inspect & Try',
   shop_preview: 'Preview',
   shop_equipped: 'Equipped',

@@ -17,6 +17,7 @@ import { isClubChestReady, syncClubState } from '../systems/clubSystem';
 import { getActiveLiveEvent, syncLiveEventState } from '../systems/liveEvents';
 import { ADVENTURE_LEVELS } from '../systems/levels';
 import { AppLanguage, formatNumber, t } from '../systems/i18n';
+import { getLocalizedLeagueName, getLocalizedThemeName } from '../systems/locales/catalog';
 import { getThemeById, getCuratedThemes } from '../systems/themes';
 import {
   AwardMedalIcon,
@@ -123,17 +124,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="home-top-ribbons">
           <button type="button" className="weekly-ribbon" onClick={onOpenLeaderboard}>
             <TimerClockIcon size={14} color="#F59E0B" />
-            <span>Haftalık</span>
+            <span>{t(language, 'home_weekly')}</span>
             <strong className="tabular-nums">{countdown}</strong>
           </button>
           <button type="button" className="daily-hub-ribbon" onClick={onOpenDailyHub}>
             <CalendarGiftIcon size={15} color="#38BDF8" />
-            <span>Günlük</span>
+            <span>{t(language, 'home_daily')}</span>
             {claimableDaily > 0 && <span className="daily-claim-badge tabular-nums">{claimableDaily}</span>}
           </button>
           <button type="button" className="kubo-pass-ribbon" onClick={onOpenKuboPass}>
             <CrownTierIcon size={15} color="#451A03" />
-            <span className="tabular-nums">Pass {kuboPassLevel}/{KUBO_PASS_MAX_TIER}</span>
+            <span className="tabular-nums">{t(language, 'home_pass')} {kuboPassLevel}/{KUBO_PASS_MAX_TIER}</span>
             {claimablePass > 0 && <span className="daily-claim-badge tabular-nums">{claimablePass}</span>}
           </button>
         </div>
@@ -149,7 +150,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             onClick={onOpenRankRoadmap}
           >
             <LeagueShieldArt size={16} color={league.color} />
-            <span className="tabular-nums">{league.name} • {profile.vsRating} MMR</span>
+            <span className="tabular-nums">{getLocalizedLeagueName(language, league.id, league.name)} • {profile.vsRating} MMR</span>
           </button>
           <button
             type="button"
@@ -170,7 +171,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         >
           <div className="arena-showcase-bottom">
             <div className="font-display game-stroke" style={{ fontSize: 21, fontWeight: 700, lineHeight: 1.08 }}>
-              {activeTheme.name}
+              {getLocalizedThemeName(language, activeTheme.id, activeTheme.name)}
             </div>
           </div>
         </button>
