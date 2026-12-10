@@ -8,6 +8,61 @@
 
 ---
 
+## 0. Rakip Analizli Yüksek Dönüşümlü Türkçe Play Store Açıklaması (Kopyala-Yapıştır Hazır)
+
+> **Strateji:** Sektör liderinin organik aramalardan en çok trafik çeken kelimeleri (*blok bulmaca, bulmaca oyunları, zeka oyunları, internetsiz oyunlar, çevrimdışı oyunlar, yapboz oyunu, puzzle oyunları, küp oyunu, kare oyunu, ücretsiz oyunlar, güzel oyunlar*) doğal ritimle yerleştirildi; buna **KuboClash'in rakipte olmayan en büyük avantajları** (*Adil 1v1 Canlı Düello, Haftalık Ligler, 13 Boyalı 3D Tema, Özel Sesli Blok Setleri ve Kulüpler*) eklendi.
+
+**Önerilen Başlık (27/30):** `KuboClash: Blok Bulmaca 1v1`  
+**Önerilen Kısa Açıklama (78/80):** `İnternetsiz 8x8 blok bulmaca ve adil 1v1 canlı düellolar! Kombo patlat, kazan.`
+
+```text
+KuboClash dünyasına hoş geldiniz!
+
+KuboClash; bulmaca oyunları, zeka oyunları ve internetsiz oyunlar sevenler için tasarlanmış, hem rahatlatıcı hem de rekabetçi bir 8x8 blok bulmaca oyunudur. Renkli 3D blokları 8x8 tahtaya yerleştirin, satır ve sütunları patlatın, dev kombolar kurun ve isterseniz internetsiz rekor kırın, isterseniz gerçek rakiplerle 1v1 canlı düelloya çıkın!
+
+🌟 Neden KuboClash?
+
+🔸 İnternetsiz oyunlar arasında en akıcı 8x8 blok bulmaca
+Wi-Fi veya mobil veri gerekmeden evde, yolculukta, uçakta veya kısa molalarda açın ve çevrimdışı oyunlar keyfini yaşayın. Zorunlu reklamlar veya uzun eğitimler olmadan ilk saniyeden oynamaya başlayın.
+
+🔹 Rakiplerde olmayan: Adil 1v1 Canlı VS Arenası!
+Sadece tek başınıza oynamakla yetinmeyin! 1v1 VS modunda her iki oyuncuya birebir aynı parça sırası (Aynı Seed) gelir ve güçlendiriciler kapalıdır. Kazananı şans değil, saf hız ve strateji belirler. Arkadaşınıza oda kodu gönderip anında düello yapın!
+
+🔸 Zeka oyunları ve kombo stratejisi
+Her blok için en doğru yeri bulun, tahtayı açık tutun ve birden fazla satır ile sütunu aynı anda temizleyerek Seri ve Alev çarpanlarını tetikleyin. Planlama temelli yapısıyla zeka oyunları ve yapboz oyunu sevenlere hitap eder.
+
+🔹 Stilini Seç: 13 Boyalı 3D Tema & Özel Sesli Bloklar
+Kraliyet Arenası, Buzul Zirvesi, Volkan Çekirdeği, Siber Tokyo ve Altın İmparatorluk gibi 3D temalarla tahtanı kişiselleştir. Her blok setinin kendine özel tok dokunma sesiyle güzel oyunlar arasında fark yaratan bir deneyim yaşa.
+
+💥 KuboClash'ın Öne Çıkan Özellikleri
+
+● Her yaştan oyuncuya uygun ücretsiz oyunlar ve bulmaca oyunları deneyimi
+● İnternet gerektirmeyen çevrimdışı oyunlar (Klasik Mod %100 internetsiz)
+● Gerçek zamanlı, adil 1v1 VS düellolar ve arkadaş davet odaları
+● 8 kademeli lig sistemi (Bronz'dan İmparator'a) ve haftalık kupa ödülleri
+● Küp oyunu ve kare oyunu hissini 3D seramik blok dokusuyla birleştiren akıcı 60 FPS grafikler
+● Günlük görevler, Şans Çarkı, Altın Kumbara, KuboPass ve sosyal Kulüpler
+● Akışı bölen zorunlu reklam yok — yalnızca isteğe bağlı ödüllü seçenekler
+
+🎮 Nasıl Oynanır?
+
+● Renkli blokları sürükleyip 8x8 tahtaya bırakın.
+● Yatay satır veya dikey sütunları tamamen doldurarak blokları patlatın.
+● Arka arkaya temizlik yaparak kombo ve Alev çarpanı kazanın.
+● Yeni bloklara yer açmak için hamlelerinizi önceden planlayın.
+● Klasik modda kendi rekorunuzu geçin veya 1v1 arenada rakibinizden önce hedef puana ulaşın!
+
+🧩 Bulmaca, Puzzle, Küp ve Kare Oyunu Sevenlere
+
+KuboClash; klasik bir yapboz oyunu ve puzzle oyunları rahatlığını modern 3D efektler ve rekabetçi lig heyecanıyla birleştirir. İster internet bağlantısı olmadan zihninizi dinlendirin, ister haftalık sıralamada zirveye oynayıp özel Altın İmparatorluk temasını kazanın.
+
+🔥 KuboClash'ı şimdi ücretsiz indirin!
+
+İnternetsiz oyunlar, blok bulmaca, zeka oyunu, küp oyunu, kare oyunu ve 1v1 rekabeti tek oyunda keşfedin. İlk hamlenizden itibaren kopamayacaksınız!
+```
+
+---
+
 ## 1. ASO — Mağaza Metinleri (Türkçe & İngilizce)
 
 Google Play algoritması sırasıyla **Uygulama Başlığı (30 karakter)**, **Kısa Açıklama (80 karakter)** ve **Uzun Açıklama (4.000 karakter — özellikle ilk 250 karakter ve alt başlıklar)** üzerinden anahtar kelime dizinlemesi yapar.
