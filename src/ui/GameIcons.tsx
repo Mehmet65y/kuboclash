@@ -1642,3 +1642,249 @@ export const JackpotCrown3D: React.FC<IconProps> = ({ size = 48, className, styl
     </svg>
   );
 };
+
+export interface GemStone3DProps {
+  shape?: 'crown' | 'ruby' | 'sapphire' | 'amethyst' | 'emerald' | 'prism';
+  color?: string;
+  accent?: string;
+  size?: number;
+  locked?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+/** Faceted, glossy 3D SVG Gemstones & Crown collectibles */
+export const GemStone3D: React.FC<GemStone3DProps> = ({
+  shape = 'ruby',
+  color = '#F43F5E',
+  accent = '#FDA4AF',
+  size = 44,
+  locked = false,
+  className,
+  style,
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const bodyGradId = `kcGemBody_${uid}`;
+  const tableGradId = `kcGemTable_${uid}`;
+  const shineGradId = `kcGemShine_${uid}`;
+
+  const lockedFilter = locked
+    ? 'grayscale(0.88) brightness(0.62) drop-shadow(0 2px 4px rgba(9, 16, 42, 0.45))'
+    : `drop-shadow(0 5px 10px rgba(9, 16, 42, 0.52))`;
+
+  const svgStyle: React.CSSProperties = {
+    filter: lockedFilter,
+    opacity: locked ? 0.72 : 1,
+    ...style,
+  };
+
+  const renderSparkle = (cx: number, cy: number, r = 4.2) =>
+    locked ? null : (
+      <path
+        d={`M${cx} ${cy - r} L${cx + r * 0.28} ${cy - r * 0.28} L${cx + r} ${cy} L${cx + r * 0.28} ${cy + r * 0.28} L${cx} ${cy + r} L${cx - r * 0.28} ${cy + r * 0.28} L${cx - r} ${cy} L${cx - r * 0.28} ${cy - r * 0.28} Z`}
+        fill="#FFFFFF"
+        opacity="0.92"
+      />
+    );
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      className={className}
+      style={svgStyle}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={bodyGradId} x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={accent} />
+          <stop offset="46%" stopColor={color} />
+          <stop offset="100%" stopColor="#09102A" stopOpacity="0.92" />
+        </linearGradient>
+        <radialGradient id={tableGradId} cx="0.35" cy="0.3" r="0.72">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.88" />
+          <stop offset="40%" stopColor={accent} stopOpacity="0.82" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.95" />
+        </radialGradient>
+        <linearGradient id={shineGradId} x1="14" y1="10" x2="40" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.75" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* Ground shadow */}
+      <ellipse cx="32" cy="57" rx="17" ry="3.2" fill="rgba(9, 16, 42, 0.42)" />
+
+      {shape === 'ruby' && (
+        <>
+          {/* Classic Ruby Cut: angled crown + deep pavilion */}
+          <polygon
+            points="18,12 46,12 56,25 32,54 8,25"
+            fill={`url(#${bodyGradId})`}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <polygon points="22,17 42,17 47,25 32,45 17,25" fill={`url(#${tableGradId})`} opacity="0.78" />
+          <path
+            d="M8 25H56M18 12L22 17M46 12L42 17M22 17L17 25L32 54M42 17L47 25L32 54M32 17V54"
+            stroke={OUTLINE}
+            strokeOpacity="0.45"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <polygon points="18,13.5 32,13.5 23,24 11,24" fill={`url(#${shineGradId})`} />
+          <path d="M23 18.5H39" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.82" />
+          {renderSparkle(48, 15, 4.4)}
+        </>
+      )}
+
+      {shape === 'sapphire' && (
+        <>
+          {/* Sapphire Octagon Cut */}
+          <polygon
+            points="22,9 42,9 54,21 54,41 42,53 22,53 10,41 10,21"
+            fill={`url(#${bodyGradId})`}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="25,16 39,16 47,24 47,38 39,46 25,46 17,38 17,24"
+            fill={`url(#${tableGradId})`}
+            stroke="rgba(255,255,255,0.45)"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M22 9L25 16M42 9L39 16M54 21L47 24M54 41L47 38M42 53L39 46M22 53L25 46M10 41L17 38M10 21L17 24"
+            stroke={OUTLINE}
+            strokeOpacity="0.5"
+            strokeWidth="1.3"
+          />
+          <polygon points="24,17 37,17 26,31 18,24" fill={`url(#${shineGradId})`} />
+          {renderSparkle(47, 15, 4.2)}
+        </>
+      )}
+
+      {shape === 'amethyst' && (
+        <>
+          {/* Amethyst Hex Crystal */}
+          <polygon
+            points="32,7 50,19 50,43 32,55 14,43 14,19"
+            fill={`url(#${bodyGradId})`}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <polygon points="32,14 43,22 43,40 32,48 21,40 21,22" fill={`url(#${tableGradId})`} opacity="0.82" />
+          <path
+            d="M32 7V55M14 19L21 22M50 19L43 22M14 43L21 40M50 43L43 40M21 22L32 14L43 22"
+            stroke={OUTLINE}
+            strokeOpacity="0.45"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+          <polygon points="31,10 21,22 21,36 31,18" fill={`url(#${shineGradId})`} />
+          <path d="M24 23L31 16" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.85" />
+          {renderSparkle(48, 17, 4.3)}
+        </>
+      )}
+
+      {shape === 'emerald' && (
+        <>
+          {/* Emerald Cushion Cut */}
+          <rect
+            x="11"
+            y="10"
+            width="42"
+            height="42"
+            rx="11"
+            fill={`url(#${bodyGradId})`}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+          />
+          <rect
+            x="18"
+            y="17"
+            width="28"
+            height="28"
+            rx="6"
+            fill={`url(#${tableGradId})`}
+            stroke="rgba(255,255,255,0.48)"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M14.5 13.5L19.5 18.5M49.5 13.5L44.5 18.5M14.5 48.5L19.5 43.5M49.5 48.5L44.5 43.5"
+            stroke={OUTLINE}
+            strokeOpacity="0.5"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+          <rect x="20" y="19" width="16" height="9" rx="3" fill={`url(#${shineGradId})`} />
+          <path d="M22 21.5H34" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity="0.84" />
+          {renderSparkle(49, 14, 4.2)}
+        </>
+      )}
+
+      {shape === 'prism' && (
+        <>
+          {/* Prism Multi-Facet Star */}
+          <polygon
+            points="32,6 39,20 55,22 44,34 47,50 32,43 17,50 20,34 9,22 25,20"
+            fill={`url(#${bodyGradId})`}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <polygon
+            points="32,15 37,24 46,26 39,33 41,42 32,37 23,42 25,33 18,26 27,24"
+            fill={`url(#${tableGradId})`}
+            opacity="0.86"
+          />
+          <path
+            d="M32 6V43M9 22L32 30L55 22M17 50L32 30L47 50M25 20L32 30L39 20"
+            stroke={OUTLINE}
+            strokeOpacity="0.44"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <polygon points="32,9 26,22 14,23 32,29" fill={`url(#${shineGradId})`} />
+          {renderSparkle(50, 14, 4.4)}
+          {renderSparkle(14, 44, 3.1)}
+        </>
+      )}
+
+      {shape === 'crown' && (
+        <>
+          {/* Crown Fallback */}
+          <path
+            d="M11 45L8 21L20 30L32 13L44 30L56 21L53 45H11Z"
+            fill={`url(#${bodyGradId})`}
+            stroke={OUTLINE}
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <rect
+            x="11"
+            y="43.5"
+            width="42"
+            height="8.5"
+            rx="4"
+            fill={color}
+            stroke={OUTLINE}
+            strokeWidth="2.2"
+          />
+          <circle cx="8" cy="19" r="3.2" fill={accent} stroke={OUTLINE} strokeWidth="1.8" />
+          <circle cx="32" cy="11.5" r="3.8" fill={accent} stroke={OUTLINE} strokeWidth="1.9" />
+          <circle cx="56" cy="19" r="3.2" fill={accent} stroke={OUTLINE} strokeWidth="1.8" />
+          <polygon points="32,27 36.5,33.5 32,40 27.5,33.5" fill={`url(#${tableGradId})`} stroke={OUTLINE} strokeWidth="1.5" />
+          <path d="M13 26L20 31.5M32 16.5L36.5 23" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.78" />
+          {renderSparkle(49, 13, 3.8)}
+        </>
+      )}
+    </svg>
+  );
+};
