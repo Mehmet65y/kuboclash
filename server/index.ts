@@ -160,7 +160,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (SERVE_STATIC && (req.method === 'GET' || req.method === 'HEAD')) {
-    const cleanRel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    let cleanRel: string;
+    try {
+      cleanRel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    } catch {
+      sendJson(res, 400, { ok: false, error: 'Invalid URL encoding' });
+      return;
+    }
     const candidate = path.resolve(DIST_DIR, cleanRel || 'index.html');
     const inDist = candidate === DIST_DIR || candidate.startsWith(DIST_DIR + path.sep);
     const fileToServe =

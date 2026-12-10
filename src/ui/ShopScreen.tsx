@@ -71,6 +71,40 @@ interface ShopScreenProps {
 
 const BundleInspectorModal = React.lazy(() => import('./BundleInspectorModal'));
 
+const ModalLoadingFallback: React.FC = () => (
+  <div className="modal-backdrop" role="status" aria-live="polite">
+    <div
+      style={{
+        background: 'linear-gradient(180deg, #132554 0%, #0b1636 100%)',
+        border: '1.5px solid rgba(56, 189, 248, 0.38)',
+        borderRadius: 16,
+        padding: '16px 24px',
+        color: '#e0f2fe',
+        fontSize: 14,
+        fontWeight: 800,
+        letterSpacing: '0.02em',
+        boxShadow: '0 14px 32px rgba(8, 17, 42, 0.5)',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 10,
+      }}
+    >
+      <span
+        style={{
+          width: 10,
+          height: 10,
+          borderRadius: '50%',
+          background: '#38bdf8',
+          boxShadow: '0 0 10px rgba(56, 189, 248, 0.7)',
+          animation: 'vsOrbPulse 1.2s ease-in-out infinite',
+          flexShrink: 0,
+        }}
+      />
+      <span>Yükleniyor...</span>
+    </div>
+  </div>
+);
+
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   profile,
   initialTab = 'bundles',
@@ -725,7 +759,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
       {/* DETAILED BUNDLE CONTENT INSPECTOR MODAL */}
       {inspectBundle && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ModalLoadingFallback />}>
           <BundleInspectorModal
             bundle={inspectBundle}
             profile={profile}

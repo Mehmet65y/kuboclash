@@ -19,7 +19,7 @@ export interface SkinSfxProfile {
 
 export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
   classic: {
-    label: 'Toy Thud',
+    label: 'Oyuncak Tokmağı',
     primaryWave: 'triangle',
     primaryStartHz: 240,
     primaryEndHz: 145,
@@ -32,7 +32,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.06,
   },
   crystal: {
-    label: 'Crystal Chime',
+    label: 'Kristal Çanı',
     primaryWave: 'sine',
     primaryStartHz: 1180,
     primaryEndHz: 1460,
@@ -45,7 +45,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.07,
   },
   pixel: {
-    label: '8-Bit Arcade',
+    label: '8-Bit Atari',
     primaryWave: 'square',
     primaryStartHz: 330,
     primaryEndHz: 660,
@@ -58,7 +58,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.05,
   },
   emerald: {
-    label: 'Emerald Clink',
+    label: 'Zümrüt Tınısı',
     primaryWave: 'sine',
     primaryStartHz: 880,
     primaryEndHz: 1046,
@@ -71,7 +71,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.08,
   },
   magma: {
-    label: 'Obsidian Slam',
+    label: 'Magma Vuruşu',
     primaryWave: 'sawtooth',
     primaryStartHz: 120,
     primaryEndHz: 48,
@@ -84,7 +84,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.09,
   },
   gold: {
-    label: 'Gold Clink',
+    label: 'Altın Şıngırtısı',
     primaryWave: 'triangle',
     primaryStartHz: 987,
     primaryEndHz: 1174,
@@ -97,7 +97,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.07,
   },
   galaxy: {
-    label: 'Nebula Shimmer',
+    label: 'Nebula Parıltısı',
     primaryWave: 'sine',
     primaryStartHz: 480,
     primaryEndHz: 920,
@@ -110,7 +110,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.06,
   },
   candy: {
-    label: 'Jelly Boing',
+    label: 'Jöle Sekişi',
     primaryWave: 'sine',
     primaryStartHz: 290,
     primaryEndHz: 540,
@@ -123,7 +123,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.08,
   },
   wood: {
-    label: 'Woodblock Tap',
+    label: 'Ahşap Tıkırtısı',
     primaryWave: 'triangle',
     primaryStartHz: 375,
     primaryEndHz: 265,
@@ -136,7 +136,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.08,
   },
   cyber: {
-    label: 'Circuit Snap',
+    label: 'Devre Çıtırtısı',
     primaryWave: 'square',
     primaryStartHz: 880,
     primaryEndHz: 440,
@@ -149,7 +149,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.075,
   },
   sakura: {
-    label: 'Porcelain Ting',
+    label: 'Porselen Çınlaması',
     primaryWave: 'sine',
     primaryStartHz: 1320,
     primaryEndHz: 1240,
@@ -162,7 +162,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.065,
   },
   pearl: {
-    label: 'Pearl Drop',
+    label: 'İnci Damlası',
     primaryWave: 'sine',
     primaryStartHz: 660,
     primaryEndHz: 880,
@@ -175,7 +175,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.065,
   },
   amber: {
-    label: 'Resin Click',
+    label: 'Kehribar Tıkı',
     primaryWave: 'triangle',
     primaryStartHz: 485,
     primaryEndHz: 385,
@@ -188,7 +188,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.06,
   },
   obsidian: {
-    label: 'Runic Basalt',
+    label: 'Rünik Bazalt',
     primaryWave: 'sawtooth',
     primaryStartHz: 110,
     primaryEndHz: 55,
@@ -201,7 +201,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.085,
   },
   starlight: {
-    label: 'Celestial Harp',
+    label: 'Yıldız Arpı',
     primaryWave: 'sine',
     primaryStartHz: 1046,
     primaryEndHz: 1568,
@@ -214,7 +214,7 @@ export const SKIN_PLACEMENT_SFX: Record<BlockSkinStyle, SkinSfxProfile> = {
     overtoneGain: 0.065,
   },
   titanium: {
-    label: 'Forged Anvil',
+    label: 'Dövme Örs',
     primaryWave: 'triangle',
     primaryStartHz: 520,
     primaryEndHz: 260,

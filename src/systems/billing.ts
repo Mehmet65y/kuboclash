@@ -39,6 +39,25 @@ interface NativeBillingPlugin {
 
 const RECEIPTS_STORAGE_KEY = 'kuboclash_billing_receipts_v1';
 
+function getBillingApiBase(): string {
+  const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL;
+  if (envUrl && envUrl.trim()) {
+    return envUrl.trim().replace(/\/$/, '');
+  }
+  try {
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('kuboclash_api_url') : null;
+    if (stored && stored.trim()) {
+      return stored.trim().replace(/\/$/, '');
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/$/, '');
+  }
+  return '';
+}
+
 function getNativeBillingPlugin(): NativeBillingPlugin | null {
   if (typeof window === 'undefined') return null;
   if (!Capacitor.isNativePlatform()) return null;
@@ -178,7 +197,8 @@ export class BillingService {
   private async verifyReceiptWithServer(receipt: BillingReceipt, playerId: string): Promise<void> {
     if (typeof fetch !== 'function') return;
     try {
-      await fetch('/api/billing/verify', {
+      const apiBase = getBillingApiBase();
+      await fetch(`${apiBase}/api/billing/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playerId, receipt }),

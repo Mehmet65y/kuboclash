@@ -239,7 +239,7 @@ export const ICON_TOKENS = {
 } as const;
 
 /**
- * 4 / 8 px spatial scale, touch targets (>=44dp), and dynamic board proportions.
+ * 4 / 8 px spatial scale, touch targets (>=48dp), and dynamic board proportions.
  */
 export const SPACING_TOKENS = {
   s4: 4,
@@ -255,7 +255,7 @@ export const SPACING_TOKENS = {
   unit12: 12,
   unit16: 16,
   unit24: 24,
-  touchMin: 44,
+  touchMin: 48,
   touchPreferred: 48,
   viewportMaxWidth: 440,
   boardPaddingPx: 12,

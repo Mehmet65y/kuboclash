@@ -893,6 +893,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const rect = canvas.getBoundingClientRect();
     const pad = SPACING_TOKENS.boardPaddingPx;
     const cellSize = (rect.width - pad * 2) / GRID_SIZE;
+    if (cellSize <= 0 || !Number.isFinite(cellSize)) return null;
     const liftY = isTouch ? getTouchLiftOffsetPx(cellSize) : 0;
 
     const piecePxW = piece.width * cellSize;
@@ -903,6 +904,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const col = Math.round((topLeftX - (rect.left + pad)) / cellSize);
     const row = Math.round((topLeftY - (rect.top + pad)) / cellSize);
 
+    if (!Number.isInteger(row) || !Number.isInteger(col)) return null;
     if (row < -1 || col < -1 || row > GRID_SIZE || col > GRID_SIZE) return null;
     return { r: row, c: col };
   }, []);
@@ -1369,13 +1371,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     window.addEventListener('pointermove', handleMove, { passive: false });
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('pointercancel', handleUp);
-    window.addEventListener('lostpointercapture', handleCancelAll);
+    window.addEventListener('lostpointercapture', handleCancelAll, true);
     window.addEventListener('blur', handleCancelAll);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
-      window.removeEventListener('lostpointercapture', handleCancelAll);
+      window.removeEventListener('lostpointercapture', handleCancelAll, true);
       window.removeEventListener('blur', handleCancelAll);
     };
   }, [isDragging, getDropCoord]);
@@ -1390,7 +1392,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (activeAbility === 'rotate') {
       if (onConsumeAbility('rotate')) {
         sound.playClick();
-        setTray((prev) => prev.map((p, i) => (i === idx && p ? rotatePiece90(p) : p)));
+        const nextTray = tray.map((p, i) => (i === idx && p ? rotatePiece90(p) : p));
+        setTray(nextTray);
+        if (!canAnyPieceFit(grid, [...nextTray, holdPiece])) {
+          handleDeadlockGameOver(score);
+        }
       }
       setActiveAbility(null);
       return;
@@ -1462,7 +1468,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (activeAbility === 'rotate') {
       if (onConsumeAbility('rotate')) {
         sound.playClick();
-        setHoldPiece((prev) => (prev ? rotatePiece90(prev) : null));
+        const nextHold = holdPiece ? rotatePiece90(holdPiece) : null;
+        setHoldPiece(nextHold);
+        if (!canAnyPieceFit(grid, [...tray, nextHold])) {
+          handleDeadlockGameOver(score);
+        }
       }
       setActiveAbility(null);
       return;
@@ -1950,7 +1960,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 ? 'Gizli Oda'
                 : activeRoomMode === 'public_room'
                   ? 'Açık Oda'
-                  : 'Adil Seed'}
+                  : 'Adil Deste'}
             </span>
             <span className="vs-target-pill">
               Hedef {vsTargetScore.toLocaleString('tr-TR')}
@@ -2499,7 +2509,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     <SwordsArt size={24} />
                   </div>
                   <div>
-                    <div className="vault-eyebrow">1V1 CANLI DÜELLO</div>
+                    <div className="vault-eyebrow">1v1 VS DÜELLOSU</div>
                     <h2 className="vault-title font-display">
                       {oppKnown ? 'Rakip Bulundu!' : 'Rakip Aranıyor...'}
                     </h2>
@@ -2522,7 +2532,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
               <div className="vs-match-chips-row tabular-nums">
                 <span className="vs-match-chip">
-                  <ShieldProtectIcon size={12} /> Adil Seed
+                  <ShieldProtectIcon size={12} /> Adil Deste
                 </span>
                 <span className="vs-match-chip">
                   <TimerClockIcon size={12} /> {vsTotalSeconds} sn
@@ -2622,7 +2632,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                   <div>
                     <div className="vault-eyebrow">
-                      {vsResult.won ? '1V1 DÜELLO ZAFERİ' : vsResult.draw ? '1V1 BERABERLİK' : '1V1 DÜELLO SONUCU'}
+                      {vsResult.won ? '1v1 VS ZAFERİ' : vsResult.draw ? '1V1 BERABERLİK' : '1V1 DÜELLO SONUCU'}
                     </div>
                     <h2 className="vault-title font-display">
                       {vsResult.label.replace(/[^\w\sğüşöçıİĞÜŞÖÇ]/g, '').trim()}

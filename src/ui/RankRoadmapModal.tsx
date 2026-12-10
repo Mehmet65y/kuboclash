@@ -79,7 +79,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
         <StudioModalHeader
           title={
             <>
-              <TrendUpIcon size={19} color="#4ADE80" /> Lig &amp; Rank Yolu
+              <TrendUpIcon size={19} color="#4ADE80" /> Lig &amp; Rütbe Yolu
             </>
           }
           onClose={onClose}

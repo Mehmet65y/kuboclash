@@ -142,7 +142,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             className="arena-league-pill arena-league-trigger"
-            title="Lig & Rank Yolu"
+            title="Lig & Rütbe Yolu"
             onClick={onOpenRankRoadmap}
           >
             <LeagueShieldArt size={16} color={league.color} />

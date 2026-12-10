@@ -397,8 +397,8 @@ textarea {
    ========================================== */
 .modal-inline-close,
 .pin-btn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--kc-touch-min, 48px);
+  min-height: var(--kc-touch-min, 48px);
 }
 
 /* Clear heading / eyebrow / label hierarchy */

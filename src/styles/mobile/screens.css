@@ -187,11 +187,14 @@ body:has(.modal-backdrop),
     padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
 
+  .profile-sheet,
+  .daily-hub-modal,
+  .vault-modal,
   .modal-card.profile-sheet,
   .modal-card.daily-hub-modal,
   .modal-card.vault-modal {
     width: 100%;
-    max-width: 420px;
+    max-width: 100%;
     border-radius: 24px 24px 18px 18px;
   }
 }
@@ -267,7 +270,7 @@ select,
 }
 
 /* ==========================================
-   6. TOUCH TARGETS (>= 44px), SPACING (>= 8px) & HOVER GATING
+   6. TOUCH TARGETS (>= 48px), SPACING (>= 8px) & HOVER GATING
    ========================================== */
 .tab-bar,
 .shop-filter-row,
@@ -290,7 +293,7 @@ select,
 .mmr-option-btn,
 .privacy-option-btn,
 .star-chest-pill {
-  min-height: 44px;
+  min-height: var(--kc-touch-min, 48px);
 }
 
 .room-close-mini,
@@ -298,12 +301,12 @@ select,
 .modal-inline-close,
 .circle-btn,
 .preview-close-btn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--kc-touch-min, 48px);
+  min-height: var(--kc-touch-min, 48px);
 }
 
 .pin-btn {
-  min-width: 44px;
+  min-width: var(--kc-touch-min, 48px);
   padding: 6px 12px;
 }
 
@@ -689,8 +692,8 @@ select,
 }
 
 .vs-friends-btn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--kc-touch-min, 48px);
+  min-height: var(--kc-touch-min, 48px);
   padding: 6px 9px;
   font-size: 12.5px;
   border-radius: 12px;
@@ -704,7 +707,7 @@ select,
 .vs-rank-banner {
   padding: 8px 11px;
   gap: 9px;
-  min-height: 44px;
+  min-height: var(--kc-touch-min, 48px);
   border-radius: 18px;
   background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
   border: 2px solid #60a5fa;
@@ -779,7 +782,7 @@ select,
 }
 
 .vs-tab-bar .tab-btn {
-  min-height: 44px;
+  min-height: var(--kc-touch-min, 48px);
   padding: 6px 8px;
   font-size: 12.5px;
   white-space: nowrap;
@@ -1092,7 +1095,7 @@ select,
 }
 
 .vs-mmr-seg-btn {
-  min-height: 44px;
+  min-height: var(--kc-touch-min, 48px);
   padding: 6px 4px;
   border-radius: 9px;
   border: 2px solid transparent;
@@ -1508,7 +1511,7 @@ select,
   justify-content: center;
   gap: 4px;
   padding: 6px 4px;
-  min-height: 44px;
+  min-height: var(--kc-touch-min, 48px);
   min-width: 0;
   font-size: clamp(10.5px, 2.8vw, 12px);
   white-space: nowrap;
@@ -1721,7 +1724,26 @@ select,
 }
 
 .ability-card-3d .btn-game {
-  min-height: 44px;
+  min-height: var(--kc-touch-min, 48px);
+}
+
+/* Tablet (>= 768px) layout expansion */
+@media (min-width: 768px) {
+  .phone-shell {
+    max-width: 680px;
+  }
+
+  .bottom-nav {
+    max-width: 680px;
+  }
+
+  .pack-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .modal-card {
+    max-width: 520px;
+  }
 }
 
 /* 360x640 & 390x844 Storefront Spacing & Bottom Nav Clearance */

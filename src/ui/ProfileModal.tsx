@@ -14,11 +14,13 @@ import { RankTagPill, StudioModalHeader } from './components/StudioUI';
 import {
   AwardMedalIcon,
   CheckTickIcon,
+  ChevronRightIcon,
   CopyScrollIcon,
   CrownArt,
   LeagueShieldArt,
   LockPadIcon,
   PinBadgeIcon,
+  ShieldProtectIcon,
   TrophyArt,
   UserAddIcon,
   UserRemoveIcon,
@@ -72,6 +74,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   const onlineSet = new Set(onlinePlayerIds.map((id) => id.toUpperCase()));
   const inMatchSet = new Set(inMatchPlayerIds.map((id) => id.toUpperCase()));
+  const privacyPolicyUrl =
+    // @ts-expect-error Vite injects import.meta.env at build time
+    (import.meta.env?.VITE_PRIVACY_POLICY_URL as string | undefined) ||
+    'https://mehmet65y.github.io/kuboclash/privacy';
 
   const handleCopyMyId = async () => {
     await copyPlainText(profile.id);
@@ -335,7 +341,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             {/* Past Season Rank Badges on Player Profile */}
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="score-label tabular-nums" style={{ textAlign: 'left' }}>
-                GEÇMİŞ SEZON RANK ROZETLERİ ({profile.pastSeasonBadges.length})
+                GEÇMİŞ SEZON LİG ROZETLERİ ({profile.pastSeasonBadges.length})
               </div>
               {profile.pastSeasonBadges.length === 0 ? (
                 <div className="modal-stat-box" style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, textAlign: 'left' }}>
@@ -406,6 +412,45 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   Kaydet
                 </button>
               </div>
+            </div>
+
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <a
+                href={privacyPolicyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="modal-stat-box"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  minHeight: 48,
+                  padding: '10px 14px',
+                  textDecoration: 'none',
+                  color: '#1e3a8a',
+                  fontWeight: 800,
+                  fontSize: 13,
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textAlign: 'left' }}>
+                  <ShieldProtectIcon size={18} color="#2563EB" />
+                  <span>Gizlilik Politikası &amp; Veri Güvenliği</span>
+                </span>
+                <ChevronRightIcon size={16} color="#1d4ed8" />
+              </a>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 11.5,
+                  color: '#334e86',
+                  fontWeight: 700,
+                  textAlign: 'left',
+                  lineHeight: 1.45,
+                }}
+              >
+                Oyun ilerlemen cihazında saklanır; 1v1 sıralama ve mağaza makbuzları güvenli sunucuda işlenir.
+              </p>
             </div>
           </div>
         )}

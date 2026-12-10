@@ -713,8 +713,10 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
     const rect = canvas.getBoundingClientRect();
     const pad = SPACING_TOKENS.boardPaddingPx;
     const cellSize = (rect.width - pad * 2) / GRID_SIZE;
+    if (cellSize <= 0 || !Number.isFinite(cellSize)) return null;
     const c = Math.floor((e.clientX - rect.left - pad) / cellSize);
     const r = Math.floor((e.clientY - rect.top - pad) / cellSize);
+    if (!Number.isInteger(r) || !Number.isInteger(c)) return null;
     if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return null;
     return { r, c };
   };

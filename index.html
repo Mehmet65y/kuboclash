@@ -16,9 +16,75 @@
     <link rel="preload" as="font" type="font/woff2" href="/fonts/baloo-2-latin-ext-700-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/nunito-latin-700-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/nunito-latin-ext-700-normal.woff2" crossorigin />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background-color: #0b132b;
+      }
+
+      .kc-splash {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: radial-gradient(circle at 50% 38%, #1e3a8a 0%, #0b132b 72%);
+        color: #f8fafc;
+        font-family: 'Baloo 2', 'Nunito', sans-serif;
+      }
+
+      .kc-splash-cube {
+        width: 84px;
+        height: 84px;
+        animation: kcSplashPulse 1.6s ease-in-out infinite;
+        filter: drop-shadow(0 8px 18px rgba(9, 16, 42, 0.55));
+      }
+
+      .kc-splash-title {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        color: #f8fafc;
+      }
+
+      @keyframes kcSplashPulse {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.92;
+        }
+        50% {
+          transform: scale(1.06);
+          opacity: 1;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .kc-splash-cube {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="kc-splash" aria-label="KuboClash yükleniyor">
+        <svg class="kc-splash-cube" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="14" y="16" width="44" height="44" rx="11" fill="#b45309" />
+          <rect x="14" y="12" width="44" height="42" rx="11" fill="#fbbf24" stroke="#fef08a" stroke-width="3" />
+          <rect x="70" y="16" width="44" height="44" rx="11" fill="#be123c" />
+          <rect x="70" y="12" width="44" height="42" rx="11" fill="#fb7185" stroke="#fecdd3" stroke-width="3" />
+          <rect x="14" y="72" width="44" height="44" rx="11" fill="#047857" />
+          <rect x="14" y="68" width="44" height="42" rx="11" fill="#34d399" stroke="#a7f3d0" stroke-width="3" />
+          <rect x="70" y="72" width="44" height="44" rx="11" fill="#0369a1" />
+          <rect x="70" y="68" width="44" height="42" rx="11" fill="#38bdf8" stroke="#bae6fd" stroke-width="3" />
+        </svg>
+        <div class="kc-splash-title">KuboClash</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

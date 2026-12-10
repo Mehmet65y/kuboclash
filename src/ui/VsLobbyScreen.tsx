@@ -172,7 +172,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               <span>VS Arenası</span>
             </div>
             <div className="vs-hero-sub">
-              <ShieldProtectIcon size={13} color="#4ADE80" /> Aynı Seed • Yetenek Kapalı
+              <ShieldProtectIcon size={13} color="#4ADE80" /> Aynı Deste • Yetenek Kapalı
             </div>
           </div>
         </div>

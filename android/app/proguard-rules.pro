@@ -19,3 +19,27 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor & Bridge
+-keep class com.getcapacitor.** { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+    @com.getcapacitor.annotation.CapacitorPlugin <init>(...);
+}
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    <init>(...);
+    public *;
+}
+
+# WebView JavaScript Interface
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface,Annotation,Signature,InnerClasses,EnclosingMethod
+
+# Google Play Billing & GMS
+-keep class com.android.billingclient.** { *; }
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.android.billingclient.**
+-dontwarn com.google.android.gms.**
+-dontwarn org.apache.http.**
