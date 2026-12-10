@@ -45,6 +45,7 @@ import {
 } from '../systems/levels';
 import { haptics } from '../systems/haptics';
 import { initMobilePlatform } from '../systems/mobilePlatform';
+import { markReviewPromptShown, shouldPromptReview } from '../systems/reviewPrompt';
 import { LiveFriendInfo, multiplayer, RoomInvitePayload } from '../systems/multiplayer';
 import { claimRewardedAd, getRemainingRewardedAds, RewardedAdPlacement } from '../systems/rewardedAds';
 import {
@@ -106,6 +107,7 @@ const RewardRevealModal = lazy(() => import('./RewardRevealModal').then((m) => (
 const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default: m.ProfileModal })));
 const RankRoadmapModal = lazy(() => import('./RankRoadmapModal').then((m) => ({ default: m.RankRoadmapModal })));
 const RoomWaitingModal = lazy(() => import('./RoomWaitingModal').then((m) => ({ default: m.RoomWaitingModal })));
+const ReviewPromptModal = lazy(() => import('./ReviewPromptModal').then((m) => ({ default: m.ReviewPromptModal })));
 
 const prefetchModals = () => {
   void import('./ClubModal');
@@ -147,7 +149,15 @@ const MainGameApp: React.FC = () => {
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     return evaluateAchievements(initialLoad.profile).nextProfile;
   });
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreen] = useState<Screen>(() =>
+    !initialLoad.profile.ftueCompleted &&
+    initialLoad.profile.bestClassicScore === 0 &&
+    initialLoad.profile.vsWins === 0 &&
+    initialLoad.profile.vsLosses === 0
+      ? 'classic'
+      : 'home'
+  );
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const prevScreenRef = useRef<Screen>('home');
   const screenTransitionClass = useMemo(() => {
     const prevIdx = NAV_TAB_INDEX[prevScreenRef.current];
@@ -427,6 +437,7 @@ const MainGameApp: React.FC = () => {
       dailyModalOpen ||
       rankModalOpen ||
       profileModalOpen ||
+      reviewModalOpen ||
       exitConfirmOpen
   );
 
@@ -442,6 +453,10 @@ const MainGameApp: React.FC = () => {
   hardwareBackRef.current = () => {
     if (rewardReveal) {
       setRewardReveal(null);
+      return;
+    }
+    if (reviewModalOpen) {
+      setReviewModalOpen(false);
       return;
     }
     if (homeFlashBundle) {
@@ -795,11 +810,19 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleClassicFinish = (score: number, earnedTrophies: number) => {
+    const isNewRecord = score > profile.bestClassicScore && score >= 300;
+    const nextGames =
+      (profile.bestClassicScore > 0 ? 1 : 0) +
+      profile.vsWins +
+      profile.vsLosses +
+      profile.completedLevels.length +
+      1;
     void multiplayer.submitClassicScore(profile, score);
     updateProfile(
       (prev) => {
         const base = {
           ...prev,
+          ftueCompleted: true,
           trophies: prev.trophies + earnedTrophies,
           bestClassicScore: Math.max(prev.bestClassicScore, score),
           weeklyBestScore: Math.max(prev.weeklyBestScore, score),
@@ -808,6 +831,10 @@ const MainGameApp: React.FC = () => {
       },
       true
     );
+    if (isNewRecord && shouldPromptReview({ totalGamesPlayed: nextGames, happyMoment: 'new_record' })) {
+      markReviewPromptShown();
+      window.setTimeout(() => setReviewModalOpen(true), 700);
+    }
   };
 
   const handleAdventureWin = (levelId: number, rewardTrophies: number, stars: 1 | 2 | 3) => {
@@ -873,6 +900,21 @@ const MainGameApp: React.FC = () => {
       },
       true
     );
+    if (
+      reward.won &&
+      shouldPromptReview({
+        totalGamesPlayed:
+          (profile.bestClassicScore > 0 ? 1 : 0) +
+          profile.vsWins +
+          profile.vsLosses +
+          profile.completedLevels.length +
+          1,
+        happyMoment: 'vs_win',
+      })
+    ) {
+      markReviewPromptShown();
+      window.setTimeout(() => setReviewModalOpen(true), 700);
+    }
   };
 
   const handleBuyOrEquipTheme = (themeId: string) => {
@@ -1654,6 +1696,9 @@ const MainGameApp: React.FC = () => {
                 profile={profile}
                 onBack={() => {
                   setActiveLiveEvent(null);
+                  if (!profile.ftueCompleted) {
+                    updateProfile((p) => ({ ...p, ftueCompleted: true }));
+                  }
                   if (screen === 'theme_trial') {
                     setTrialThemeId(null);
                     setShopTab('themes');
@@ -1924,6 +1969,12 @@ const MainGameApp: React.FC = () => {
           />
         )}
         </Suspense>
+
+        {reviewModalOpen && (
+          <Suspense fallback={null}>
+            <ReviewPromptModal onClose={() => setReviewModalOpen(false)} />
+          </Suspense>
+        )}
 
         {exitConfirmOpen && (
           <div className="modal-backdrop" onClick={() => setExitConfirmOpen(false)}>

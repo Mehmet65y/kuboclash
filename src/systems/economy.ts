@@ -119,6 +119,7 @@ export interface PlayerProfile {
   claimedClubChestPeriods?: string[];
   liveEventState?: LiveEventProgressState;
   tutorialCompleted?: boolean;
+  ftueCompleted?: boolean;
   unlockedAchievements: string[];
   featuredAchievements: string[];
   unlockedCrowns: string[];
@@ -288,6 +289,7 @@ export function createDefaultProfile(): PlayerProfile {
     claimedClubChestPeriods: [],
     liveEventState: createInitialLiveEventState(),
     tutorialCompleted: false,
+    ftueCompleted: false,
     unlockedAchievements: [],
     featuredAchievements: [],
     unlockedCrowns: [],
@@ -424,6 +426,11 @@ export function loadProfile(): {
       liveEventState: syncLiveEventState(parsed.liveEventState),
       tutorialCompleted: Boolean(
         parsed.tutorialCompleted ?? ((parsed.bestClassicScore ?? 0) > 0 || (parsed.vsWins ?? 0) > 0)
+      ),
+      ftueCompleted: Boolean(
+        parsed.ftueCompleted ??
+          (((parsed as { totalGamesPlayed?: number }).totalGamesPlayed ?? 0) > 0 ||
+            (parsed.bestClassicScore ?? 0) > 0)
       ),
       activeTheme: normalizeThemeId(parsed.activeTheme ?? 'classic-arena'),
       unlockedThemes: Array.from(
