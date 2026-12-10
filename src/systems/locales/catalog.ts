@@ -639,6 +639,98 @@ export const ABILITY_NAMES_I18N: Record<AbilityType, Record<AppLanguage, string>
   },
 };
 
+export const BUNDLE_NAMES_I18N: LocalizedMap = {
+  bundle_starter: {
+    en: 'Starter Champion Pack', tr: 'Başlangıç Şampiyon Paketi', de: 'Starter-Champion-Paket',
+    fr: 'Pack Champion Débutant', es: 'Pack Campeón Inicial', pt: 'Pacote Campeão Inicial',
+    ru: 'Набор чемпиона', ar: 'حزمة البطل المبتدئ', ja: 'スターター王者パック', ko: '스타터 챔피언 팩', zh: '新手冠军礼包',
+  },
+  bundle_ice_volcano: {
+    en: 'Ice & Volcano Duo', tr: 'Buz & Volkan İkilisi', de: 'Eis & Vulkan Duo',
+    fr: 'Duo Glace & Volcan', es: 'Dúo Hielo y Volcán', pt: 'Dupla Gelo e Vulcão',
+    ru: 'Лёд и Вулкан', ar: 'ثنائي الجليد والبركان', ja: '氷と火山のデュオ', ko: '얼음 & 화산 듀오', zh: '冰火双主题包',
+  },
+  bundle_imperial_vault: {
+    en: 'Palace & Empire Vault', tr: 'Saray & İmparator Kasası', de: 'Palast-Tresor',
+    fr: 'Coffre Impérial', es: 'Bóveda Imperial', pt: 'Cofre Imperial',
+    ru: 'Императорский сейф', ar: 'خزينة الإمبراطور', ja: '帝国金庫パック', ko: '황실 금고 팩', zh: '帝国宝库礼包',
+  },
+  bundle_ability_master: {
+    en: 'Stage Master Kit', tr: 'Bölüm Ustası Çantası', de: 'Meister-Set',
+    fr: 'Kit Maître', es: 'Kit Maestro', pt: 'Kit Mestre',
+    ru: 'Набор мастера', ar: 'عدة المحترف', ja: 'ステージマスターキット', ko: '스테이지 마스터 키트', zh: '关卡大师工具包',
+  },
+  pack_trophy_500: {
+    en: 'Trophy Pouch (600)', tr: 'Kupa Kesesi (600)', de: 'Pokalbeutel (600)',
+    fr: 'Bourse Trophées (600)', es: 'Bolsa de Trofeos (600)', pt: 'Bolsa de Troféus (600)',
+    ru: 'Мешочек кубков (600)', ar: 'حقيبة الكؤوس (600)', ja: 'トロフィー袋 (600)', ko: '트로피 주머니 (600)', zh: '奖杯袋 (600)',
+  },
+  pack_trophy_1500: {
+    en: 'Champion Chest (1,800)', tr: 'Şampiyon Sandığı (1.800)', de: 'Champion-Truhe (1.800)',
+    fr: 'Coffre Champion (1 800)', es: 'Cofre Campeón (1.800)', pt: 'Baú Campeão (1.800)',
+    ru: 'Сундук чемпиона (1 800)', ar: 'صندوق البطل (1,800)', ja: '王者チェスト (1,800)', ko: '챔피언 상자 (1,800)', zh: '冠军宝箱 (1,800)',
+  },
+  bundle_candy_pirate: {
+    en: 'Candy & Pirate Duo', tr: 'Şeker & Korsan İkilisi', de: 'Zucker & Piraten Duo',
+    fr: 'Duo Bonbon & Pirate', es: 'Dúo Dulce y Pirata', pt: 'Dupla Doce e Pirata',
+    ru: 'Сладости и пираты', ar: 'ثنائي الحلوى والقراصنة', ja: 'キャンディ＆海賊デュオ', ko: '캔디 & 해적 듀오', zh: '糖果海盗双享包',
+  },
+  bundle_zen_sakura: {
+    en: 'East & Oasis Pack', tr: 'Doğu & Vaha Paketi', de: 'Oasen-Zen-Paket',
+    fr: 'Pack Orient & Oasis', es: 'Pack Oriente y Oasis', pt: 'Pacote Oriente e Oásis',
+    ru: 'Восток и Оазис', ar: 'حزمة الشرق والواحة', ja: 'オリエント＆オアシス', ko: '동양 & 오아시스 팩', zh: '东方绿洲礼包',
+  },
+  bundle_cyber_neon: {
+    en: 'Cyber & Neon Bundle', tr: 'Siber & Neon Paketi', de: 'Cyber & Neon Paket',
+    fr: 'Pack Cyber & Néon', es: 'Pack Cyber y Neón', pt: 'Pacote Cyber e Neon',
+    ru: 'Кибер и неон', ar: 'حزمة السايبر والنيون', ja: 'サイバー＆ネオン', ko: '사이버 & 네온 팩', zh: '赛博霓虹礼包',
+  },
+  bundle_ancient_legend: {
+    en: 'Pharaoh & Fjord Pack', tr: 'Firavun & Fiyort Paketi', de: 'Pharao & Fjord Paket',
+    fr: 'Pack Pharaon & Fjord', es: 'Pack Faraón y Fiordo', pt: 'Pacote Faraó e Fiorde',
+    ru: 'Фараон и фьорды', ar: 'حزمة الفرعون والمضيق', ja: 'ファラオ＆フィヨルド', ko: '파라오 & 피오르드 팩', zh: '法老峡湾礼包',
+  },
+  bundle_cosmic_galaxy: {
+    en: 'Cosmic Wizard Pack', tr: 'Kozmik Büyücü Paketi', de: 'Kosmos-Zauberer-Paket',
+    fr: 'Pack Sorcier Cosmique', es: 'Pack Mago Cósmico', pt: 'Pacote Mago Cósmico',
+    ru: 'Космический маг', ar: 'حزمة الساحر الكوني', ja: 'コズミック魔法パック', ko: '우주 마법사 팩', zh: '宇宙法师礼包',
+  },
+  pack_ability_mega: {
+    en: 'Master Arsenal (×24)', tr: 'Usta Cephaneliği (×24)', de: 'Meister-Arsenal (×24)',
+    fr: 'Arsenal Maître (×24)', es: 'Arsenal Maestro (×24)', pt: 'Arsenal Mestre (×24)',
+    ru: 'Арсенал мастера (×24)', ar: 'ترسانة المحترف (×24)', ja: 'マスター武器庫 (×24)', ko: '마스터 무기고 (×24)', zh: '大师军火库 (×24)',
+  },
+  pack_trophy_3500: {
+    en: 'Royal Vault (4,200)', tr: 'Kraliyet Hazinesi (4.200)', de: 'Königsschatz (4.200)',
+    fr: 'Trésor Royal (4 200)', es: 'Tesoro Real (4.200)', pt: 'Tesouro Real (4.200)',
+    ru: 'Королевская казна (4 200)', ar: 'الكنز الملكي (4,200)', ja: 'ロイヤル金庫 (4,200)', ko: '로열 금고 (4,200)', zh: '皇家宝藏 (4,200)',
+  },
+  pack_trophy_8000: {
+    en: 'Emperor Treasury (10,000)', tr: 'İmparator Hazinesi (10.000)', de: 'Kaiserschatz (10.000)',
+    fr: 'Trésor Impérial (10 000)', es: 'Tesoro Imperial (10.000)', pt: 'Tesouro Imperial (10.000)',
+    ru: 'Сокровищница (10 000)', ar: 'كنز الإمبراطور (10,000)', ja: '皇帝の財宝 (10,000)', ko: '황제의 보물 (10,000)', zh: '帝皇宝库 (10,000)',
+  },
+  bundle_royal_observatory: {
+    en: 'Royal Observatory Pack', tr: 'Kraliyet Rasathanesi Paketi', de: 'Sternwarten-Paket',
+    fr: 'Pack Observatoire Royal', es: 'Pack Observatorio Real', pt: 'Pacote Observatório Real',
+    ru: 'Обсерватория', ar: 'حزمة المرصد الملكي', ja: '王立天文台パック', ko: '왕립 천문대 팩', zh: '皇家天文台礼包',
+  },
+  bundle_aurora_forge: {
+    en: 'Aurora Forge Ultimate', tr: 'Aurora Demirhanesi Paketi', de: 'Aurora-Schmiede-Paket',
+    fr: "Pack Forge d'Aurore", es: 'Pack Forja Aurora', pt: 'Pacote Forja Aurora',
+    ru: 'Кузница Авроры', ar: 'حزمة مصنع الشفق', ja: 'オーロラ鍛冶パック', ko: '오로라 대장간 팩', zh: '极光熔炉典藏包',
+  },
+  kubo_pass_gold: {
+    en: 'Kubo Pass Gold', tr: 'Kubo Pass Altın', de: 'Kubo Pass Gold',
+    fr: 'Kubo Pass Or', es: 'Kubo Pass Oro', pt: 'Kubo Pass Ouro',
+    ru: 'Kubo Pass Gold', ar: 'تذكرة Kubo الذهبية', ja: 'Kuboパス ゴールド', ko: 'Kubo 패스 골드', zh: 'Kubo 黄金通行证',
+  },
+};
+
+export function getLocalizedBundleName(lang: AppLanguage, bundleId: string, fallback: string): string {
+  return BUNDLE_NAMES_I18N[bundleId]?.[lang] ?? BUNDLE_NAMES_I18N[bundleId]?.en ?? fallback;
+}
+
 export function getLocalizedThemeName(lang: AppLanguage, themeId: string, fallback: string): string {
   return THEME_NAMES_I18N[themeId]?.[lang] ?? THEME_NAMES_I18N[themeId]?.en ?? fallback;
 }

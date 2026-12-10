@@ -1,8 +1,9 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AppLanguage, formatNumber, t } from '../systems/i18n';
+import { AppLanguage, formatNumber, t, tPlural } from '../systems/i18n';
 import {
   getLocalizedAbilityName,
+  getLocalizedBundleName,
   getLocalizedSkinName,
   getLocalizedThemeName,
 } from '../systems/locales/catalog';
@@ -265,21 +266,21 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           <div style={{ minWidth: 0 }}>
             <div className="font-display shop-hero-title">
               {tab === 'bundles'
-                ? 'Özel Fırsat Paketleri'
+                ? t(language, 'shop_title_bundles')
                 : tab === 'themes'
-                  ? 'Arena Tema Koleksiyonu'
+                  ? t(language, 'shop_title_themes')
                   : tab === 'skins'
-                    ? '3D Blok Görünümleri'
-                    : 'Macera & Klasik Güçleri'}
+                    ? t(language, 'shop_title_skins')
+                    : t(language, 'shop_title_abilities')}
             </div>
             <div className="shop-hero-sub">
               {tab === 'bundles'
                 ? t(language, 'shop_subtitle')
                 : tab === 'themes'
-                  ? 'Temalar yalnızca oyun içinde görünür'
+                  ? t(language, 'shop_sub_themes')
                   : tab === 'skins'
-                    ? 'Tüm modlarda anında geçerli'
-                    : '1v1 VS modunda kapalıdır'}
+                    ? t(language, 'shop_sub_skins')
+                    : t(language, 'shop_sub_abilities')}
             </div>
           </div>
         </div>
@@ -308,10 +309,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <TreasureChestIcon size={24} />
                     <div style={{ textAlign: 'left', minWidth: 0 }}>
                       <div className="font-display" style={{ fontSize: 12, fontWeight: 700, color: '#451a03', lineHeight: 1.15 }}>
-                        İlk Alışveriş Hediyesi
+                        {t(language, 'shop_first_gift_title')}
                       </div>
                       <div className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: '#78350f', lineHeight: 1.15 }}>
-                        +{FIRST_PURCHASE_BONUS.trophies} Kupa &amp; +{FIRST_PURCHASE_BONUS.bomb} Bomba
+                        {tPlural(language, 'reward_trophies_one', 'reward_trophies_other', FIRST_PURCHASE_BONUS.trophies)} &amp; +{FIRST_PURCHASE_BONUS.bomb} {t(language, 'ability_bomb')}
                       </div>
                     </div>
                   </div>
@@ -334,15 +335,15 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   }}
                   disabled={remainingAds <= 0 || Boolean(watchingAd)}
                   onClick={() => void triggerOptInAd('daily_trophies')}
-                  title={`Ücretsiz Günlük Ödül (${remainingAds}/${DAILY_REWARDED_AD_LIMIT})`}
+                  title={t(language, 'shop_free_ad_badge', remainingAds, DAILY_REWARDED_AD_LIMIT)}
                 >
                   <FilmRewardIcon size={14} color="#451a03" />
                   <span>
                     {watchingAd === 'daily_trophies'
-                      ? 'Ödül...'
+                      ? '...'
                       : remainingAds > 0
-                        ? `+10 Kupa (${remainingAds})`
-                        : 'Yarın'}
+                        ? `${tPlural(language, 'reward_trophies_one', 'reward_trophies_other', 10)} (${remainingAds})`
+                        : t(language, 'shop_tomorrow')}
                   </span>
                 </button>
               )}
@@ -352,14 +353,14 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           <div className="shop-filter-row">
             {(
               [
-                { id: 'all', label: `Tümü (${TL_STORE_BUNDLES.length})` },
+                { id: 'all', label: t(language, 'shop_filter_all', TL_STORE_BUNDLES.length) },
                 {
                   id: 'collections',
-                  label: `Koleksiyon (${TL_STORE_BUNDLES.filter((b) => Boolean(b.contents.themes?.length || b.contents.skins?.length)).length})`,
+                  label: t(language, 'shop_filter_collections', TL_STORE_BUNDLES.filter((b) => Boolean(b.contents.themes?.length || b.contents.skins?.length)).length),
                 },
                 {
                   id: 'trophies',
-                  label: `Kupa & Yetenek (${TL_STORE_BUNDLES.filter((b) => !b.contents.themes?.length && !b.contents.skins?.length).length})`,
+                  label: t(language, 'shop_filter_trophies', TL_STORE_BUNDLES.filter((b) => !b.contents.themes?.length && !b.contents.skins?.length).length),
                 },
               ] as const
             ).map((f) => (
@@ -412,11 +413,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         />
                       )}
                       {alreadyOwned ? (
-                        <span className="pack-badge active">Alındı</span>
+                        <span className="pack-badge active">{t(language, 'shop_owned_badge')}</span>
                       ) : isSpotlight ? (
                         <span className="pack-badge tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           <TimerClockIcon size={11} color="#451a03" />
-                          GÜNÜN FIRSATI • {flashCountdown}{discountPct > 0 ? ` • -%${discountPct}` : ''}
+                          {t(language, 'shop_daily_deal')} • {flashCountdown}{discountPct > 0 ? ` • -%${discountPct}` : ''}
                         </span>
                       ) : bundle.badge ? (
                         <span className="pack-badge">{bundle.badge}</span>
@@ -450,7 +451,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <div className="theme-pack-footer" style={{ gap: 6 }}>
                       <div>
                         <div className="pack-title" style={{ fontSize: isSpotlight ? 16 : 14 }}>
-                          {bundle.name}
+                          {getLocalizedBundleName(language, bundle.id, bundle.name)}
                         </div>
                         <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 2, lineHeight: 1.3 }}>
                           {isSpotlight ? bundle.highlights.slice(0, 2).join(' • ') : bundle.highlights[0]}
@@ -479,7 +480,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                                   flexShrink: 0,
                                 }}
                               >
-                                {formatTRY(savingsTry)} Tasarruf
+                                {t(language, 'shop_savings', formatTRY(savingsTry))}
                               </span>
                             )}
                           </>
@@ -496,10 +497,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               <ShieldProtectIcon size={20} color="#22c55e" />
               <div>
                 <div style={{ fontSize: 12, fontWeight: 800 }}>
-                  {billingMode === 'google_play' ? 'Google Play Güvenli Ödeme' : 'Önizleme / Test Mağazası'}
+                  {billingMode === 'google_play' ? t(language, 'shop_google_play_safe') : t(language, 'shop_preview_store')}
                 </div>
                 <div style={{ fontSize: 10.5, color: '#334e86', fontWeight: 700 }}>
-                  Tek seferlik paketler cihaz değişikliğinde geri yüklenir
+                  {t(language, 'shop_restore_hint')}
                 </div>
               </div>
             </div>
@@ -510,7 +511,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 disabled={billingBusy}
                 onClick={() => void onRestorePurchases()}
               >
-                <RefreshTrayIcon size={14} color="#1d4ed8" /> Geri Yükle
+                <RefreshTrayIcon size={14} color="#1d4ed8" /> {t(language, 'shop_restore_btn')}
               </button>
             )}
           </div>
@@ -523,9 +524,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           <div className="shop-filter-row">
             {(
               [
-                { id: 'all', label: `Tümü (${showcaseThemes.length})` },
-                { id: 'owned', label: `Açık (${ownedShowcaseCount})` },
-                { id: 'locked', label: `Kilitli (${Math.max(0, showcaseThemes.length - ownedShowcaseCount)})` },
+                { id: 'all', label: t(language, 'shop_filter_all', showcaseThemes.length) },
+                { id: 'owned', label: t(language, 'shop_filter_owned', ownedShowcaseCount) },
+                { id: 'locked', label: t(language, 'shop_filter_locked', Math.max(0, showcaseThemes.length - ownedShowcaseCount)) },
               ] as const
             ).map((f) => (
               <button
@@ -597,7 +598,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </span>
                     ) : isExclusive ? (
                       <span className="price-capsule exclusive" style={{ width: '100%' }}>
-                        <CrownArt size={13} color="#facc15" /> Haftalık 1.
+                        <CrownArt size={13} color="#facc15" /> {t(language, 'shop_weekly_first')}
                       </span>
                     ) : (
                       <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
@@ -703,13 +704,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="reward-ad-badge tabular-nums">
-                  <SparkleMagicIcon size={12} color="#FDE047" /> Ücretsiz Günlük Ödül • {remainingAds}/{DAILY_REWARDED_AD_LIMIT}
+                  <SparkleMagicIcon size={12} color="#FDE047" /> {t(language, 'shop_free_ad_badge', remainingAds, DAILY_REWARDED_AD_LIMIT)}
                 </div>
                 <div className="font-display" style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>
-                  +1 Ücretsiz Yetenek Kazan
+                  {t(language, 'shop_free_ad_title')}
                 </div>
                 <div style={{ fontSize: 11, color: '#dbeafe', fontWeight: 700, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  İsteğe bağlı video • Rastgele yetenek
+                  {t(language, 'shop_free_ad_sub')}
                 </div>
               </div>
               <button
@@ -735,7 +736,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <div className="ability-emblem-box">
                       <AbilityIconArt type={ab.id} size={36} />
                     </div>
-                    <span className="ability-stock-pill tabular-nums">Stok: {stock}</span>
+                    <span className="ability-stock-pill tabular-nums">{t(language, 'shop_stock_label', stock)}</span>
                   </div>
                   <div style={{ flex: 1 }}>
                     <div className="pack-title">{getLocalizedAbilityName(language, ab.id, ab.name)}</div>
@@ -749,7 +750,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     disabled={!canAfford}
                     onClick={() => onBuyAbility(ab.id)}
                   >
-                    +1 Al • <TrophyArt size={14} /> {ab.price}
+                    {t(language, 'shop_buy_one')} • <TrophyArt size={14} /> {ab.price}
                   </button>
                 </div>
               );

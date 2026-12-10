@@ -172,11 +172,10 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="font-display vs-hero-title">
-              <span>1v1</span>
-              <span>VS Arenası</span>
+              <span>{t(language, 'vs_arena_title')}</span>
             </div>
             <div className="vs-hero-sub">
-              <ShieldProtectIcon size={13} color="#4ADE80" /> Aynı Deste • Yetenek Kapalı
+              <ShieldProtectIcon size={13} color="#4ADE80" /> {t(language, 'vs_same_deck')}
             </div>
           </div>
         </div>
@@ -209,7 +208,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 {formatNumber(language, profile.vsRating)} MMR
               </span>
             </div>
-            <span className="vs-rank-road-pill">Lig Yolu →</span>
+            <span className="vs-rank-road-pill">{t(language, 'vs_rank_road')}</span>
           </div>
           <div className="rank-progress-track light vs-rank-track">
             <div className="rank-progress-fill vs-rank-fill" style={{ width: `${rankPct}%` }} />
@@ -240,8 +239,8 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       {subTab === 'match' && (
         <>
           <div className="stage-section-header vs-section-header">
-            <span className="stage-section-title">Hedef Puan Seç</span>
-            <span className="stage-section-sub">Yüksek hedef = daha yüksek çarpan</span>
+            <span className="stage-section-title">{t(language, 'vs_target_score_title')}</span>
+            <span className="stage-section-sub">{t(language, 'vs_higher_mult')}</span>
           </div>
 
           <div className="vs-tier-grid">
@@ -273,8 +272,8 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                       {/* Locked Top Row: Clean Score on Top-Left + Subtle Emblem on Top-Right */}
                       <div className="vs-tier-top-row vs-tier-top-locked">
                         <div className="vs-tier-score vs-tier-score-locked font-display tabular-nums">
-                          {tier.targetScore.toLocaleString('tr-TR')}
-                          <span className="vs-tier-score-unit">Puan</span>
+                          {formatNumber(language, tier.targetScore)}
+                          <span className="vs-tier-score-unit">{t(language, 'vs_points_unit')}</span>
                         </div>
                         <div className="vs-tier-emblem-badge vs-tier-emblem-locked">
                           <VsTierEmblem3D tierId={tier.id} locked size={22} />
@@ -323,8 +322,8 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
 
                       {/* Center Target Score */}
                       <div className="vs-tier-score font-display tabular-nums">
-                        {tier.targetScore.toLocaleString('tr-TR')}
-                        <span className="vs-tier-score-unit">Puan</span>
+                        {formatNumber(language, tier.targetScore)}
+                        <span className="vs-tier-score-unit">{t(language, 'vs_points_unit')}</span>
                       </div>
 
                       {/* Bottom Stats Bar */}
@@ -353,10 +352,10 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                 const active = opt.id === mmrFilterId;
                 const shortLabel =
                   opt.id === 'same_league'
-                    ? 'Eşit'
+                    ? t(language, 'vs_mmr_equal')
                     : opt.id === 'any'
-                      ? 'Geniş'
-                      : 'Zorlu +25%';
+                      ? t(language, 'vs_mmr_wide')
+                      : t(language, 'vs_mmr_hard');
                 return (
                   <button
                     key={opt.id}
@@ -376,14 +375,14 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
             <div className="vs-payout-row">
               <span className="vs-payout-badge win tabular-nums">
                 <TrophyArt size={14} />
-                <span className="vs-payout-label">Zafer:</span>
+                <span className="vs-payout-label">{t(language, 'vs_victory')}</span>
                 <strong className="vs-payout-val">
                   {Math.round(selectedTier.baseWinTrophies * selectedMmr.bonusMultiplier)}–{maxTrophiesPreview}
                 </strong>
               </span>
               <span className="vs-payout-badge consolation tabular-nums">
-                <span className="vs-payout-label">Teselli:</span>
-                <strong className="vs-payout-val">0–{selectedTier.maxConsolationTrophies} Kupa</strong>
+                <span className="vs-payout-label">{t(language, 'vs_consolation')}</span>
+                <strong className="vs-payout-val">0–{selectedTier.maxConsolationTrophies}</strong>
               </span>
             </div>
 
@@ -392,7 +391,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
               onClick={handleQuickStart}
             >
               <SwordsArt size={20} />
-              {selectedTier.targetScore.toLocaleString('tr-TR')} PUAN DÜELLOSUNA GİR
+              {t(language, 'vs_find_match', formatNumber(language, selectedTier.targetScore))}
             </button>
           </div>
         </>

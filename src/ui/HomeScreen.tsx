@@ -17,7 +17,7 @@ import { isClubChestReady, syncClubState } from '../systems/clubSystem';
 import { getActiveLiveEvent, syncLiveEventState } from '../systems/liveEvents';
 import { ADVENTURE_LEVELS } from '../systems/levels';
 import { AppLanguage, formatNumber, t } from '../systems/i18n';
-import { getLocalizedLeagueName, getLocalizedThemeName } from '../systems/locales/catalog';
+import { getLocalizedBundleName, getLocalizedLeagueName, getLocalizedThemeName } from '../systems/locales/catalog';
 import { getThemeById, getCuratedThemes } from '../systems/themes';
 import {
   AwardMedalIcon,
@@ -265,9 +265,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           <div className="home-flash-offer-text">
             <span className="home-flash-offer-tag tabular-nums">
-              {flashSavingsPct > 0 ? `-%${flashSavingsPct} FIRSAT` : 'GÜNÜN FIRSATI'} • {flashCountdown}
+              {t(language, 'shop_daily_deal')}{flashSavingsPct > 0 ? ` • -%${flashSavingsPct}` : ''} • {flashCountdown}
             </span>
-            <strong>{flashDeal.name}</strong>
+            <strong>{getLocalizedBundleName(language, flashDeal.id, flashDeal.name)}</strong>
           </div>
           <span className="home-flash-offer-price tabular-nums">
             {formatTRY(flashDeal.priceTRY)}

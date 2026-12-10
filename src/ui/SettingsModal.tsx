@@ -12,11 +12,15 @@ import {
   Sparkles,
   Star,
   Trash2,
+  UserCheck,
+  Volume2,
 } from 'lucide-react';
 import { AppLanguage, SUPPORTED_LANGUAGES, t } from '../systems/i18n';
 import { APP_VERSION, GraphicsQuality, SUPPORT_EMAIL } from '../systems/preferences';
 import { openAdPrivacyOptions } from '../systems/rewardedAds';
 import { CloseCrossIcon, MusicNoteIcon, SoundOffIcon, SoundOnIcon } from './GameIcons';
+
+type SettingsTab = 'audio' | 'language' | 'account';
 
 interface SettingsModalProps {
   musicEnabled: boolean;
@@ -61,6 +65,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToast,
   onClose,
 }) => {
+  const [activeTab, setActiveTab] = useState<SettingsTab>('audio');
   const [copiedId, setCopiedId] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
@@ -117,14 +122,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         className="modal-card modal-enter"
         style={{
           maxWidth: 440,
-          padding: '18px 16px 20px',
+          padding: '18px 16px 18px',
           maxHeight: '88dvh',
           overflowY: 'auto',
-          gap: 12,
+          gap: 14,
+          background: 'linear-gradient(180deg, #0b1638 0%, #112250 100%)',
+          border: '1.5px solid rgba(96, 165, 250, 0.36)',
+          boxShadow: '0 24px 60px rgba(2, 6, 23, 0.8), inset 0 1px 0 rgba(147, 197, 253, 0.2)',
+          color: '#f8fafc',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {/* Top Header */}
         <div
           style={{
             display: 'flex',
@@ -133,27 +142,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             width: '100%',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
             <div
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 12,
-                background: 'linear-gradient(135deg, #38bdf8, #2563eb)',
+                width: 42,
+                height: 42,
+                borderRadius: 13,
+                background: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
+                boxShadow: '0 6px 16px rgba(37, 99, 235, 0.45)',
               }}
             >
-              <Settings size={20} color="#ffffff" />
+              <Settings size={21} color="#ffffff" />
             </div>
             <div>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--ink-dark, #111e42)' }}>
+              <h2 className="font-display" style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#f8fafc', letterSpacing: '0.01em' }}>
                 {t(language, 'settings_title')}
               </h2>
-              <div style={{ fontSize: 11.5, color: 'var(--ink-mid, #243b6b)', fontWeight: 700 }}>
-                {t(language, 'settings_audio_section')}
+              <div style={{ fontSize: 11.5, color: '#93c5fd', fontWeight: 700 }}>
+                {t(language, 'settings_version', APP_VERSION)}
               </div>
             </div>
           </div>
@@ -166,295 +175,309 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               minWidth: 48,
               minHeight: 48,
               borderRadius: 13,
-              border: '1px solid rgba(148,163,184,0.22)',
-              background: 'rgba(15,23,42,0.75)',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              background: 'rgba(15, 23, 42, 0.72)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
             }}
           >
-            <CloseCrossIcon size={18} color="#cbd5e1" />
+            <CloseCrossIcon size={18} color="#e2e8f0" />
           </button>
         </div>
 
-        {/* Audio & Volume Sliders */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%' }}>
-          <SettingSliderRow
-            icon={<MusicNoteIcon size={18} color={musicEnabled ? '#fde047' : '#94a3b8'} />}
-            title={t(language, 'settings_music')}
-            subtitle={t(language, 'settings_music_desc')}
-            enabled={musicEnabled}
-            volume={musicVolume}
-            volumeLabel={t(language, 'settings_volume')}
-            onLabel={t(language, 'common_on')}
-            offLabel={t(language, 'common_off')}
-            onToggle={onToggleMusic}
-            onChangeVolume={onChangeMusicVolume}
-          />
-          <SettingSliderRow
-            icon={
-              soundEnabled ? (
-                <SoundOnIcon size={18} color="#38bdf8" />
-              ) : (
-                <SoundOffIcon size={18} color="#94a3b8" />
-              )
-            }
-            title={t(language, 'settings_sfx')}
-            subtitle={t(language, 'settings_sfx_desc')}
-            enabled={soundEnabled}
-            volume={sfxVolume}
-            volumeLabel={t(language, 'settings_volume')}
-            onLabel={t(language, 'common_on')}
-            offLabel={t(language, 'common_off')}
-            onToggle={onToggleSound}
-            onChangeVolume={onChangeSfxVolume}
-          />
+        {/* Modern 3-Segment Navigation Bar */}
+        <div
+          role="tablist"
+          style={{
+            width: '100%',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: 6,
+            padding: 5,
+            borderRadius: 15,
+            background: 'rgba(7, 13, 34, 0.78)',
+            border: '1px solid rgba(148, 163, 184, 0.16)',
+          }}
+        >
+          {(
+            [
+              { id: 'audio', icon: <Volume2 size={15} />, label: t(language, 'settings_tab_audio') },
+              { id: 'language', icon: <Globe size={15} />, label: t(language, 'settings_tab_language') },
+              { id: 'account', icon: <UserCheck size={15} />, label: t(language, 'settings_tab_account') },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  minHeight: 44,
+                  padding: '6px 8px',
+                  borderRadius: 11,
+                  border: active ? '1px solid rgba(250, 204, 21, 0.55)' : '1px solid transparent',
+                  background: active
+                    ? 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)'
+                    : 'transparent',
+                  color: active ? '#ffffff' : '#94a3b8',
+                  fontSize: 'clamp(11px, 2.8vw, 12.5px)',
+                  fontWeight: 800,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  cursor: 'pointer',
+                  boxShadow: active ? '0 4px 12px rgba(37, 99, 235, 0.35)' : 'none',
+                  transition: 'all 140ms ease',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Haptics Toggle */}
-          <button
-            type="button"
-            onClick={onToggleHaptics}
-            aria-pressed={hapticsEnabled}
-            style={rowCardStyle}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-              <div style={iconBoxStyle}>
-                <Smartphone size={18} color={hapticsEnabled ? '#34d399' : '#94a3b8'} />
+        {/* TAB 1: AUDIO & GRAPHICS */}
+        {activeTab === 'audio' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+            <SettingSliderCard
+              icon={<MusicNoteIcon size={18} color={musicEnabled ? '#fde047' : '#94a3b8'} />}
+              title={t(language, 'settings_music')}
+              subtitle={t(language, 'settings_music_desc')}
+              enabled={musicEnabled}
+              volume={musicVolume}
+              accent="#facc15"
+              volumeLabel={t(language, 'settings_volume')}
+              onLabel={t(language, 'common_on')}
+              offLabel={t(language, 'common_off')}
+              onToggle={onToggleMusic}
+              onChangeVolume={onChangeMusicVolume}
+            />
+
+            <SettingSliderCard
+              icon={
+                soundEnabled ? (
+                  <SoundOnIcon size={18} color="#38bdf8" />
+                ) : (
+                  <SoundOffIcon size={18} color="#94a3b8" />
+                )
+              }
+              title={t(language, 'settings_sfx')}
+              subtitle={t(language, 'settings_sfx_desc')}
+              enabled={soundEnabled}
+              volume={sfxVolume}
+              accent="#38bdf8"
+              volumeLabel={t(language, 'settings_volume')}
+              onLabel={t(language, 'common_on')}
+              offLabel={t(language, 'common_off')}
+              onToggle={onToggleSound}
+              onChangeVolume={onChangeSfxVolume}
+            />
+
+            <button
+              type="button"
+              onClick={onToggleHaptics}
+              aria-pressed={hapticsEnabled}
+              style={glassRowStyle}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                <div style={iconBoxStyle}>
+                  <Smartphone size={18} color={hapticsEnabled ? '#34d399' : '#94a3b8'} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
+                    {t(language, 'settings_haptics')}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>
+                    {t(language, 'settings_haptics_desc')}
+                  </div>
+                </div>
               </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
-                  {t(language, 'settings_haptics')}
+              <SwitchPill enabled={hapticsEnabled} label={hapticsEnabled ? t(language, 'common_on') : t(language, 'common_off')} />
+            </button>
+
+            <div style={{ ...glassRowStyle, cursor: 'default' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                <div style={iconBoxStyle}>
+                  <Sparkles size={18} color="#a78bfa" />
                 </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>
-                  {t(language, 'settings_haptics_desc')}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
+                    {t(language, 'settings_graphics')}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>
+                    {t(language, 'settings_graphics_desc')}
+                  </div>
                 </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                {(['high', 'eco'] as const).map((q) => {
+                  const active = graphicsQuality === q;
+                  return (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => onChangeGraphicsQuality(q)}
+                      style={{
+                        minHeight: 38,
+                        minWidth: 58,
+                        padding: '0 10px',
+                        borderRadius: 10,
+                        border: active ? '1.5px solid #a78bfa' : '1px solid rgba(148,163,184,0.22)',
+                        background: active ? 'rgba(139, 92, 246, 0.34)' : 'rgba(30, 41, 59, 0.8)',
+                        color: active ? '#f5f3ff' : '#cbd5e1',
+                        fontSize: 11.5,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {q === 'high'
+                        ? t(language, 'settings_graphics_high')
+                        : t(language, 'settings_graphics_eco')}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <span style={pillStyle(hapticsEnabled)}>
-              {hapticsEnabled ? t(language, 'common_on') : t(language, 'common_off')}
-            </span>
-          </button>
+          </div>
+        )}
 
-          {/* Graphics Quality Selector */}
-          <div style={{ ...rowCardStyle, cursor: 'default' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-              <div style={iconBoxStyle}>
-                <Sparkles size={18} color="#a78bfa" />
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>
-                  {t(language, 'settings_graphics')}
-                </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>
-                  {t(language, 'settings_graphics_desc')}
-                </div>
-              </div>
+        {/* TAB 2: LANGUAGE PICKER (NO FLAGS) */}
+        {activeTab === 'language' && (
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: 12, color: '#cbd5e1', fontWeight: 700, paddingInline: 2 }}>
+              {t(language, 'settings_language_desc')}
             </div>
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              {(['high', 'eco'] as const).map((q) => {
-                const active = graphicsQuality === q;
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gap: 8,
+              }}
+            >
+              {SUPPORTED_LANGUAGES.map((opt) => {
+                const active = opt.code === language;
                 return (
                   <button
-                    key={q}
+                    key={opt.code}
                     type="button"
-                    onClick={() => onChangeGraphicsQuality(q)}
+                    onClick={() => onSelectLanguage(opt.code)}
+                    dir={opt.rtl ? 'rtl' : 'ltr'}
                     style={{
-                      minHeight: 36,
-                      minWidth: 56,
-                      padding: '0 10px',
-                      borderRadius: 10,
-                      border: active ? '1.5px solid #a78bfa' : '1px solid rgba(148,163,184,0.2)',
-                      background: active ? 'rgba(139, 92, 246, 0.28)' : 'rgba(30, 41, 59, 0.8)',
-                      color: active ? '#ede9fe' : '#cbd5e1',
-                      fontSize: 11.5,
-                      fontWeight: 800,
+                      minHeight: 48,
+                      padding: '8px 12px',
+                      borderRadius: 12,
+                      border: active
+                        ? '1.5px solid #facc15'
+                        : '1px solid rgba(148, 163, 184, 0.2)',
+                      background: active
+                        ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(234, 179, 8, 0.12))'
+                        : 'rgba(15, 23, 42, 0.65)',
+                      color: active ? '#fef08a' : '#e2e8f0',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      fontSize: 'clamp(12px, 3vw, 13.5px)',
+                      fontWeight: active ? 800 : 700,
                       cursor: 'pointer',
+                      boxShadow: active ? '0 0 14px rgba(250, 204, 21, 0.18)' : 'none',
                     }}
                   >
-                    {q === 'high'
-                      ? t(language, 'settings_graphics_high')
-                      : t(language, 'settings_graphics_eco')}
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {opt.nativeName}
+                    </span>
+                    {active && <Check size={15} color="#facc15" style={{ flexShrink: 0 }} />}
                   </button>
                 );
               })}
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Language Picker (No Country Flags — Native Language Names Only) */}
-        <div
-          style={{
-            width: '100%',
-            background: 'rgba(15, 23, 42, 0.58)',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
-            borderRadius: 16,
-            padding: '12px 12px 13px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <Globe size={16} color="#38bdf8" />
-            <div>
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f1f5f9' }}>
-                {t(language, 'settings_language')}
-              </div>
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                {t(language, 'settings_language_desc')}
-              </div>
+        {/* TAB 3: ACCOUNT, PRIVACY & SUPPORT */}
+        {activeTab === 'account' && (
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              <button type="button" onClick={onRateGame} style={actionChipStyle}>
+                <Star size={15} color="#facc15" />
+                <span>{t(language, 'settings_rate_game')}</span>
+              </button>
+              <button type="button" onClick={handleSupport} style={actionChipStyle}>
+                <Mail size={15} color="#38bdf8" />
+                <span>{t(language, 'settings_support')}</span>
+              </button>
+              <button type="button" onClick={handleAdPrivacy} style={actionChipStyle}>
+                <Sliders size={15} color="#a78bfa" />
+                <span>{t(language, 'settings_ad_preferences')}</span>
+              </button>
+              <a
+                href="/privacy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ ...actionChipStyle, textDecoration: 'none' }}
+              >
+                <ShieldCheck size={15} color="#34d399" />
+                <span>{t(language, 'settings_privacy_policy')}</span>
+              </a>
             </div>
-          </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: 7,
-            }}
-          >
-            {SUPPORTED_LANGUAGES.map((opt) => {
-              const active = opt.code === language;
-              return (
-                <button
-                  key={opt.code}
-                  type="button"
-                  onClick={() => onSelectLanguage(opt.code)}
-                  dir={opt.rtl ? 'rtl' : 'ltr'}
-                  style={{
-                    minHeight: 46,
-                    padding: '6px 10px',
-                    borderRadius: 11,
-                    border: active
-                      ? '1.5px solid #facc15'
-                      : '1px solid rgba(148, 163, 184, 0.18)',
-                    background: active
-                      ? 'linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(234, 179, 8, 0.12))'
-                      : 'rgba(30, 41, 59, 0.72)',
-                    color: active ? '#fef08a' : '#e2e8f0',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 'clamp(11.5px, 3vw, 13px)',
-                    fontWeight: active ? 800 : 700,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {opt.nativeName}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Support, Rate, Privacy, UMP Ad Choices & Reset */}
-        <div
-          style={{
-            width: '100%',
-            background: 'rgba(15, 23, 42, 0.58)',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
-            borderRadius: 16,
-            padding: '11px 12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-          }}
-        >
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#94a3b8' }}>
-            {t(language, 'settings_privacy_section')}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 7 }}>
-            <button type="button" onClick={onRateGame} style={actionChipStyle}>
-              <Star size={14} color="#facc15" />
-              <span>{t(language, 'settings_rate_game')}</span>
-            </button>
-            <button type="button" onClick={handleSupport} style={actionChipStyle}>
-              <Mail size={14} color="#38bdf8" />
-              <span>{t(language, 'settings_support')}</span>
-            </button>
-            <button type="button" onClick={handleAdPrivacy} style={actionChipStyle}>
-              <Sliders size={14} color="#a78bfa" />
-              <span>{t(language, 'settings_ad_preferences')}</span>
-            </button>
-            <a
-              href="/privacy.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ ...actionChipStyle, textDecoration: 'none' }}
+            <button
+              type="button"
+              onClick={handleCopyId}
+              style={{
+                ...glassRowStyle,
+                minHeight: 48,
+                padding: '10px 14px',
+              }}
             >
-              <ShieldCheck size={14} color="#34d399" />
-              <span>{t(language, 'settings_privacy_policy')}</span>
-            </a>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: '#cbd5e1' }}>
+                {t(language, 'settings_player_id')}: <strong style={{ color: '#f8fafc' }}>{playerId}</strong>
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 800, color: copiedId ? '#34d399' : '#93c5fd' }}>
+                {copiedId ? <Check size={14} /> : <Copy size={14} />}
+                {copiedId ? t(language, 'settings_copied') : 'ID'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setResetConfirmOpen(true)}
+              style={{
+                minHeight: 48,
+                width: '100%',
+                padding: '10px 14px',
+                borderRadius: 13,
+                border: '1px solid rgba(248, 113, 113, 0.5)',
+                background: 'linear-gradient(135deg, rgba(185, 28, 28, 0.85), rgba(153, 27, 27, 0.9))',
+                color: '#fef2f2',
+                fontSize: 13,
+                fontWeight: 800,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                cursor: 'pointer',
+              }}
+            >
+              <Trash2 size={15} />
+              {t(language, 'settings_reset_progress')}
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setResetConfirmOpen(true)}
-            style={{
-              minHeight: 46,
-              width: '100%',
-              padding: '8px 12px',
-              borderRadius: 11,
-              border: '1px solid rgba(248, 113, 113, 0.45)',
-              background: 'rgba(185, 28, 28, 0.85)',
-              color: '#fef2f2',
-              fontSize: 12.5,
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 7,
-              cursor: 'pointer',
-            }}
-          >
-            <Trash2 size={14} />
-            {t(language, 'settings_reset_progress')}
-          </button>
-        </div>
-
-        {/* Footer: Player ID + Version */}
-        <div
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            flexWrap: 'wrap',
-            paddingTop: 2,
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleCopyId}
-            style={{
-              minHeight: 40,
-              padding: '6px 10px',
-              borderRadius: 10,
-              border: '1px solid rgba(148,163,184,0.18)',
-              background: 'rgba(30,41,59,0.6)',
-              color: '#cbd5e1',
-              fontSize: 11,
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              cursor: 'pointer',
-            }}
-          >
-            {copiedId ? <Check size={13} color="#34d399" /> : <Copy size={13} color="#94a3b8" />}
-            {t(language, 'settings_player_id')}: {copiedId ? t(language, 'settings_copied') : playerId}
-          </button>
-
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>
-            {t(language, 'settings_version', APP_VERSION)}
-          </span>
-        </div>
+        )}
       </div>
 
-      {/* Double Confirmation for Progress Reset */}
+      {/* Double Confirmation for Progress Reset (High-Contrast Dark Card) */}
       {resetConfirmOpen && (
         <div
           className="modal-backdrop"
@@ -469,9 +492,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             style={{
               maxWidth: 360,
               padding: '20px 18px',
-              gap: 12,
+              gap: 13,
               background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
-              border: '1.5px solid rgba(248, 113, 113, 0.5)',
+              border: '1.5px solid rgba(248, 113, 113, 0.55)',
               color: '#f8fafc',
             }}
             onClick={(e) => e.stopPropagation()}
@@ -482,7 +505,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {t(language, 'settings_reset_title')}
               </h3>
             </div>
-            <p style={{ margin: 0, fontSize: 13, color: '#e2e8f0', fontWeight: 600, lineHeight: 1.45 }}>
+            <p style={{ margin: 0, fontSize: 13, color: '#e2e8f0', fontWeight: 600, lineHeight: 1.5 }}>
               {t(language, 'settings_reset_confirm_msg')}
             </p>
             <div style={{ display: 'flex', gap: 8, width: '100%' }}>
@@ -513,13 +536,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
 };
 
-const rowCardStyle: React.CSSProperties = {
+const glassRowStyle: React.CSSProperties = {
   minHeight: 58,
   width: '100%',
   padding: '10px 12px',
-  borderRadius: 14,
-  border: '1px solid rgba(148, 163, 184, 0.16)',
-  background: 'rgba(15, 23, 42, 0.65)',
+  borderRadius: 15,
+  border: '1px solid rgba(148, 163, 184, 0.18)',
+  background: 'rgba(15, 23, 42, 0.72)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -529,10 +552,11 @@ const rowCardStyle: React.CSSProperties = {
 };
 
 const iconBoxStyle: React.CSSProperties = {
-  width: 36,
-  height: 36,
-  borderRadius: 10,
-  background: 'rgba(30, 41, 59, 0.85)',
+  width: 38,
+  height: 38,
+  borderRadius: 11,
+  background: 'rgba(30, 41, 59, 0.9)',
+  border: '1px solid rgba(148, 163, 184, 0.14)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -540,46 +564,51 @@ const iconBoxStyle: React.CSSProperties = {
 };
 
 const actionChipStyle: React.CSSProperties = {
-  minHeight: 46,
-  padding: '6px 10px',
-  borderRadius: 11,
-  border: '1px solid rgba(148, 163, 184, 0.2)',
-  background: 'rgba(30, 41, 59, 0.78)',
-  color: '#e2e8f0',
-  fontSize: 'clamp(11px, 2.8vw, 12px)',
+  minHeight: 48,
+  padding: '8px 10px',
+  borderRadius: 12,
+  border: '1px solid rgba(148, 163, 184, 0.22)',
+  background: 'rgba(15, 23, 42, 0.72)',
+  color: '#f1f5f9',
+  fontSize: 'clamp(11.5px, 2.8vw, 12.5px)',
   fontWeight: 700,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: 6,
+  gap: 7,
   cursor: 'pointer',
   textAlign: 'center',
 };
 
-function pillStyle(enabled: boolean): React.CSSProperties {
-  return {
-    minWidth: 62,
-    height: 32,
-    borderRadius: 999,
-    padding: '0 10px',
-    background: enabled ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 'rgba(51, 65, 85, 0.85)',
-    border: enabled ? '1px solid rgba(134, 239, 172, 0.5)' : '1px solid rgba(148, 163, 184, 0.25)',
-    color: '#ffffff',
-    fontSize: 11.5,
-    fontWeight: 800,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  };
-}
+const SwitchPill: React.FC<{ enabled: boolean; label: string }> = ({ enabled, label }) => (
+  <span
+    style={{
+      minWidth: 64,
+      height: 32,
+      borderRadius: 999,
+      padding: '0 10px',
+      background: enabled ? 'linear-gradient(135deg, #22c55e, #16a34a)' : 'rgba(51, 65, 85, 0.9)',
+      border: enabled ? '1px solid rgba(134, 239, 172, 0.55)' : '1px solid rgba(148, 163, 184, 0.25)',
+      color: '#ffffff',
+      fontSize: 11.5,
+      fontWeight: 800,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    }}
+  >
+    {label}
+  </span>
+);
 
-interface SettingSliderRowProps {
+interface SettingSliderCardProps {
   icon: React.ReactNode;
   title: string;
   subtitle: string;
   enabled: boolean;
   volume: number;
+  accent: string;
   volumeLabel: string;
   onLabel: string;
   offLabel: string;
@@ -587,12 +616,13 @@ interface SettingSliderRowProps {
   onChangeVolume: (val: number) => void;
 }
 
-const SettingSliderRow: React.FC<SettingSliderRowProps> = ({
+const SettingSliderCard: React.FC<SettingSliderCardProps> = ({
   icon,
   title,
   subtitle,
   enabled,
   volume,
+  accent,
   volumeLabel,
   onLabel,
   offLabel,
@@ -602,10 +632,10 @@ const SettingSliderRow: React.FC<SettingSliderRowProps> = ({
   <div
     style={{
       width: '100%',
-      padding: '10px 12px',
-      borderRadius: 14,
-      border: '1px solid rgba(148, 163, 184, 0.16)',
-      background: 'rgba(15, 23, 42, 0.65)',
+      padding: '11px 12px',
+      borderRadius: 15,
+      border: '1px solid rgba(148, 163, 184, 0.18)',
+      background: 'rgba(15, 23, 42, 0.72)',
       display: 'flex',
       flexDirection: 'column',
       gap: 9,
@@ -636,7 +666,7 @@ const SettingSliderRow: React.FC<SettingSliderRowProps> = ({
           <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>{subtitle}</div>
         </div>
       </div>
-      <span style={pillStyle(enabled)}>{enabled ? onLabel : offLabel}</span>
+      <SwitchPill enabled={enabled} label={enabled ? onLabel : offLabel} />
     </button>
 
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingInlineStart: 4 }}>
@@ -651,11 +681,17 @@ const SettingSliderRow: React.FC<SettingSliderRowProps> = ({
         disabled={!enabled}
         aria-label={`${title} ${volumeLabel}`}
         onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
-        style={{ flex: 1, accentColor: '#38bdf8', cursor: enabled ? 'pointer' : 'not-allowed' }}
+        style={{ flex: 1, accentColor: accent, cursor: enabled ? 'pointer' : 'not-allowed' }}
       />
       <span
         className="tabular-nums"
-        style={{ fontSize: 11.5, fontWeight: 800, color: enabled ? '#e2e8f0' : '#64748b', minWidth: 34, textAlign: 'end' }}
+        style={{
+          fontSize: 11.5,
+          fontWeight: 800,
+          color: enabled ? '#f8fafc' : '#64748b',
+          minWidth: 36,
+          textAlign: 'end',
+        }}
       >
         {Math.round(volume * 100)}%
       </span>

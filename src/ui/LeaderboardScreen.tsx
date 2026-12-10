@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { AppLanguage } from '../systems/i18n';
+import { AppLanguage, t } from '../systems/i18n';
 import { createPortal } from 'react-dom';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
@@ -128,6 +128,7 @@ LeaderboardRowItem.displayName = 'LeaderboardRowItem';
 
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   profile,
+  language = 'en',
   onStartVs,
   onClaimDailyTournament,
   onOpenRankRoadmap,
@@ -366,20 +367,20 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       {/* Clean 4-Tab Leaderboard: Haftalık | Global | VS Ligi | Kulüp */}
       <div className="tab-bar">
         <button className={`tab-btn ${tab === 'weekly' ? 'active' : ''}`} onClick={() => setTab('weekly')}>
-          Haftalık
+          {t(language, 'lb_tab_weekly')}
         </button>
         <button className={`tab-btn ${tab === 'global' ? 'active' : ''}`} onClick={() => setTab('global')}>
-          Global
+          {t(language, 'lb_tab_global')}
         </button>
         <button className={`tab-btn ${tab === 'vs' ? 'active' : ''}`} onClick={() => setTab('vs')}>
-          VS Ligi
+          {t(language, 'lb_tab_vs')}
         </button>
         <button
           className={`tab-btn ${tab === 'clubs' ? 'active' : ''}`}
           style={{ position: 'relative' }}
           onClick={() => setTab('clubs')}
         >
-          Kulüp
+          {t(language, 'lb_tab_clubs')}
           {pendingTableReward && <span className="daily-inline-dot" aria-hidden="true" />}
         </button>
       </div>
@@ -390,10 +391,10 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div>
               <div className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>
-                Kulüp Sıralaması
+                {t(language, 'lb_club_title')}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--ink-mid)', fontWeight: 700 }}>
-                Haftalık sandık ilerlemesine göre en aktif kulüpler
+                {t(language, 'lb_club_sub')}
               </div>
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -422,7 +423,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 style={{ flexShrink: 0 }}
                 onClick={onClaimDailyTournament}
               >
-                Ödülü Al
+                {t(language, 'lb_claim_reward')}
               </button>
             </div>
           )}

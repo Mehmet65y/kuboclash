@@ -11,6 +11,7 @@ import {
 } from '../i18n';
 import {
   ABILITY_NAMES_I18N,
+  BUNDLE_NAMES_I18N,
   LEAGUE_NAMES_I18N,
   SKIN_NAMES_I18N,
   THEME_NAMES_I18N,
@@ -79,8 +80,8 @@ describe('i18n localization integrity', () => {
     expect(isRtlLanguage('tr')).toBe(false);
   });
 
-  it('translates all 20 themes, 16 skins, 8 leagues, and 4 abilities in all 11 languages', () => {
-    const maps = [THEME_NAMES_I18N, SKIN_NAMES_I18N, LEAGUE_NAMES_I18N, ABILITY_NAMES_I18N];
+  it('translates all 20 themes, 16 skins, 17 bundles, 8 leagues, and 4 abilities in all 11 languages', () => {
+    const maps = [THEME_NAMES_I18N, SKIN_NAMES_I18N, BUNDLE_NAMES_I18N, LEAGUE_NAMES_I18N, ABILITY_NAMES_I18N];
     for (const map of maps) {
       for (const [itemId, translations] of Object.entries(map)) {
         for (const langOpt of SUPPORTED_LANGUAGES) {
