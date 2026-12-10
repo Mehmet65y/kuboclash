@@ -19,6 +19,7 @@ import {
 import { createInitialKuboPassState, KuboPassState, syncKuboPassState } from './kuboPass';
 import { LuckyWheelState } from './luckyWheel';
 import { PiggyBankState } from './piggyBank';
+import { PotionId } from './potions';
 import { BlockSkinStyle, normalizeThemeId } from './themes';
 
 export interface AbilityCatalogItem {
@@ -107,6 +108,8 @@ export interface PlayerProfile {
   unlockedBlockSkins: BlockSkinStyle[];
   activeBlockSkin: BlockSkinStyle;
   abilities: Record<AbilityType, number>;
+  potions?: Partial<Record<PotionId, number>>;
+  activePotionBuffs?: Partial<Record<PotionId, number>>;
   completedLevels: number[];
   adventureStars?: Record<number, number>;
   claimedStarChests?: number[];
@@ -279,6 +282,8 @@ export function createDefaultProfile(): PlayerProfile {
       reroll: 1,
       bomb: 1,
     },
+    potions: {},
+    activePotionBuffs: {},
     completedLevels: [],
     adventureStars: {},
     claimedStarChests: [],
@@ -449,6 +454,12 @@ export function loadProfile(): {
         ...defaults.abilities,
         ...(parsed.abilities ?? {}),
       },
+      potions:
+        parsed.potions && typeof parsed.potions === 'object' ? parsed.potions : {},
+      activePotionBuffs:
+        parsed.activePotionBuffs && typeof parsed.activePotionBuffs === 'object'
+          ? parsed.activePotionBuffs
+          : {},
     };
     if (needsUniqueId) {
       saveProfile(merged);

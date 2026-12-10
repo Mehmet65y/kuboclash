@@ -5,6 +5,7 @@ import { formatCountdown, getWeeklyResetDate, PlayerProfile } from '../systems/e
 import { getDailyResetDate } from '../systems/dailyTournament';
 import { formatTRY, getBundleSavingsPct, getDailyFlashDealBundle, StoreBundle } from '../systems/storeBundles';
 import { canFreeSpinWheel } from '../systems/luckyWheel';
+import { getActivePotionBuffs, getTotalPotionCount } from '../systems/potions';
 import { canBreakPiggyBank, syncPiggyBankState } from '../systems/piggyBank';
 import { countClaimableDailyRewards } from '../systems/dailyQuests';
 import {
@@ -21,6 +22,7 @@ import { getLocalizedBundleName, getLocalizedLeagueName, getLocalizedThemeName }
 import { getThemeById, getCuratedThemes } from '../systems/themes';
 import {
   AwardMedalIcon,
+  Backpack3DIcon,
   CalendarGiftIcon,
   ChevronRightIcon,
   ClassicInfiniteIcon,
@@ -49,6 +51,7 @@ interface HomeScreenProps {
   onOpenFlashDeal?: (bundle: StoreBundle) => void;
   onOpenPiggyBank?: () => void;
   onOpenLuckyWheel?: () => void;
+  onOpenInventory?: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -65,6 +68,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenFlashDeal,
   onOpenPiggyBank,
   onOpenLuckyWheel,
+  onOpenInventory,
 }) => {
   const [countdown, setCountdown] = useState(() =>
     formatCountdown(getWeeklyResetDate().getTime() - Date.now())
@@ -87,6 +91,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const piggy = syncPiggyBankState(profile.piggyBank);
   const piggyReady = canBreakPiggyBank(piggy);
   const freeSpinReady = canFreeSpinWheel(profile.luckyWheel);
+  const totalPotions = getTotalPotionCount(profile);
+  const activeBuffCount = getActivePotionBuffs(profile).length;
 
   const league = getLeagueForRating(profile.vsRating);
   const curatedThemes = getCuratedThemes();
@@ -252,6 +258,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div className="home-live-card-text">
               <span className="home-live-tag">{freeSpinReady ? t(language, 'home_free_tag') : t(language, 'home_lucky_wheel')}</span>
               <strong>{t(language, 'home_lucky_wheel')}</strong>
+            </div>
+          </button>
+        )}
+
+        {onOpenInventory && (
+          <button type="button" className="home-live-card club" onClick={onOpenInventory}>
+            {(totalPotions > 0 || activeBuffCount > 0) && (
+              <span className="mode-tile-alert-dot" aria-hidden="true" />
+            )}
+            <div className="home-live-icon-box" aria-hidden="true">
+              <Backpack3DIcon size={20} />
+            </div>
+            <div className="home-live-card-text">
+              <span className="home-live-tag">
+                {activeBuffCount > 0 ? `${activeBuffCount} AKTİF` : 'ENVANTER'}
+              </span>
+              <strong className="tabular-nums">{totalPotions} İksir</strong>
             </div>
           </button>
         )}

@@ -1250,3 +1250,395 @@ export const VsTierEmblem3D: React.FC<IconProps & { tierId: string; locked?: boo
   }
   return <CrownArt size={size} className={className} style={{ opacity: locked ? 0.72 : 1, ...style }} color="#facc15" />;
 };
+
+/* ============================================================================
+   LUXURY 3D ALCHEMY, INVENTORY & ROYAL WHEEL ICONS
+   ============================================================================ */
+
+export interface PotionFlask3DProps {
+  size?: number;
+  liquidColor?: string;
+  glowColor?: string;
+  badgeText?: string;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+/** Detailed 3D Glass Alchemy Potion Flask with Cork Stopper, Glowing Bubbling Liquid & Specular Reflection */
+export const PotionFlask3D: React.FC<PotionFlask3DProps> = ({
+  size = 48,
+  liquidColor = '#38BDF8',
+  glowColor = 'rgba(56, 189, 248, 0.55)',
+  badgeText,
+  className,
+  style,
+}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const glassGradId = `kcFlaskGlass_${uid}`;
+  const liquidGradId = `kcFlaskLiquid_${uid}`;
+  const corkGradId = `kcFlaskCork_${uid}`;
+  const rimGradId = `kcFlaskRim_${uid}`;
+  const auraGradId = `kcFlaskAura_${uid}`;
+  const clipLiquidId = `kcFlaskClip_${uid}`;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      className={className}
+      style={{
+        filter: `drop-shadow(0 6px 12px ${glowColor}) drop-shadow(0 2px 3px rgba(9, 16, 42, 0.45))`,
+        overflow: 'visible',
+        ...style,
+      }}
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id={auraGradId} cx="0.5" cy="0.62" r="0.46">
+          <stop offset="0%" stopColor={liquidColor} stopOpacity="0.48" />
+          <stop offset="65%" stopColor={liquidColor} stopOpacity="0.14" />
+          <stop offset="100%" stopColor={liquidColor} stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={corkGradId} x1="25" y1="6" x2="39" y2="17" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE68A" />
+          <stop offset="45%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
+        <linearGradient id={rimGradId} x1="22" y1="13" x2="42" y2="19" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F8FAFC" />
+          <stop offset="50%" stopColor="#BAE6FD" />
+          <stop offset="100%" stopColor="#60A5FA" />
+        </linearGradient>
+        <linearGradient id={glassGradId} x1="14" y1="18" x2="50" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.62" />
+          <stop offset="45%" stopColor="#93C5FD" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#1E3A8A" stopOpacity="0.48" />
+        </linearGradient>
+        <linearGradient id={liquidGradId} x1="18" y1="30" x2="46" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+          <stop offset="22%" stopColor={liquidColor} stopOpacity="0.96" />
+          <stop offset="100%" stopColor="#0F172A" stopOpacity="0.55" />
+        </linearGradient>
+        <clipPath id={clipLiquidId}>
+          <path d="M26.5 23.5H37.5L47.8 39.2C50.4 43.2 49.8 48.6 46.4 52C43.2 55.2 38.4 56.5 32 56.5C25.6 56.5 20.8 55.2 17.6 52C14.2 48.6 13.6 43.2 16.2 39.2L26.5 23.5Z" />
+        </clipPath>
+      </defs>
+
+      {/* Ambient potion aura & ground shadow */}
+      <circle cx="32" cy="40" r="24" fill={`url(#${auraGradId})`} />
+      <ellipse cx="32" cy="58.5" rx="15" ry="3.2" fill="rgba(9, 16, 42, 0.42)" />
+
+      {/* Cork Stopper */}
+      <path
+        d="M25.5 7.5C25.5 6.1 26.7 5 28.1 5H35.9C37.3 5 38.5 6.1 38.5 7.5L37.4 15.5H26.6L25.5 7.5Z"
+        fill={`url(#${corkGradId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      <path d="M27.8 7.4H34.2" stroke="#FEF3C7" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+      <path d="M28.2 10.6H35.5" stroke="#92400E" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" />
+
+      {/* Flask Glass Body */}
+      <path
+        d="M25.5 16.5H38.5V23.2L49.2 39.4C52.2 44 51.3 50.2 47.2 54.1C43.6 57.5 38.2 58.6 32 58.6C25.8 58.6 20.4 57.5 16.8 54.1C12.7 50.2 11.8 44 14.8 39.4L25.5 23.2V16.5Z"
+        fill={`url(#${glassGradId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+
+      {/* Glowing Potion Liquid inside clipped flask chamber */}
+      <g clipPath={`url(#${clipLiquidId})`}>
+        <rect x="12" y="34" width="40" height="26" fill={liquidColor} />
+        <rect x="12" y="34" width="40" height="26" fill={`url(#${liquidGradId})`} />
+        {/* Meniscus wave */}
+        <path
+          d="M12 35.5C18 32.8 25 37.8 32 35.2C39 32.6 46 37.4 52 34.8V38H12V35.5Z"
+          fill="#FFFFFF"
+          fillOpacity="0.46"
+        />
+        {/* Rising potion bubbles */}
+        <circle cx="24" cy="48" r="2.6" fill="#FFFFFF" fillOpacity="0.62" />
+        <circle cx="35" cy="43.5" r="2.1" fill="#FFFFFF" fillOpacity="0.72" />
+        <circle cx="29.5" cy="39.5" r="1.4" fill="#FFFFFF" fillOpacity="0.8" />
+        <circle cx="39.5" cy="50" r="1.8" fill="#FFFFFF" fillOpacity="0.52" />
+        <circle cx="27" cy="53" r="1.2" fill="#FFFFFF" fillOpacity="0.6" />
+      </g>
+
+      {/* Flask Neck Collar Rim */}
+      <rect
+        x="22.5"
+        y="13.8"
+        width="19"
+        height="5.2"
+        rx="2.6"
+        fill={`url(#${rimGradId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.1"
+      />
+      <path d="M25.2 15.6H35.6" stroke="#FFFFFF" strokeWidth="1.3" strokeLinecap="round" opacity="0.9" />
+
+      {/* Specular Glass Highlights (135-deg top-left bevel) */}
+      <path
+        d="M27.6 24.5L18.2 39.2C16.6 41.8 16.5 45.2 18.2 48.2"
+        stroke="#FFFFFF"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        opacity="0.72"
+      />
+      <path d="M20.4 50.8C21.2 52 22.3 52.8 23.6 53.4" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" opacity="0.62" />
+      <path d="M36 25.2L43.6 37.2" stroke="#E0F2FE" strokeWidth="1.4" strokeLinecap="round" opacity="0.45" />
+
+      {/* Optional Mini Badge */}
+      {badgeText ? (
+        <g>
+          <rect
+            x="38"
+            y="4"
+            width="23"
+            height="14"
+            rx="7"
+            fill="#FACC15"
+            stroke={OUTLINE}
+            strokeWidth="2"
+          />
+          <path d="M41.5 6.4H57.5" stroke="#FEF9C3" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+          <text
+            x="49.5"
+            y="13.8"
+            textAnchor="middle"
+            fill={OUTLINE}
+            fontSize="8.5"
+            fontWeight="800"
+            fontFamily="Baloo 2, system-ui, sans-serif"
+          >
+            {badgeText}
+          </text>
+        </g>
+      ) : null}
+    </svg>
+  );
+};
+
+/** Royal Leather & Gold-Buckled 3D Adventure Inventory Backpack Icon */
+export const Backpack3DIcon: React.FC<IconProps> = ({ size = 44, className, style }) => {
+  const uid = React.useId().replace(/:/g, '');
+  const leatherBodyId = `kcPackBody_${uid}`;
+  const leatherFlapId = `kcPackFlap_${uid}`;
+  const goldTrimId = `kcPackGold_${uid}`;
+  const pocketGradId = `kcPackPocket_${uid}`;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      className={className}
+      style={{
+        filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.45))',
+        ...style,
+      }}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={leatherBodyId} x1="14" y1="18" x2="50" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#D97706" />
+          <stop offset="55%" stopColor="#92400E" />
+          <stop offset="100%" stopColor="#451A03" />
+        </linearGradient>
+        <linearGradient id={leatherFlapId} x1="14" y1="12" x2="48" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F59E0B" />
+          <stop offset="58%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
+        <linearGradient id={pocketGradId} x1="20" y1="35" x2="44" y2="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
+        <linearGradient id={goldTrimId} x1="22" y1="22" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FEF08A" />
+          <stop offset="50%" stopColor="#FACC15" />
+          <stop offset="100%" stopColor="#CA8A04" />
+        </linearGradient>
+      </defs>
+
+      {/* Ground shadow */}
+      <ellipse cx="32" cy="57.5" rx="18" ry="3.4" fill="rgba(9, 16, 42, 0.44)" />
+
+      {/* Side Pouches */}
+      <rect x="8.5" y="30" width="9" height="19" rx="4" fill="#78350F" stroke={OUTLINE} strokeWidth="2.2" />
+      <rect x="46.5" y="30" width="9" height="19" rx="4" fill="#78350F" stroke={OUTLINE} strokeWidth="2.2" />
+
+      {/* Top Carry Handle */}
+      <path
+        d="M24.5 14V10.5C24.5 7.8 27.6 6 32 6C36.4 6 39.5 7.8 39.5 10.5V14"
+        stroke={OUTLINE}
+        strokeWidth="5.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M24.5 14V10.5C24.5 7.8 27.6 6 32 6C36.4 6 39.5 7.8 39.5 10.5V14"
+        stroke="#F59E0B"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+      />
+
+      {/* Main Pack Body */}
+      <rect
+        x="13"
+        y="16"
+        width="38"
+        height="39"
+        rx="10"
+        fill={`url(#${leatherBodyId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.5"
+      />
+
+      {/* Front Lower Utility Pocket */}
+      <rect
+        x="18.5"
+        y="35"
+        width="27"
+        height="16.5"
+        rx="5.5"
+        fill={`url(#${pocketGradId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.2"
+      />
+      <path d="M22 37.8H42" stroke="#FBBF24" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" />
+
+      {/* Royal Top Flap */}
+      <path
+        d="M13 22C13 16.8 17.2 13 22.4 13H41.6C46.8 13 51 16.8 51 22V28.5C51 32.5 47.2 35.5 42.6 35.5H21.4C16.8 35.5 13 32.5 13 28.5V22Z"
+        fill={`url(#${leatherFlapId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.4"
+      />
+      {/* Top-left flap specular highlight */}
+      <path d="M18.5 16.8H38" stroke="#FEF3C7" strokeWidth="2" strokeLinecap="round" opacity="0.72" />
+
+      {/* Twin Vertical Leather Straps */}
+      <rect x="20" y="13.5" width="5.2" height="25" rx="2.2" fill="#451A03" stroke={OUTLINE} strokeWidth="1.8" />
+      <rect x="38.8" y="13.5" width="5.2" height="25" rx="2.2" fill="#451A03" stroke={OUTLINE} strokeWidth="1.8" />
+
+      {/* Gold Buckles */}
+      <rect x="19" y="27" width="7.2" height="7" rx="1.8" fill={`url(#${goldTrimId})`} stroke={OUTLINE} strokeWidth="1.7" />
+      <rect x="37.8" y="27" width="7.2" height="7" rx="1.8" fill={`url(#${goldTrimId})`} stroke={OUTLINE} strokeWidth="1.7" />
+
+      {/* Center Royal Crest Gem Clasp */}
+      <circle cx="32" cy="34.5" r="5.4" fill={`url(#${goldTrimId})`} stroke={OUTLINE} strokeWidth="2" />
+      <polygon points="32,30.6 35.2,34.5 32,38.4 28.8,34.5" fill="#38BDF8" stroke={OUTLINE} strokeWidth="1.3" />
+      <circle cx="31" cy="33.2" r="1.1" fill="#FFFFFF" opacity="0.85" />
+    </svg>
+  );
+};
+
+/** Gleaming 3D Jeweled Royal Crown for the Wheel Jackpot & Hub */
+export const JackpotCrown3D: React.FC<IconProps> = ({ size = 48, className, style }) => {
+  const uid = React.useId().replace(/:/g, '');
+  const goldMainId = `kcCrownGold_${uid}`;
+  const goldBandId = `kcCrownBand_${uid}`;
+  const rubyGemId = `kcCrownRuby_${uid}`;
+  const sapphireGemId = `kcCrownSapphire_${uid}`;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      className={className}
+      style={{
+        filter: 'drop-shadow(0 6px 14px rgba(250, 204, 21, 0.45)) drop-shadow(0 2px 4px rgba(9, 16, 42, 0.5))',
+        ...style,
+      }}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={goldMainId} x1="10" y1="12" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FEF9C3" />
+          <stop offset="38%" stopColor="#FACC15" />
+          <stop offset="78%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+        <linearGradient id={goldBandId} x1="12" y1="42" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="50%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#92400E" />
+        </linearGradient>
+        <radialGradient id={rubyGemId} cx="0.35" cy="0.35" r="0.7">
+          <stop offset="0%" stopColor="#FDA4AF" />
+          <stop offset="45%" stopColor="#F43F5E" />
+          <stop offset="100%" stopColor="#9F1239" />
+        </radialGradient>
+        <radialGradient id={sapphireGemId} cx="0.35" cy="0.35" r="0.7">
+          <stop offset="0%" stopColor="#BAE6FD" />
+          <stop offset="45%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#0369A1" />
+        </radialGradient>
+      </defs>
+
+      {/* Ground shadow */}
+      <ellipse cx="32" cy="56" rx="20" ry="3.5" fill="rgba(9, 16, 42, 0.44)" />
+
+      {/* Royal Velvet Cushion Dome behind peaks */}
+      <path
+        d="M17 42C18 28 24.5 22 32 22C39.5 22 46 28 47 42H17Z"
+        fill="#7E22CE"
+        stroke={OUTLINE}
+        strokeWidth="2.2"
+      />
+
+      {/* Crown Body */}
+      <path
+        d="M10.5 44.5L7.5 20.5L19.5 30L32 13L44.5 30L56.5 20.5L53.5 44.5H10.5Z"
+        fill={`url(#${goldMainId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+
+      {/* Specular Gold Bevel Highlights */}
+      <path d="M12.5 26L19.8 31.8" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" opacity="0.72" />
+      <path d="M32 16.5L36.5 23.2" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" opacity="0.78" />
+
+      {/* Crown Tip Orbs */}
+      <circle cx="7.5" cy="18.5" r="3.4" fill="#FEF08A" stroke={OUTLINE} strokeWidth="2" />
+      <circle cx="32" cy="11.2" r="4.2" fill="#FEF08A" stroke={OUTLINE} strokeWidth="2.1" />
+      <circle cx="56.5" cy="18.5" r="3.4" fill="#FEF08A" stroke={OUTLINE} strokeWidth="2" />
+      <circle cx="30.8" cy="9.8" r="1.2" fill="#FFFFFF" opacity="0.9" />
+
+      {/* Jeweled Lower Rim Band */}
+      <rect
+        x="10.5"
+        y="43"
+        width="43"
+        height="9.5"
+        rx="4.2"
+        fill={`url(#${goldBandId})`}
+        stroke={OUTLINE}
+        strokeWidth="2.4"
+      />
+      <path d="M14.5 45.4H49.5" stroke="#FEF9C3" strokeWidth="1.4" strokeLinecap="round" opacity="0.78" />
+
+      {/* Center Ruby & Side Sapphires */}
+      <polygon
+        points="32,27.5 37.2,34.2 32,40.8 26.8,34.2"
+        fill={`url(#${rubyGemId})`}
+        stroke={OUTLINE}
+        strokeWidth="1.9"
+        strokeLinejoin="round"
+      />
+      <circle cx="30.6" cy="32.2" r="1.3" fill="#FFFFFF" opacity="0.88" />
+
+      <circle cx="19.5" cy="47.8" r="2.8" fill={`url(#${sapphireGemId})`} stroke={OUTLINE} strokeWidth="1.5" />
+      <circle cx="32" cy="47.8" r="3.1" fill={`url(#${rubyGemId})`} stroke={OUTLINE} strokeWidth="1.5" />
+      <circle cx="44.5" cy="47.8" r="2.8" fill={`url(#${sapphireGemId})`} stroke={OUTLINE} strokeWidth="1.5" />
+    </svg>
+  );
+};

@@ -108,6 +108,12 @@ import {
   KUBO_PIGGY_BANK_BUNDLE,
 } from '../systems/piggyBank';
 import { applyLuckyWheelSpin, WheelWedge } from '../systems/luckyWheel';
+import {
+  activatePotion,
+  getActiveScoreMultiplier,
+  getActiveTrophyMultiplier,
+  PotionId,
+} from '../systems/potions';
 import type { RewardRevealItem, RewardRevealPayload } from './RewardRevealModal';
 import { LeaderboardScreen } from './LeaderboardScreen';
 import { PlayArena } from './PlayArena';
@@ -125,6 +131,7 @@ const DailyHubModal = lazy(() => import('./DailyHubModal').then((m) => ({ defaul
 const KuboPassModal = lazy(() => import('./KuboPassModal').then((m) => ({ default: m.KuboPassModal })));
 const PiggyBankModal = lazy(() => import('./PiggyBankModal').then((m) => ({ default: m.PiggyBankModal })));
 const LuckyWheelModal = lazy(() => import('./LuckyWheelModal').then((m) => ({ default: m.LuckyWheelModal })));
+const InventoryModal = lazy(() => import('./InventoryModal').then((m) => ({ default: m.InventoryModal })));
 const RewardRevealModal = lazy(() => import('./RewardRevealModal').then((m) => ({ default: m.RewardRevealModal })));
 const ProfileModal = lazy(() => import('./ProfileModal').then((m) => ({ default: m.ProfileModal })));
 const RankRoadmapModal = lazy(() => import('./RankRoadmapModal').then((m) => ({ default: m.RankRoadmapModal })));
@@ -224,6 +231,7 @@ const MainGameApp: React.FC = () => {
   const [clubModalOpen, setClubModalOpen] = useState(false);
   const [piggyModalOpen, setPiggyModalOpen] = useState(false);
   const [wheelModalOpen, setWheelModalOpen] = useState(false);
+  const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
   const [activeLiveEvent, setActiveLiveEvent] = useState<LiveEventSpec | null>(null);
   const [rewardReveal, setRewardReveal] = useState<RewardRevealPayload | null>(null);
   const [trophyBump, setTrophyBump] = useState(false);
@@ -469,6 +477,7 @@ const MainGameApp: React.FC = () => {
       homeFlashBundle ||
       (activeRoom && roomModalOpen) ||
       wheelModalOpen ||
+      inventoryModalOpen ||
       piggyModalOpen ||
       clubModalOpen ||
       kuboPassModalOpen ||
@@ -512,6 +521,10 @@ const MainGameApp: React.FC = () => {
     }
     if (wheelModalOpen) {
       setWheelModalOpen(false);
+      return;
+    }
+    if (inventoryModalOpen) {
+      setInventoryModalOpen(false);
       return;
     }
     if (piggyModalOpen) {
@@ -863,12 +876,16 @@ const MainGameApp: React.FC = () => {
     void multiplayer.submitClassicScore(profile, score);
     updateProfile(
       (prev) => {
+        const trophyMult = getActiveTrophyMultiplier(prev);
+        const scoreMult = getActiveScoreMultiplier(prev);
+        const boostedTrophies = Math.round(earnedTrophies * trophyMult);
+        const boostedScore = Math.round(score * scoreMult);
         const base = {
           ...prev,
           ftueCompleted: true,
-          trophies: prev.trophies + earnedTrophies,
-          bestClassicScore: Math.max(prev.bestClassicScore, score),
-          weeklyBestScore: Math.max(prev.weeklyBestScore, score),
+          trophies: prev.trophies + boostedTrophies,
+          bestClassicScore: Math.max(prev.bestClassicScore, boostedScore),
+          weeklyBestScore: Math.max(prev.weeklyBestScore, boostedScore),
         };
         return addPiggyBankTrophies(base, score >= 500 ? 18 : 10).nextProfile;
       },
@@ -887,7 +904,8 @@ const MainGameApp: React.FC = () => {
         const prevStars = getLevelStars(prev, levelId);
         const starBonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
         const improvedStars = Math.max(0, stars - prevStars);
-        const payout = alreadyDone ? Math.max(2, improvedStars * 5) : rewardTrophies + starBonus;
+        const trophyMult = getActiveTrophyMultiplier(prev);
+        const payout = Math.round((alreadyDone ? Math.max(2, improvedStars * 5) : rewardTrophies + starBonus) * trophyMult);
         const base = {
           ...prev,
           trophies: prev.trophies + payout,
@@ -926,10 +944,12 @@ const MainGameApp: React.FC = () => {
 
     updateProfile(
       (prev) => {
+        const trophyMult = getActiveTrophyMultiplier(prev);
+        const boostedTrophies = Math.round(reward.trophies * trophyMult);
         const nextRating = Math.max(0, prev.vsRating + reward.mmrDelta);
         const base = {
           ...prev,
-          trophies: prev.trophies + reward.trophies,
+          trophies: prev.trophies + boostedTrophies,
           vsRating: nextRating,
           peakVsRating: Math.max(prev.peakVsRating || prev.vsRating, nextRating),
           vsWins: prev.vsWins + (reward.won ? 1 : 0),
@@ -1098,7 +1118,9 @@ const MainGameApp: React.FC = () => {
       void haptics.heavy();
       setRewardReveal({
         title: 'Şans Çarkı Ödülü!',
-        subtitle: 'Çarktan kazandığın ödül hesabına eklendi.',
+        subtitle: spun.wedge.potion
+          ? 'İksir envanterine eklendi! Envanter ekranından istediğin zaman aktifleştir.'
+          : 'Çarktan kazandığın ödül hesabına eklendi.',
         items: [
           spun.wedge.ability
             ? { kind: 'ability', label: spun.wedge.label, ability: spun.wedge.ability }
@@ -1107,6 +1129,20 @@ const MainGameApp: React.FC = () => {
       });
     }, 2750);
     return { wedge: spun.wedge, wedgeIndex: spun.wedgeIndex };
+  };
+
+  const handleActivatePotion = (potionId: PotionId) => {
+    setProfile((prev) => {
+      const res = activatePotion(prev, potionId);
+      if (!res) {
+        showToast('Envanterinde bu iksirden kalmadı!', 'warning');
+        return prev;
+      }
+      sound.playNewRecord();
+      void haptics.medium();
+      showToast(res.message, 'success');
+      return res.nextProfile;
+    });
   };
 
   const handlePurchaseBundle = async (bundle: StoreBundle): Promise<boolean> => {
@@ -1641,6 +1677,10 @@ const MainGameApp: React.FC = () => {
                     sound.playClick();
                     setWheelModalOpen(true);
                   }}
+                  onOpenInventory={() => {
+                    sound.playClick();
+                    setInventoryModalOpen(true);
+                  }}
                 />
               )}
 
@@ -1932,6 +1972,24 @@ const MainGameApp: React.FC = () => {
             remainingAds={remainingAds}
             onClose={() => setWheelModalOpen(false)}
             onSpin={handleSpinLuckyWheel}
+            onOpenInventory={() => {
+              sound.playClick();
+              setWheelModalOpen(false);
+              setInventoryModalOpen(true);
+            }}
+          />
+        )}
+
+        {inventoryModalOpen && (
+          <InventoryModal
+            profile={profile}
+            onActivatePotion={handleActivatePotion}
+            onOpenShop={() => {
+              sound.playClick();
+              setInventoryModalOpen(false);
+              setScreen('shop');
+            }}
+            onClose={() => setInventoryModalOpen(false)}
           />
         )}
 

@@ -11,9 +11,21 @@ import {
 import {
   applyLuckyWheelSpin,
   canFreeSpinWheel,
+  getWheelDropRates,
   LUCKY_WHEEL_TROPHY_COST,
   WHEEL_WEDGES,
 } from '../luckyWheel';
+import {
+  activatePotion,
+  formatRemainingBuff,
+  getActivePotionBuffs,
+  getActiveScoreMultiplier,
+  getActiveTrophyMultiplier,
+  getPotionById,
+  getPotionCount,
+  getTotalPotionCount,
+  POTION_CATALOG,
+} from '../potions';
 
 describe('Kubo Kumbara (Piggy Bank) & Şans Çarkı (Lucky Wheel)', () => {
   it('fills piggy bank up to cap and pays out stored trophies on break', () => {
@@ -72,5 +84,94 @@ describe('Kubo Kumbara (Piggy Bank) & Şans Çarkı (Lucky Wheel)', () => {
     expect(synced.storedTrophies).toBe(0);
     expect(synced.brokenCount).toBe(0);
     expect(synced.lastFilledAt).toBeGreaterThan(0);
+  });
+
+  it('grants potions, +2 bomb, and jackpot trophies from the upgraded 8-wedge royal wheel', () => {
+    const day = new Date('2026-12-08T12:00:00Z');
+    const profile = createDefaultProfile();
+    profile.trophies = 500;
+
+    const rates = getWheelDropRates();
+    expect(rates).toHaveLength(8);
+    const totalPct = rates.reduce((sum, r) => sum + r.percentage, 0);
+    expect(totalPct).toBeCloseTo(100, 5);
+
+    // Weight table: 20 (w_60), 16 (w_p20), 12 (w_bomb), 11 (w_120), 13 (w_pscore), 12 (w_charm), 8 (w_p50), 8 (w_250)
+    // Roll 0.25 * 100 = 25 -> lands in w_p20 (20..36)
+    const potionSpin = applyLuckyWheelSpin(profile, 'trophies', day, 0.25);
+    expect(potionSpin).not.toBeNull();
+    expect(potionSpin!.wedge.id).toBe('w_p20');
+    expect(getPotionCount(potionSpin!.nextProfile, 'trophy_boost_20')).toBe(1);
+
+    // Roll 0.40 * 100 = 40 -> lands in w_bomb (36..48)
+    const bombSpin = applyLuckyWheelSpin(potionSpin!.nextProfile, 'trophies', day, 0.4);
+    expect(bombSpin).not.toBeNull();
+    expect(bombSpin!.wedge.id).toBe('w_bomb');
+    expect(bombSpin!.nextProfile.abilities.bomb).toBe(profile.abilities.bomb + 2);
+
+    // Roll 0.95 * 100 = 95 -> lands in w_250 (92..100)
+    const jackpotSpin = applyLuckyWheelSpin(bombSpin!.nextProfile, 'trophies', day, 0.95);
+    expect(jackpotSpin).not.toBeNull();
+    expect(jackpotSpin!.wedge.id).toBe('w_250');
+    expect(jackpotSpin!.nextProfile.trophies).toBe(
+      bombSpin!.nextProfile.trophies - LUCKY_WHEEL_TROPHY_COST + 250
+    );
+  });
+
+  it('activates timed potion buffs, instant lucky_charm, and computes multipliers', () => {
+    expect(POTION_CATALOG).toHaveLength(4);
+    expect(getPotionById('trophy_boost_50').trophyMultiplier).toBe(1.5);
+
+    const now = 1_700_000_000_000;
+    const base = createDefaultProfile();
+    expect(activatePotion(base, 'trophy_boost_20', now)).toBeNull();
+
+    const stocked = {
+      ...base,
+      potions: {
+        trophy_boost_20: 1,
+        trophy_boost_50: 1,
+        score_surge_25: 1,
+        lucky_charm: 1,
+      },
+    };
+    expect(getTotalPotionCount(stocked)).toBe(4);
+
+    // Activate +20% trophy potion (30 min)
+    const step1 = activatePotion(stocked, 'trophy_boost_20', now);
+    expect(step1).not.toBeNull();
+    expect(getPotionCount(step1!.nextProfile, 'trophy_boost_20')).toBe(0);
+    expect(getActiveTrophyMultiplier(step1!.nextProfile, now + 1000)).toBe(1.2);
+    expect(getActiveScoreMultiplier(step1!.nextProfile, now + 1000)).toBe(1);
+
+    // Activate +50% trophy potion (20 min) -> highest trophy multiplier (1.5) wins
+    const step2 = activatePotion(step1!.nextProfile, 'trophy_boost_50', now);
+    expect(step2).not.toBeNull();
+    expect(getActiveTrophyMultiplier(step2!.nextProfile, now + 5 * 60_000)).toBe(1.5);
+
+    // After 21 minutes, +50% expired, +20% (30 min) still active
+    expect(getActiveTrophyMultiplier(step2!.nextProfile, now + 21 * 60_000)).toBe(1.2);
+
+    // After 31 minutes, all expired
+    expect(getActiveTrophyMultiplier(step2!.nextProfile, now + 31 * 60_000)).toBe(1);
+    expect(getActivePotionBuffs(step2!.nextProfile, now + 31 * 60_000)).toHaveLength(0);
+
+    // Activate +25% score potion (30 min)
+    const step3 = activatePotion(step2!.nextProfile, 'score_surge_25', now);
+    expect(step3).not.toBeNull();
+    expect(getActiveScoreMultiplier(step3!.nextProfile, now + 1000)).toBe(1.25);
+
+    // Activate lucky_charm -> instant +1 bomb, +1 rotate, +1 reroll
+    const step4 = activatePotion(step3!.nextProfile, 'lucky_charm', now);
+    expect(step4).not.toBeNull();
+    expect(step4!.nextProfile.abilities.bomb).toBe(base.abilities.bomb + 1);
+    expect(step4!.nextProfile.abilities.rotate).toBe(base.abilities.rotate + 1);
+    expect(step4!.nextProfile.abilities.reroll).toBe(base.abilities.reroll + 1);
+    expect(getTotalPotionCount(step4!.nextProfile)).toBe(0);
+
+    // Remaining buff formatting
+    expect(formatRemainingBuff((29 * 60 + 15) * 1000)).toBe('29dk 15sn');
+    expect(formatRemainingBuff(45 * 1000)).toBe('45sn');
+    expect(formatRemainingBuff(0)).toBe('0sn');
   });
 });
