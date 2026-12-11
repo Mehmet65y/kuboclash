@@ -166,56 +166,50 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
     return tray;
   }
 
-  // Fair-play sequential Flow & Tension pacing for Classic & Adventure
-  let simGrid = grid;
+  // Authentic Classic & Adventure pacing:
+  // Slot 0 ensures at least 1 playable piece exists when space allows (no rigged instant-brick),
+  // while slots 1-2 draw naturally with rising challenge so planning & powerups truly matter.
+  let filled = 0;
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      if (grid[r][c]?.filled) filled += 1;
+    }
+  }
+  const occupancy = filled / 64;
+
+  const fittingDefs = SHAPE_CATALOG.filter((def) => {
+    const testPiece = buildPiece(def, 0, undefined, 'chk');
+    return findFirstPlacement(grid, testPiece) !== null;
+  });
+
   const tray: Piece[] = [];
+  let largeCount = 0;
   for (let i = 0; i < 3; i++) {
-    // Filter catalog to shapes that actually fit on simGrid
-    const fittingDefs = SHAPE_CATALOG.filter((def) => {
-      const testPiece = buildPiece(def, 0, undefined, 'chk');
-      return findFirstPlacement(simGrid, testPiece) !== null;
-    });
-
-    let filled = 0;
-    for (let r = 0; r < simGrid.length; r++) {
-      for (let c = 0; c < simGrid[r].length; c++) {
-        if (simGrid[r][c]?.filled) filled += 1;
+    let pool: readonly ShapeDef[];
+    if (i === 0 && fittingDefs.length > 0) {
+      if (occupancy < 0.32) {
+        const openers = fittingDefs.filter((d) => d.cells.length >= 3 && d.cells.length <= 5);
+        pool = openers.length >= 4 ? openers : fittingDefs;
+      } else {
+        pool = fittingDefs;
       }
-    }
-    const occupancy = filled / 64;
-
-    let pool = fittingDefs;
-    if (fittingDefs.length > 0) {
-      if (occupancy < 0.3) {
-        // Flow zone: favor 3-5 cell combo builders for satisfying early streaks
-        const comboBuilders = fittingDefs.filter((d) => d.cells.length >= 3 && d.cells.length <= 5);
-        if (comboBuilders.length >= 4) pool = comboBuilders;
-      } else if (occupancy >= 0.56) {
-        // Tension zone: clutch small/medium pieces in slots 0-1, challenging piece in slot 2
-        if (i < 2) {
-          const clutch = fittingDefs.filter((d) => d.cells.length <= 4);
-          if (clutch.length > 0) pool = clutch;
-        } else {
-          const heavy = fittingDefs.filter((d) => d.cells.length >= 4);
-          if (heavy.length > 0 && rng.next() < 0.68) pool = heavy;
-        }
+    } else {
+      let basePool = largeCount >= 1
+        ? SHAPE_CATALOG.filter((s) => s.cells.length <= 5)
+        : SHAPE_CATALOG;
+      if (occupancy >= 0.45 && rng.next() < 0.6) {
+        const challenging = basePool.filter((d) => d.cells.length >= 4);
+        if (challenging.length > 0) basePool = challenging;
       }
+      pool = basePool;
     }
 
-    const chosenDef =
-      pool.length > 0
-        ? pickWeightedShape(rng, pool)
-        : pickWeightedShape(rng, SHAPE_CATALOG.filter((s) => s.cells.length <= 3));
+    const chosenDef = pickWeightedShape(rng, pool);
+    if (chosenDef.cells.length >= 5) largeCount += 1;
 
     const colorIndex = rng.nextInt(7);
     const piece = buildPiece(chosenDef, colorIndex, maybeAttachSpecial(chosenDef, i), 'p');
     tray.push(piece);
-
-    // Advance simulated board so the next piece in the 3-pack also tends to remain solvable
-    const placement = findFirstPlacement(simGrid, piece);
-    if (placement) {
-      simGrid = placePieceAndResolve(simGrid, piece, placement.r, placement.c, rng).nextGrid;
-    }
   }
 
   return tray;

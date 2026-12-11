@@ -1,5 +1,5 @@
 {
-  "periodId": "2026-12-06",
+  "periodId": "2026-12-13",
   "vsSeasonId": "2026-12",
   "weekly": [
     {
@@ -217,6 +217,14 @@
       "flag": "🇹🇷",
       "score": 278,
       "wins": 0
+    },
+    {
+      "id": "KC-K75HK3",
+      "username": "OyuncuTR",
+      "country": "TR",
+      "flag": "🇹🇷",
+      "score": 190,
+      "wins": 1
     },
     {
       "id": "local_player",

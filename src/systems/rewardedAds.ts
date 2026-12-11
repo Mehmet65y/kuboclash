@@ -41,6 +41,8 @@ export const DAILY_REWARDED_AD_LIMIT = 3;
 export const DEFAULT_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
 
 let adMobInitPromise: Promise<void> | null = null;
+let rewardAdPreloaded = false;
+let rewardAdPreloadPromise: Promise<boolean> | null = null;
 
 function getConfiguredRewardedAdUnitId(): string {
   return (
@@ -80,9 +82,37 @@ export async function initializeAdMobAndConsent(): Promise<void> {
     } catch {
       // Non-blocking: offline or UMP unavailable must not block app startup
     }
+
+    // Preload a rewarded video in the background so it opens immediately when tapped
+    void preloadRewardedAd();
   })();
 
   return adMobInitPromise;
+}
+
+export async function preloadRewardedAd(): Promise<boolean> {
+  if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return false;
+  if (rewardAdPreloaded) return true;
+  if (rewardAdPreloadPromise) return rewardAdPreloadPromise;
+
+  rewardAdPreloadPromise = (async () => {
+    try {
+      const adId = getConfiguredRewardedAdUnitId();
+      await AdMob.prepareRewardVideoAd({
+        adId,
+        isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
+      });
+      rewardAdPreloaded = true;
+      return true;
+    } catch {
+      rewardAdPreloaded = false;
+      return false;
+    } finally {
+      rewardAdPreloadPromise = null;
+    }
+  })();
+
+  return rewardAdPreloadPromise;
 }
 
 /**
@@ -199,11 +229,15 @@ export async function claimRewardedAd(
       rewardHandle = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
         earnedReward = true;
       });
-      await AdMob.prepareRewardVideoAd({
-        adId,
-        isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
-      });
+      if (!rewardAdPreloaded) {
+        await AdMob.prepareRewardVideoAd({
+          adId,
+          isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
+        });
+      }
+      rewardAdPreloaded = false;
       const rewardItem = await AdMob.showRewardVideoAd();
+      void preloadRewardedAd();
       if (!earnedReward && (!rewardItem || rewardItem.amount <= 0)) {
         return {
           granted: false,
@@ -214,14 +248,18 @@ export async function claimRewardedAd(
           message: 'Video tamamlanmadan kapatıldı; ödül verilmedi.',
         };
       }
-    } catch {
+    } catch (err) {
+      rewardAdPreloaded = false;
+      const reason = err instanceof Error ? err.message : '';
       return {
         granted: false,
         mode: 'admob',
         trophiesAwarded: 0,
         abilityAwarded: null,
         remainingToday: state.dailyLimit - state.watchedToday,
-        message: 'Video yüklenemedi veya tamamlanmadan kapatıldı.',
+        message: reason
+          ? `Reklam şu an hazır değil (${reason}). Birazdan tekrar dene.`
+          : 'Video yüklenemedi veya tamamlanmadan kapatıldı.',
       };
     } finally {
       if (rewardHandle) {

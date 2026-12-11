@@ -317,7 +317,6 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
         return false;
       }
       const s = stateRef.current;
-      if (s.activeStreak >= 3 && !s.bombTargetMode) return true;
       return hasAnimatedBoardTiles(s.grid, s.skin);
     };
 
@@ -333,8 +332,8 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
         return;
       }
 
-      // Throttle passive idle pulses (bomb/prism/galaxy/streak rim) to ~30 FPS to conserve Android battery
-      if (!dirty && !highFreq && passive && lastPassiveFrameMs > 0 && timeMs - lastPassiveFrameMs < 32) {
+      // Throttle passive idle pulses (bomb/prism/galaxy tiles) to ~12 FPS to prevent phone heating
+      if (!dirty && !highFreq && passive && lastPassiveFrameMs > 0 && timeMs - lastPassiveFrameMs < 84) {
         scheduleFrame();
         return;
       }

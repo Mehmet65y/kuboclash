@@ -234,27 +234,24 @@ button,
 
 .ambient-layer.snow .ambient-dot {
   background: var(--kc-ink-on-dark, #f8fafc);
-  box-shadow: 0 0 6px rgba(186, 230, 253, 0.9);
-  animation: fallSnow 9s linear infinite;
+  opacity: 0.24;
 }
 
 .ambient-layer.embers .ambient-dot {
   background: #fb923c;
-  box-shadow: 0 0 8px #f97316;
-  animation: riseEmber 6.5s ease-in infinite;
+  opacity: 0.22;
 }
 
 .ambient-layer.bubbles .ambient-dot {
-  background: rgba(165, 243, 252, 0.35);
-  border: 1.5px solid rgba(255, 255, 255, 0.75);
-  animation: riseBubble 8s ease-in infinite;
+  background: rgba(165, 243, 252, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  opacity: 0.25;
 }
 
 .ambient-layer.sparkles .ambient-dot,
 .ambient-layer.dust .ambient-dot {
   background: #fef08a;
-  box-shadow: 0 0 8px rgba(250, 204, 21, 0.85);
-  animation: floatSparkle 7s ease-in-out infinite;
+  opacity: 0.22;
 }
 
 @keyframes fallSnow {
@@ -4877,7 +4874,6 @@ button,
 }
 
 .tray-piece-idle {
-  animation: trayBreathe 2.9s ease-in-out infinite;
   transition: transform 120ms ease-out;
 }
 
