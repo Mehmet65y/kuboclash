@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sound } from '../render/audio';
 import { PlayerProfile } from '../systems/economy';
+import { haptics } from '../systems/haptics';
 import {
   canFreeSpinWheel,
   getWheelDropRates,
@@ -81,9 +82,40 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
 }) => {
   const [spinning, setSpinning] = useState(false);
   const [rotationDeg, setRotationDeg] = useState(0);
+  const tickTimersRef = useRef<number[]>([]);
   const freeReady = canFreeSpinWheel(profile.luckyWheel);
   const totalPotions = getTotalPotionCount(profile);
   const dropRates = useMemo(() => getWheelDropRates(), []);
+
+  const clearTickTimers = () => {
+    for (const id of tickTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    tickTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearTickTimers();
+  }, []);
+
+  const scheduleSpinTicks = () => {
+    clearTickTimers();
+    const totalTicks = 28;
+    const activeWindowMs = 3100;
+    let lastScheduledAt = -50;
+    for (let i = 0; i < totalTicks; i++) {
+      const progress = i / (totalTicks - 1);
+      // Ease-out deceleration curve aligned with .luxury-wheel-disc 3.2s spin
+      const atMs = Math.round(activeWindowMs * Math.pow(progress, 2.25));
+      if (atMs - lastScheduledAt < 46) continue;
+      lastScheduledAt = atMs;
+      const timerId = window.setTimeout(() => {
+        sound.playWheelTick(progress);
+        void haptics.selectionTick();
+      }, atMs);
+      tickTimersRef.current.push(timerId);
+    }
+  };
 
   const sliceAngle = 360 / WHEEL_WEDGES.length;
   const gradientStops = WHEEL_WEDGES.map((w, i) => {
@@ -109,8 +141,10 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
         const base = Math.ceil(prev / 360) * 360;
         return base + 5 * 360 + targetAngle;
       });
+      scheduleSpinTicks();
       await new Promise((r) => window.setTimeout(r, 3250));
     } finally {
+      clearTickTimers();
       setSpinning(false);
     }
   };

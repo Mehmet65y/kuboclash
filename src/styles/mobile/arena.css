@@ -26,7 +26,7 @@
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
-  padding: 2px 10px;
+  padding: 4px 8px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -37,8 +37,8 @@
     --arena-board-size,
     min(
       100%,
-      396px,
-      calc(100dvh - 300px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+      440px,
+      calc(100dvh - 256px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
     )
   );
   height: var(--arena-board-size, auto);
@@ -52,8 +52,8 @@
     --arena-board-size,
     min(
       100%,
-      364px,
-      calc(100dvh - 360px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+      400px,
+      calc(100dvh - 315px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
     )
   );
 }
@@ -72,7 +72,10 @@
   min-height: var(--kc-touch-min, 48px);
 }
 
-.play-arena-root .ability-btn,
+.play-arena-root .ability-btn {
+  min-height: 60px;
+}
+
 .play-arena-root .vs-emote-btn,
 .play-arena-root .vs-emote-mute-btn {
   min-height: var(--kc-touch-min, 48px);
@@ -116,15 +119,26 @@
     height: 40px;
   }
 
+  .play-arena-root .board-canvas {
+    width: var(
+      --arena-board-size,
+      min(
+        100%,
+        370px,
+        calc(100dvh - 235px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+      )
+    );
+  }
+
   .play-arena-root .tray-section {
-    padding: 2px 10px;
+    padding: 2px 8px;
     gap: 6px;
   }
 
   .play-arena-root .tray-slot,
   .play-arena-root .hold-slot {
-    height: 74px;
-    padding: 4px;
+    height: 84px;
+    padding: 3px;
   }
 
   .play-arena-root .ability-bar {
@@ -133,8 +147,8 @@
   }
 
   .play-arena-root .ability-btn {
-    min-height: var(--kc-touch-min, 48px);
-    padding: 4px;
+    min-height: 56px;
+    padding: 5px 4px;
   }
 
   .play-arena-root .vs-emote-bar {
@@ -175,7 +189,7 @@
 @media (max-height: 650px) {
   .play-arena-root .tray-slot,
   .play-arena-root .hold-slot {
-    height: 66px;
+    height: 76px;
   }
 
   .play-arena-root .vs-hud .vs-top-row {
@@ -186,7 +200,7 @@
   .play-arena-root .vs-hud .vs-target-pill,
   .play-arena-root .vs-hud .vs-timer-badge {
     padding: 2px 7px;
-    font-size: 11px;
+    font-size: 11.5px;
   }
 
   .play-arena-root .vs-hud .mini-board {
@@ -377,7 +391,8 @@
 }
 
 .play-arena-root .ability-label {
-  font-size: clamp(10px, 2.8vw, 11.5px);
+  font-size: 13px;
+  font-weight: 800;
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
@@ -434,16 +449,16 @@
   }
 
   .play-arena-root .combo-chip {
-    font-size: 10px;
+    font-size: 11.5px;
     padding: 2px 7px;
   }
 
   .play-arena-root .streak-phase-name {
-    font-size: 11px;
+    font-size: 11.5px;
   }
 
   .play-arena-root .goal-pill {
     padding: 3px 8px;
-    font-size: 11px;
+    font-size: 11.5px;
   }
 }

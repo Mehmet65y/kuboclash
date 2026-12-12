@@ -30,7 +30,7 @@ export interface AbilityCatalogItem {
   icon: string;
 }
 
-// Tight ability pricing: meaningful trophy sink (Rotate/Hold normal, Reroll mid, 3x3 Bomb high-impact)
+// Tight ability pricing: meaningful trophy sink (Rotate normal, Reroll mid, 3x3 Bomb high-impact)
 export const ABILITY_CATALOG: readonly AbilityCatalogItem[] = [
   {
     id: 'rotate',
@@ -38,13 +38,6 @@ export const ABILITY_CATALOG: readonly AbilityCatalogItem[] = [
     description: 'Alttaki bir parçayı 90 derece çevirerek zorlu boşluklara sığdır.',
     price: 35,
     icon: '↻',
-  },
-  {
-    id: 'hold',
-    name: 'Yedek Yuva',
-    description: 'Şu an uymayan bir parçayı kenara sakla, daha sonra kullan.',
-    price: 50,
-    icon: '📦',
   },
   {
     id: 'reroll',
@@ -278,7 +271,7 @@ export function createDefaultProfile(): PlayerProfile {
     activeBlockSkin: 'classic',
     abilities: {
       rotate: 2,
-      hold: 1,
+      hold: 0,
       reroll: 1,
       bomb: 1,
     },

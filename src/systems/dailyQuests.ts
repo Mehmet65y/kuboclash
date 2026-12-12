@@ -26,7 +26,7 @@ export interface StreakDayReward {
 export const DAILY_STREAK_REWARDS: readonly StreakDayReward[] = [
   { day: 1, label: '1. Gün', trophies: 15 },
   { day: 2, label: '2. Gün', trophies: 20, ability: 'rotate', abilityCount: 1, abilityLabel: '1× Döndür' },
-  { day: 3, label: '3. Gün', trophies: 25, ability: 'hold', abilityCount: 1, abilityLabel: '1× Yedek' },
+  { day: 3, label: '3. Gün', trophies: 25, ability: 'reroll', abilityCount: 1, abilityLabel: '1× Yenile' },
   { day: 4, label: '4. Gün', trophies: 35, ability: 'reroll', abilityCount: 1, abilityLabel: '1× Yenile' },
   { day: 5, label: '5. Gün', trophies: 45, ability: 'bomb', abilityCount: 1, abilityLabel: '1× Bomba' },
   { day: 6, label: '6. Gün', trophies: 60, ability: 'rotate', abilityCount: 2, abilityLabel: '2× Döndür' },
@@ -136,8 +136,8 @@ const POOL_MODES: readonly DailyQuestSpec[] = [
     metric: 'adventure_clears',
     target: 1,
     rewardTrophies: 22,
-    rewardAbility: 'hold',
-    rewardAbilityLabel: '+1 Yedek',
+    rewardAbility: 'rotate',
+    rewardAbilityLabel: '+1 Döndür',
     actionTarget: 'adventure',
   },
 ];

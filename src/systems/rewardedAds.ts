@@ -151,7 +151,7 @@ export const REWARDED_AD_OFFERS: Record<RewardedAdPlacement, RewardedAdConfig> =
   },
 };
 
-const ABILITY_POOL: readonly AbilityType[] = ['rotate', 'hold', 'reroll', 'bomb'];
+const ABILITY_POOL: readonly AbilityType[] = ['rotate', 'reroll', 'bomb'];
 
 export function getTurkeyDateKey(now = new Date()): string {
   const tr = new Date(now.getTime() + TR_OFFSET_MS);

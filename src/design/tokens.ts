@@ -134,30 +134,35 @@ export const SHADOW_TOKENS = {
 } as const;
 
 /**
- * Matte Slate-Stone UI surfaces, Royal Blue stage, and tactile action palette.
+ * Warm Cream / Ivory UI surfaces, Royal-Sky stage, and tactile action palette.
  * Pure #000000 and pure #FFFFFF card fills are strictly avoided.
  */
 export const SURFACE_TOKENS = {
-  slateTop: '#dce6f7',
-  slateBottom: '#c7d6ee',
-  slateInset: '#bfd0ec',
-  slateBorder: '#93add8',
-  slateLip: '#6c89bd',
-  inkDark: '#111e42',
-  inkMid: '#243b6b',
-  inkSoft: '#334e85',
+  slateTop: '#FFFDF5',
+  slateBottom: '#F3EAD8',
+  slateInset: '#E8DEC8',
+  slateBorder: '#D6C5A3',
+  slateLip: '#B09B76',
+  creamTop: '#FFFDF5',
+  creamBottom: '#F3EAD8',
+  creamInset: '#E8DEC8',
+  creamBorder: '#D6C5A3',
+  creamLip: '#B09B76',
+  inkDark: '#1A2B5C',
+  inkMid: '#52648E',
+  inkSoft: '#52648E',
   inkOnDark: '#f8fafc',
   inkMutedOnDark: '#bfd4f7',
-  royalTop: '#1d4ed8',
-  royalMid: '#153494',
-  royalBottom: '#0e1e4d',
+  royalTop: '#3B82F6',
+  royalMid: '#2563EB',
+  royalBottom: '#1D4ED8',
   royalDeep: '#091436',
   goldTop: '#fde047',
   goldBottom: '#f59e0b',
   goldLip: '#b45309',
   emeraldTop: '#4ade80',
   emeraldBottom: '#16a34a',
-  emeraldLip: '#15803d',
+  emeraldLip: '#14532D',
   coralTop: '#fb923c',
   coralBottom: '#e11d48',
   coralLip: '#9f1239',
@@ -173,20 +178,20 @@ export const SURFACE_TOKENS = {
  * Layered elevation & 3D tactile lip shadows (zero pure black).
  */
 export const ELEVATION_SHADOW_TOKENS = {
-  cardResting: '0 4px 0 #93add8, 0 10px 22px rgba(9, 16, 42, 0.24)',
-  cardRaised: '0 6px 0 #6c89bd, 0 16px 32px rgba(9, 16, 42, 0.34)',
-  panelModal: '0 8px 0 #6c89bd, 0 22px 44px rgba(8, 14, 36, 0.54)',
+  cardResting: '0 4px 0 #D6C5A3, 0 10px 22px rgba(12, 24, 62, 0.24)',
+  cardRaised: '0 6px 0 #B09B76, 0 16px 32px rgba(12, 24, 62, 0.34)',
+  panelModal: '0 8px 0 #B09B76, 0 22px 44px rgba(12, 24, 62, 0.54)',
   boardFrame: '0 6px 0 #0b1433, 0 18px 34px rgba(7, 13, 34, 0.54)',
   buttonGold:
-    'inset 0 2px 0 rgba(254, 249, 195, 0.8), 0 5px 0 #b45309, 0 10px 18px rgba(9, 16, 42, 0.36)',
+    'inset 0 2px 0 rgba(254, 249, 195, 0.8), 0 5px 0 #b45309, 0 10px 18px rgba(12, 24, 62, 0.36)',
   buttonRoyal:
-    'inset 0 2px 0 rgba(186, 230, 253, 0.65), 0 5px 0 #1d4ed8, 0 10px 18px rgba(9, 16, 42, 0.36)',
+    'inset 0 2px 0 rgba(186, 230, 253, 0.65), 0 5px 0 #1d4ed8, 0 10px 18px rgba(12, 24, 62, 0.36)',
   buttonEmerald:
-    'inset 0 2px 0 rgba(187, 247, 208, 0.72), 0 5px 0 #15803d, 0 10px 18px rgba(9, 16, 42, 0.36)',
+    'inset 0 2px 0 rgba(187, 247, 208, 0.72), 0 5px 0 #14532D, 0 10px 18px rgba(12, 24, 62, 0.36)',
   buttonCoral:
-    'inset 0 2px 0 rgba(254, 215, 170, 0.72), 0 5px 0 #9f1239, 0 10px 18px rgba(9, 16, 42, 0.36)',
+    'inset 0 2px 0 rgba(254, 215, 170, 0.72), 0 5px 0 #9f1239, 0 10px 18px rgba(12, 24, 62, 0.36)',
   buttonPressed:
-    'inset 0 2px 0 rgba(248, 250, 252, 0.42), 0 1px 0 rgba(9, 16, 42, 0.45), 0 3px 8px rgba(9, 16, 42, 0.26)',
+    'inset 0 2px 0 rgba(248, 250, 252, 0.42), 0 1px 0 rgba(12, 24, 62, 0.45), 0 3px 8px rgba(12, 24, 62, 0.26)',
   textStrokeShadow:
     '0 2.5px 0 rgba(12, 24, 62, 0.92), -1.2px -1.2px 0 rgba(12, 24, 62, 0.85), 1.2px -1.2px 0 rgba(12, 24, 62, 0.85), -1.2px 1.2px 0 rgba(12, 24, 62, 0.85), 1.2px 1.2px 0 rgba(12, 24, 62, 0.85)',
 } as const;
@@ -867,6 +872,11 @@ export function toCssTokenEntries(): ReadonlyArray<readonly [string, string]> {
     ['--kc-surface-slate-inset', SURFACE_TOKENS.slateInset],
     ['--kc-surface-slate-border', SURFACE_TOKENS.slateBorder],
     ['--kc-surface-slate-lip', SURFACE_TOKENS.slateLip],
+    ['--kc-surface-cream-top', SURFACE_TOKENS.creamTop],
+    ['--kc-surface-cream-bottom', SURFACE_TOKENS.creamBottom],
+    ['--kc-surface-cream-inset', SURFACE_TOKENS.creamInset],
+    ['--kc-surface-cream-border', SURFACE_TOKENS.creamBorder],
+    ['--kc-surface-cream-lip', SURFACE_TOKENS.creamLip],
     ['--kc-ink-dark', SURFACE_TOKENS.inkDark],
     ['--kc-ink-mid', SURFACE_TOKENS.inkMid],
     ['--kc-ink-soft', SURFACE_TOKENS.inkSoft],

@@ -96,8 +96,6 @@ interface PlayArenaProps {
   onUnlockTrialTheme?: (themeId: string) => void;
   onConsumeAbility: (type: AbilityType) => boolean;
   remainingAds?: number;
-  onSpendTrophiesForRevive?: (cost: number) => boolean;
-  onWatchReviveAd?: () => Promise<boolean>;
   onBuyAbility?: (ability: AbilityType) => void;
   onWatchAbilityAd?: (ability: AbilityType) => Promise<boolean>;
   onQuickBuyAbilityPack?: () => Promise<boolean | void> | boolean | void;
@@ -123,7 +121,6 @@ interface PlayArenaProps {
 
 interface DragState {
   pointerId: number;
-  source: 'tray' | 'hold';
   trayIndex: number;
   piece: Piece;
   pointerX: number;
@@ -154,8 +151,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   onUnlockTrialTheme,
   onConsumeAbility,
   remainingAds = 0,
-  onSpendTrophiesForRevive,
-  onWatchReviveAd,
   onBuyAbility,
   onWatchAbilityAd,
   onQuickBuyAbilityPack,
@@ -184,15 +179,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const boardRef = useRef<HTMLCanvasElement | null>(null);
   const boardWrapRef = useRef<HTMLDivElement | null>(null);
   const traySlotsRef = useRef<HTMLDivElement | null>(null);
-  const holdSlotRef = useRef<HTMLDivElement | null>(null);
   const [traySlotInnerBox, setTraySlotInnerBox] = useState<{ w: number; h: number }>({ w: 68, h: 68 });
-  const [holdSlotInnerBox, setHoldSlotInnerBox] = useState<{ w: number; h: number }>({ w: 48, h: 46 });
   const rngRef = useRef<SeededRng>(createRng(Date.now()));
   const effectSeqRef = useRef(0);
 
   const [grid, setGrid] = useState<Grid>(() => createEmptyGrid());
   const [tray, setTray] = useState<Array<Piece | null>>([null, null, null]);
-  const [holdPiece, setHoldPiece] = useState<Piece | null>(null);
   const [score, setScore] = useState(0);
   const [displayScore, setDisplayScore] = useState(0);
   const displayScoreRef = useRef(0);
@@ -202,14 +194,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [restockAbility, setRestockAbility] = useState<AbilityType | null>(null);
   const [restockAdBusy, setRestockAdBusy] = useState(false);
   const [streakGraceUsed, setStreakGraceUsed] = useState(0);
-  const [phaseBanner, setPhaseBanner] = useState<{
-    id: number;
-    phase: number;
-    name: string;
-    tag: string;
-    color: string;
-  } | null>(null);
-  const phaseTimerRef = useRef<number | null>(null);
   const [linesTotal, setLinesTotal] = useState(0);
   const [iceBrokenTotal, setIceBrokenTotal] = useState(0);
   const [movesUsed, setMovesUsed] = useState(0);
@@ -228,7 +212,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [effectEvent, setEffectEvent] = useState<BoardEffectEvent | null>(null);
   const [vfxResetSignal, setVfxResetSignal] = useState(0);
 
-  const [activeAbility, setActiveAbility] = useState<'rotate' | 'hold' | 'bomb' | null>(null);
+  const [activeAbility, setActiveAbility] = useState<'rotate' | 'bomb' | null>(null);
   const [bombHoverCoord, setBombHoverCoord] = useState<Coord | null>(null);
 
   // VS Mode state
@@ -320,13 +304,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           h: Math.max(46, firstSlot.clientHeight - 16),
         });
       }
-      const holdEl = holdSlotRef.current;
-      if (holdEl) {
-        setHoldSlotInnerBox({
-          w: Math.max(38, holdEl.clientWidth - 16),
-          h: Math.max(36, holdEl.clientHeight - 30),
-        });
-      }
     };
     updateSlotBoxes();
     let throttleTimer: number | null = null;
@@ -346,7 +323,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     }
     const ro = new ResizeObserver(scheduleUpdate);
     if (traySlotsRef.current) ro.observe(traySlotsRef.current);
-    if (holdSlotRef.current) ro.observe(holdSlotRef.current);
     return () => {
       if (throttleTimer !== null) window.clearTimeout(throttleTimer);
       ro.disconnect();
@@ -455,11 +431,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setEndState(null);
       setVsResult(null);
       setActiveAbility(null);
-      setHoldPiece(null);
       setScore(0);
       setStreak(0);
       setStreakGraceUsed(0);
-      setPhaseBanner(null);
       setLinesTotal(0);
       setIceBrokenTotal(0);
       setMovesUsed(0);
@@ -558,7 +532,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
     if (isLiveHumanRef.current || vsBotRoomRef.current || !multiplayer.connected) {
       const t = setTimeout(() => {
-        sound.playWin();
+        sound.playMatchStart();
         setVsStage('playing');
       }, 850);
       return () => clearTimeout(t);
@@ -589,7 +563,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setGrid(initialGrid);
         setTray(firstTray);
         setOppGrid(createEmptyGrid());
-        sound.playWin();
+        sound.playMatchStart();
         setVsStage('playing');
       }
     });
@@ -597,7 +571,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const fallbackTimer = setTimeout(() => {
       if (!matchedLive) {
         multiplayer.leaveQueue();
-        sound.playWin();
+        sound.playMatchStart();
         setVsStage('playing');
       }
     }, 3500);
@@ -651,8 +625,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         roomMode: activeRoomModeRef.current,
       });
       setVsResult(reward);
-      if (won) sound.playWin();
-      else sound.playLose();
+      if (won) {
+        sound.playWin();
+        void haptics.success();
+      } else {
+        sound.playLose();
+      }
       reportSessionOnce('vs', scoreRef.current, won);
       onVsFinish(reward, {
         targetScore: vsTargetScore,
@@ -727,8 +705,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           setOppScore(ev.opponentScore);
           setVsStage('finished');
           setVsResult(ev.reward);
-          if (ev.reward.won) sound.playWin();
-          else sound.playLose();
+          if (ev.reward.won) {
+            sound.playWin();
+            void haptics.success();
+          } else {
+            sound.playLose();
+          }
           reportSessionOnce('vs', scoreRef.current, ev.reward.won);
           onVsFinish(ev.reward, {
             targetScore: vsTargetScore,
@@ -810,7 +792,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (oppEmoteReplyTimerRef.current) window.clearTimeout(oppEmoteReplyTimerRef.current);
       if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
       if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
-      if (phaseTimerRef.current) window.clearTimeout(phaseTimerRef.current);
       if (recordTimerRef.current) window.clearTimeout(recordTimerRef.current);
       if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
     };
@@ -921,6 +902,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         const bonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
         const totalReward = level.rewardTrophies + bonus;
         sound.playWin();
+        void haptics.success();
         setEndState({ kind: 'adventure_win', earnedTrophies: totalReward, stars });
         reportSessionOnce('adventure', newScore, true);
         onAdventureWin(level.id, level.rewardTrophies, stars);
@@ -973,7 +955,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   );
 
   const commitPlacement = useCallback(
-    (piece: Piece, source: 'tray' | 'hold', trayIndex: number, coord: Coord) => {
+    (piece: Piece, trayIndex: number, coord: Coord) => {
       if (!canPlacePiece(grid, piece, coord.r, coord.c)) return false;
 
       const resolved = placePieceAndResolve(grid, piece, coord.r, coord.c, rngRef.current);
@@ -1028,15 +1010,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       const nextVisual = getStreakTierVisual(breakdown.newStreak);
       const crossedPhase = linesCleared > 0 && nextVisual.tier > prevPhase && nextVisual.tier >= 2;
       if (crossedPhase) {
-        if (phaseTimerRef.current) window.clearTimeout(phaseTimerRef.current);
-        setPhaseBanner({
-          id: effectSeqRef.current + 1,
-          phase: nextVisual.tier,
-          name: nextVisual.phaseName,
-          tag: nextVisual.phaseTag,
-          color: nextVisual.primary,
-        });
-        phaseTimerRef.current = window.setTimeout(() => setPhaseBanner(null), 2400);
         sound.playStreakStep(nextVisual.tier);
       }
 
@@ -1057,6 +1030,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         void haptics.heavy();
       }
 
+      sound.playPlace(skin.id);
       if (resolved.bombExplosions.length > 0) {
         sound.playBomb();
         void haptics.heavy();
@@ -1067,7 +1041,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         sound.playClear(linesCleared, breakdown.newStreak);
         void (linesCleared > 1 || breakdown.newStreak >= 3 ? haptics.heavy() : haptics.medium());
       } else {
-        sound.playPlace(skin.id);
         void haptics.light();
       }
 
@@ -1130,13 +1103,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       });
 
       let nextTray = [...tray];
-      let nextHold = holdPiece;
-      if (source === 'tray') {
-        nextTray[trayIndex] = null;
-      } else {
-        nextHold = null;
-        setHoldPiece(null);
-      }
+      nextTray[trayIndex] = null;
 
       if (nextTray.every((p) => p === null)) {
         const spawnGold = mode !== 'vs' && !isTrialMode && nextFeverTurns > 0;
@@ -1252,8 +1219,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         return true;
       }
 
-      const playablePieces = [...nextTray, nextHold];
-      if (!canAnyPieceFit(resolved.nextGrid, playablePieces)) {
+      if (!canAnyPieceFit(resolved.nextGrid, nextTray)) {
         handleDeadlockGameOver(nextScore);
       }
 
@@ -1271,7 +1237,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       theme.accentSecondary,
       skin.id,
       tray,
-      holdPiece,
       mode,
       isTrialMode,
       level,
@@ -1336,6 +1301,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           ? `${nextCoord.r},${nextCoord.c}`
           : null;
       if (key && key !== lastSnapKeyRef.current) {
+        sound.playSnapTick();
         void haptics.selectionTick();
       }
       lastSnapKeyRef.current = key;
@@ -1347,7 +1313,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (e.type === 'pointerup') {
         const coord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
         if (coord) {
-          commitPlacementRef.current(activeDrag.piece, activeDrag.source, activeDrag.trayIndex, coord);
+          commitPlacementRef.current(activeDrag.piece, activeDrag.trayIndex, coord);
         }
       }
       lastHoverCoordRef.current = null;
@@ -1383,44 +1349,28 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (!piece || endState || vsStage !== 'playing') return;
 
     if (activeAbility === 'rotate') {
+      const rotated = rotatePiece90(piece);
+      const shapeSig = (cells: Piece['cells']) =>
+        cells
+          .map((c) => `${c.r},${c.c}`)
+          .sort()
+          .join('|');
+      if (
+        piece.shapeId === 'dot' ||
+        piece.shapeId === 'sq2' ||
+        piece.shapeId === 'sq3' ||
+        shapeSig(piece.cells) === shapeSig(rotated.cells)
+      ) {
+        sound.playClick();
+        onShowToast?.('Bu parça zaten simetrik, döndürmeye gerek yok!');
+        setActiveAbility(null);
+        return;
+      }
       if (onConsumeAbility('rotate')) {
         sound.playClick();
-        const nextTray = tray.map((p, i) => (i === idx && p ? rotatePiece90(p) : p));
+        const nextTray = tray.map((p, i) => (i === idx && p ? rotated : p));
         setTray(nextTray);
-        if (!canAnyPieceFit(grid, [...nextTray, holdPiece])) {
-          handleDeadlockGameOver(score);
-        }
-      }
-      setActiveAbility(null);
-      return;
-    }
-
-    if (activeAbility === 'hold') {
-      if (onConsumeAbility('hold')) {
-        sound.playClick();
-        const previousHold = holdPiece;
-        setHoldPiece(piece);
-        let nextTray = tray.map((p, i) => (i === idx ? previousHold : p));
-        if (nextTray.every((p) => p === null)) {
-          const spawnGold = mode !== 'vs' && !isTrialMode && goldFeverTurns > 0;
-          if (spawnGold) {
-            setGoldFeverTurns(Math.max(0, goldFeverTurns - 1));
-          }
-          nextTray = generateTray(grid, rngRef.current, {
-            allowSpecials:
-              liveEvent
-                ? true
-                : mode === 'adventure'
-                  ? (level?.allowSpecials ?? true)
-                  : score >= 600,
-            specialChance: liveEvent ? liveEvent.specialChance : mode === 'adventure' ? 0.18 : 0.12,
-            bombBias: liveEvent?.bombBias,
-            goldFeverActive: spawnGold,
-          });
-          setTrayBatchSeq((s) => s + 1);
-        }
-        setTray(nextTray);
-        if (!canAnyPieceFit(grid, [...nextTray, piece])) {
+        if (!canAnyPieceFit(grid, nextTray)) {
           handleDeadlockGameOver(score);
         }
       }
@@ -1443,7 +1393,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const isTouch = e.pointerType === 'touch';
     setDrag({
       pointerId: e.pointerId,
-      source: 'tray',
       trayIndex: idx,
       piece,
       pointerX: e.clientX,
@@ -1451,44 +1400,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       isTouch,
     });
     setHoverCoord(getDropCoord(piece, e.clientX, e.clientY, isTouch));
-  };
-
-  const handleHoldPointerDown = (e: React.PointerEvent) => {
-    sound.unlock();
-    if (dragRef.current) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (!holdPiece || endState || vsStage !== 'playing') return;
-    if (activeAbility === 'rotate') {
-      if (onConsumeAbility('rotate')) {
-        sound.playClick();
-        const nextHold = holdPiece ? rotatePiece90(holdPiece) : null;
-        setHoldPiece(nextHold);
-        if (!canAnyPieceFit(grid, [...tray, nextHold])) {
-          handleDeadlockGameOver(score);
-        }
-      }
-      setActiveAbility(null);
-      return;
-    }
-    e.preventDefault();
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore if synthetic event
-    }
-    sound.playPick(skin.id);
-    void haptics.light();
-    const isTouch = e.pointerType === 'touch';
-    setDrag({
-      pointerId: e.pointerId,
-      source: 'hold',
-      trayIndex: -1,
-      piece: holdPiece,
-      pointerX: e.clientX,
-      pointerY: e.clientY,
-      isTouch,
-    });
-    setHoverCoord(getDropCoord(holdPiece, e.clientX, e.clientY, isTouch));
   };
 
   const handleAbilityClick = (type: AbilityType) => {
@@ -1516,13 +1427,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setTray(nextTray);
         setTrayBatchSeq((s) => s + 1);
         setActiveAbility(null);
-        if (!canAnyPieceFit(grid, [...nextTray, holdPiece])) {
+        if (!canAnyPieceFit(grid, nextTray)) {
           handleDeadlockGameOver(score);
         }
       }
       return;
     }
 
+    if (type !== 'rotate' && type !== 'bomb') return;
     sound.playClick();
     setActiveAbility((prev) => (prev === type ? null : type));
     setBombHoverCoord(null);
@@ -1812,21 +1724,21 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 title={t(language, 'hud_record')}
                 aria-label={`${t(language, 'hud_record')}: ${formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}`}
               >
-                <CrownTierIcon size={15} color={recordLivePassed ? '#fef08a' : '#facc15'} />
+                <CrownTierIcon size={20} color={recordLivePassed ? '#fef08a' : '#facc15'} />
                 <span className="hero-best-value tabular-nums">
                   {formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}
                 </span>
               </div>
             ) : mode === 'adventure' ? (
               <div className="hero-best-badge hero-level-badge">
-                <CrownTierIcon size={14} color="#facc15" />
+                <CrownTierIcon size={18} color="#facc15" />
                 <span className="hero-best-value tabular-nums">
                   {t(language, 'pause_level_label', level?.id ?? 1)}
                 </span>
               </div>
             ) : (
               <div className="hero-best-badge hero-trial-badge">
-                <CrownTierIcon size={14} color="#fde047" />
+                <CrownTierIcon size={18} color="#fde047" />
                 <span className="hero-best-value">DENEME</span>
               </div>
             )}
@@ -1880,7 +1792,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               title={t(language, 'hud_pause')}
               aria-label={t(language, 'hud_pause')}
             >
-              <PauseBarsIcon size={17} />
+              <PauseBarsIcon size={22} />
             </button>
           </div>
         </div>
@@ -2061,7 +1973,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         <div className="ability-hint">
           <span>
             {activeAbility === 'rotate' && 'Döndürmek istediğin parçaya dokun'}
-            {activeAbility === 'hold' && 'Yedeğe almak istediğin parçaya dokun'}
             {activeAbility === 'bomb' && 'Tahtada patlatılacak 3×3 merkeze dokun'}
           </span>
           <button
@@ -2124,15 +2035,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         />
       </div>
 
-      {/* 3-Piece Tray + Hold Slot */}
+      {/* 3-Piece Tray */}
       <div className="tray-section">
         <div className="tray-slots" ref={traySlotsRef}>
           {tray.map((piece, idx) => {
-            const isBeingDragged = drag?.source === 'tray' && drag.trayIndex === idx;
-            const selectable = (activeAbility === 'rotate' || activeAbility === 'hold') && Boolean(piece);
+            const isBeingDragged = drag?.trayIndex === idx;
+            const selectable = activeAbility === 'rotate' && Boolean(piece);
             const trayCellSize = piece
-              ? fitPieceCellSize(piece, traySlotInnerBox.w, traySlotInnerBox.h, 19, 9)
-              : 19;
+              ? fitPieceCellSize(piece, traySlotInnerBox.w, traySlotInnerBox.h, 28, 11)
+              : 28;
             return (
               <div
                 key={`${trayBatchSeq}-${piece?.id ?? `empty-${idx}`}`}
@@ -2180,7 +2091,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 ) : (
                   <span className="ability-plus-badge" aria-label="Stok al">+</span>
                 )}
-                <AbilityIconArt type={ab.id} size={24} />
+                <AbilityIconArt type={ab.id} size={28} />
                 <span className="ability-label">{ab.label}</span>
               </button>
             );

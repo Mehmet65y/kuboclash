@@ -24,7 +24,6 @@ import {
   MaximizeWindowIcon,
   Padlock3DArt,
   PlusAddIcon,
-  ShieldProtectIcon,
   SwordsArt,
   TimerClockIcon,
   TrophyArt,
@@ -164,62 +163,92 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
 
   return (
     <div className="screen-body vs-lobby-body">
-      {/* Live Online Status Header (3D Royal Sapphire Card) */}
-      <div className="vs-hero-header">
-        <div className="vs-hero-left">
-          <div className="vs-hero-emblem-box">
-            <SwordsArt size={24} />
+      {/* Compact Merged League + Friends + Online Header (~64px) */}
+      <div
+        className="vs-hero-header"
+        style={{
+          minHeight: 62,
+          padding: '7px 9px',
+          borderRadius: 16,
+          gap: 8,
+        }}
+      >
+        <button
+          type="button"
+          onClick={onOpenRankRoadmap}
+          aria-label={
+            nextLeague
+              ? `${t(language, 'vs_rank_road')} — ${nextLeague.name} (${nextLeague.minRating} MMR)`
+              : `${t(language, 'vs_rank_road')} — ${currentLeague.name}`
+          }
+          title={
+            nextLeague
+              ? `${nextLeague.name}: +${Math.max(0, nextLeague.minRating - profile.vsRating)} MMR`
+              : currentLeague.name
+          }
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 46,
+            padding: 0,
+            margin: 0,
+            border: 'none',
+            background: 'transparent',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            cursor: 'pointer',
+            textAlign: 'left',
+            fontFamily: 'inherit',
+          }}
+        >
+          <div className="vs-rank-shield-wrap" style={{ width: 34, height: 34, borderRadius: 10 }}>
+            <LeagueShieldArt size={25} color={currentLeague.color} tierId={currentLeague.id} />
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="font-display vs-hero-title">
-              <span>{t(language, 'vs_arena_title')}</span>
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              <RankTagPill
+                league={{ ...currentLeague, name: getLocalizedLeagueName(language, currentLeague.id, currentLeague.name) }}
+                crownId={profile.equippedCrown}
+                compact
+              />
+              <span
+                className="font-display tabular-nums"
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: '#f8fafc',
+                  whiteSpace: 'nowrap',
+                  textShadow: '0 1.5px 0 #09102a',
+                }}
+              >
+                {formatNumber(language, profile.vsRating)} MMR
+              </span>
             </div>
-            <div className="vs-hero-sub">
-              <ShieldProtectIcon size={13} color="#4ADE80" /> {t(language, 'vs_same_deck')}
+            <div className="rank-progress-track light vs-rank-track" style={{ marginTop: 0, height: 7 }}>
+              <div className="rank-progress-fill vs-rank-fill" style={{ width: `${rankPct}%` }} />
             </div>
           </div>
-        </div>
-        <div className="vs-hero-actions">
+        </button>
+
+        <div className="vs-hero-actions" style={{ gap: 5 }}>
           <button
+            type="button"
             className="btn-game btn-slate vs-friends-btn"
+            style={{ minWidth: 44, minHeight: 44, padding: '6px 9px' }}
             onClick={onOpenFriends}
-            title="Arkadaş Listesi"
+            title={language === 'tr' ? 'Arkadaş Listesi' : 'Friends'}
+            aria-label={language === 'tr' ? 'Arkadaş Listesi' : 'Friends'}
           >
             <UsersDuoIcon size={15} color="#3B82F6" />
             <span className="tabular-nums">{profile.friends.length}</span>
           </button>
-          <span className="online-pill vs-online-pill tabular-nums">
+          <span className="online-pill vs-online-pill tabular-nums" style={{ minHeight: 28, padding: '4px 8px' }}>
             <span className="online-dot" />
             {totalOnline}
           </span>
         </div>
       </div>
-
-      {/* Interactive 3D Rank Progress Bar -> Opens Full 8-League Roadmap */}
-      <button className="rank-strip-btn vs-rank-banner" onClick={onOpenRankRoadmap}>
-        <div className="vs-rank-shield-wrap">
-          <LeagueShieldArt size={28} color={currentLeague.color} tierId={currentLeague.id} />
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="vs-rank-top-line">
-            <div className="vs-rank-identity">
-              <RankTagPill league={{ ...currentLeague, name: getLocalizedLeagueName(language, currentLeague.id, currentLeague.name) }} crownId={profile.equippedCrown} compact />
-              <span className="font-display tabular-nums vs-rank-mmr">
-                {formatNumber(language, profile.vsRating)} MMR
-              </span>
-            </div>
-            <span className="vs-rank-road-pill">{t(language, 'vs_rank_road')}</span>
-          </div>
-          <div className="rank-progress-track light vs-rank-track">
-            <div className="rank-progress-fill vs-rank-fill" style={{ width: `${rankPct}%` }} />
-          </div>
-          <div className="tabular-nums vs-rank-next">
-            {nextLeague
-              ? `${nextLeague.name} için +${Math.max(0, nextLeague.minRating - profile.vsRating)} MMR kaldı (${nextLeague.minRating} MMR)`
-              : `En yüksek ligdesin — ${currentLeague.name}!`}
-          </div>
-        </div>
-      </button>
 
       {/* Sub-navigation: Quick Match / Open Rooms / Create & Invite */}
       <div className="tab-bar vs-tab-bar">
@@ -254,7 +283,12 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                   key={tier.id}
                   type="button"
                   className={`vs-tier-card vs-tier-3d ${selected ? 'selected' : ''} ${locked ? 'is-locked' : ''} ${shaking ? 'is-shaking' : ''}`}
-                  style={selected && !locked ? { borderColor: tier.accent } : undefined}
+                  style={{
+                    ...(selected && !locked ? { borderColor: tier.accent } : undefined),
+                    minHeight: 84,
+                    padding: '7px 8px',
+                    gap: 3,
+                  }}
                   onClick={() => {
                     if (locked) {
                       setLockedShakeId(tier.id);
@@ -276,16 +310,14 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                           <span className="vs-tier-score-unit">{t(language, 'vs_points_unit')}</span>
                         </div>
                         <div className="vs-tier-emblem-badge vs-tier-emblem-locked">
-                          <VsTierEmblem3D tierId={tier.id} locked size={22} />
+                          <VsTierEmblem3D tierId={tier.id} locked size={20} />
                         </div>
                       </div>
 
-                      {/* Bottom Stats Bar (Subtle behind chains) */}
-                      <div className="vs-tier-bottom-row">
-                        <span className="vs-tier-duration tabular-nums">{tier.durationSeconds}sn</span>
+                      {/* Bottom Trophy Payout Pill (Subtle behind chains) */}
+                      <div className="vs-tier-bottom-row" style={{ justifyContent: 'flex-end' }}>
                         <span className="vs-tier-reward-pill tabular-nums">
                           <TrophyArt size={12} /> {tier.baseWinTrophies}
-                          <span className="vs-tier-mult">×{tier.maxSpeedMultiplier.toFixed(1)}</span>
                         </span>
                       </div>
 
@@ -307,8 +339,8 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                     <>
                       {/* Card Top Row: 3D Emblem + High-Contrast Tag & Live Count */}
                       <div className="vs-tier-top-row">
-                        <div className="vs-tier-emblem-badge">
-                          <VsTierEmblem3D tierId={tier.id} locked={false} size={25} />
+                        <div className="vs-tier-emblem-badge" style={{ width: 28, height: 28, borderRadius: 9 }}>
+                          <VsTierEmblem3D tierId={tier.id} locked={false} size={22} />
                         </div>
                         <div className="vs-tier-top-meta">
                           <span className={`vs-tier-tag vs-tier-tag-${tier.id} tabular-nums`}>
@@ -321,17 +353,15 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                       </div>
 
                       {/* Center Target Score */}
-                      <div className="vs-tier-score font-display tabular-nums">
+                      <div className="vs-tier-score font-display tabular-nums" style={{ fontSize: 17.5 }}>
                         {formatNumber(language, tier.targetScore)}
                         <span className="vs-tier-score-unit">{t(language, 'vs_points_unit')}</span>
                       </div>
 
-                      {/* Bottom Stats Bar */}
-                      <div className="vs-tier-bottom-row">
-                        <span className="vs-tier-duration tabular-nums">{tier.durationSeconds}sn</span>
+                      {/* Bottom Trophy Payout Pill */}
+                      <div className="vs-tier-bottom-row" style={{ justifyContent: 'flex-end' }}>
                         <span className="vs-tier-reward-pill tabular-nums">
                           <TrophyArt size={12} /> {tier.baseWinTrophies}
-                          <span className="vs-tier-mult">×{tier.maxSpeedMultiplier.toFixed(1)}</span>
                         </span>
                       </div>
                     </>
@@ -342,9 +372,9 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           </div>
 
           {/* MMR / Opponent Strength Range Picker — Compact 3-Segment Pill Selector */}
-          <div className="game-panel vs-mmr-panel">
+          <div className="game-panel vs-mmr-panel" style={{ padding: '6px 8px', gap: 4 }}>
             <div className="vs-mmr-header">
-              <span className="font-display vs-mmr-title">Rakip MMR Aralığı</span>
+              <span className="font-display vs-mmr-title">{t(language, 'vs_mmr_range')}</span>
               <span className="vs-mmr-sub">{selectedMmr.subtitle}</span>
             </div>
             <div className="vs-mmr-segmented">
@@ -361,6 +391,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                     key={opt.id}
                     type="button"
                     className={`font-display vs-mmr-seg-btn ${active ? 'active' : ''}`}
+                    style={{ minHeight: 40 }}
                     onClick={() => setMmrFilterId(opt.id)}
                   >
                     {shortLabel}
@@ -370,19 +401,44 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
             </div>
           </div>
 
-          {/* High-Contrast 3D Trophy Payout Badges + Primary Battle CTA */}
-          <div className="vs-cta-stack">
-            <div className="vs-payout-row">
-              <span className="vs-payout-badge win tabular-nums">
-                <TrophyArt size={14} />
-                <span className="vs-payout-label">{t(language, 'vs_victory')}</span>
-                <strong className="vs-payout-val">
-                  {Math.round(selectedTier.baseWinTrophies * selectedMmr.bonusMultiplier)}–{maxTrophiesPreview}
-                </strong>
+          {/* Compact 1-line Duration / Multiplier & Payout Summary + Primary Battle CTA */}
+          <div className="vs-cta-stack" style={{ gap: 6 }}>
+            <div
+              className="tabular-nums"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 6,
+                padding: '5px 10px',
+                borderRadius: 12,
+                background: 'rgba(9, 16, 42, 0.56)',
+                border: '1.5px solid rgba(147, 197, 253, 0.34)',
+                fontSize: 11,
+                fontWeight: 800,
+                color: '#e0f2fe',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                <TimerClockIcon size={12} color="#38BDF8" />
+                <span>
+                  {selectedTier.durationSeconds}
+                  {language === 'tr' ? 'sn' : 's'}
+                </span>
+                <span style={{ opacity: 0.45 }}>•</span>
+                <span style={{ color: '#93c5fd' }}>Max ×{selectedTier.maxSpeedMultiplier.toFixed(1)}</span>
               </span>
-              <span className="vs-payout-badge consolation tabular-nums">
-                <span className="vs-payout-label">{t(language, 'vs_consolation')}</span>
-                <strong className="vs-payout-val">0–{selectedTier.maxConsolationTrophies}</strong>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#fde047' }}>
+                  <TrophyArt size={12} />
+                  {Math.round(selectedTier.baseWinTrophies * selectedMmr.bonusMultiplier)}–{maxTrophiesPreview}
+                </span>
+                <span style={{ opacity: 0.45 }}>•</span>
+                <span style={{ color: '#bfdbfe' }}>
+                  {t(language, 'vs_consolation')} 0–{selectedTier.maxConsolationTrophies}
+                </span>
               </span>
             </div>
 

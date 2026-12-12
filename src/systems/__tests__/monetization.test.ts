@@ -98,7 +98,7 @@ describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
       if (i === 0) {
         expect(outcome.trophiesAwarded).toBe(10);
       } else {
-        expect(outcome.abilityAwarded).toBe('hold');
+        expect(outcome.abilityAwarded).toBe('rotate');
       }
     }
 

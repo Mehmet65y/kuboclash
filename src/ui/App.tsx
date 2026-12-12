@@ -447,7 +447,6 @@ const MainGameApp: React.FC = () => {
   useEffect(() => {
     sound.enabled = profile.soundEnabled;
     sound.setMusicEnabled(profile.musicEnabled ?? true);
-    haptics.enabled = profile.soundEnabled;
     saveProfile(profile);
     multiplayer.connect(profile);
     if (profile.friends.length > 0 && multiplayer.connected) {
@@ -1641,6 +1640,16 @@ const MainGameApp: React.FC = () => {
                     setActiveLiveEvent(null);
                     setScreen('classic');
                   }}
+                  onStartAdventure={() => {
+                    sound.playClick();
+                    setActiveLiveEvent(null);
+                    const nextLvl = Math.min(
+                      ADVENTURE_LEVELS.length,
+                      Math.max(1, ...profile.completedLevels.map((n) => n + 1))
+                    );
+                    setAdventureLevelId(nextLvl);
+                    setScreen('adventure');
+                  }}
                   onOpenLeaderboard={() => setScreen('leaderboard')}
                   onOpenRankRoadmap={() => {
                     sound.playClick();
@@ -1815,20 +1824,6 @@ const MainGameApp: React.FC = () => {
                 }}
                 onConsumeAbility={screen === 'theme_trial' ? () => true : handleConsumeAbility}
                 remainingAds={remainingAds}
-                onSpendTrophiesForRevive={(cost) => {
-                  if (profile.trophies < cost) return false;
-                  updateProfile((prev) => ({
-                    ...prev,
-                    trophies: Math.max(0, prev.trophies - cost),
-                  }));
-                  return true;
-                }}
-                onWatchReviveAd={async () => {
-                  const outcome = await claimRewardedAd('classic_revive');
-                  setRemainingAds(outcome.remainingToday);
-                  if (!outcome.granted) showToast(outcome.message);
-                  return outcome.granted;
-                }}
                 onBuyAbility={handleBuyAbility}
                 onWatchAbilityAd={async (ab) => {
                   const outcome = await claimRewardedAd('free_ability');

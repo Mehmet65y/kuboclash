@@ -202,7 +202,7 @@ export const ADVENTURE_LEVELS: readonly AdventureLevel[] = [
     targetScore: 1100,
     twoStarScore: 1450,
     threeStarScore: 1850,
-    targetIceBreak: 6,
+    targetIceBreak: 5,
     targetLines: 7,
     rewardTrophies: 15,
     allowSpecials: true,

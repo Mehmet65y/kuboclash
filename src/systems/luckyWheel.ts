@@ -32,7 +32,7 @@ export interface WheelWedge {
   weight: number;
 }
 
-export const LUCKY_WHEEL_TROPHY_COST = 60;
+export const LUCKY_WHEEL_TROPHY_COST = 90;
 
 export const WHEEL_WEDGES: readonly WheelWedge[] = [
   {

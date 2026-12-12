@@ -34,7 +34,6 @@ const RARITY_LABELS: Record<PotionRarity, string> = {
 
 const ABILITY_STRIP_ITEMS: readonly { id: AbilityType; label: string }[] = [
   { id: 'rotate', label: 'Döndür' },
-  { id: 'hold', label: 'Yedek' },
   { id: 'reroll', label: 'Yenile' },
   { id: 'bomb', label: 'Bomba' },
 ];
@@ -283,7 +282,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
               gap: 6,
             }}
           >

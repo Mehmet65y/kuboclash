@@ -50,7 +50,6 @@ import {
   PlayArrowIcon,
   RefreshTrayIcon,
   ShieldProtectIcon,
-  ShopBagGameIcon,
   ShopCategoryArt,
   SoundOnIcon,
   SparkleMagicIcon,
@@ -80,7 +79,7 @@ interface ShopScreenProps {
 
 const BundleInspectorModal = React.lazy(() => import('./BundleInspectorModal'));
 
-const ModalLoadingFallback: React.FC = () => (
+const ModalLoadingFallback: React.FC<{ language: AppLanguage }> = ({ language }) => (
   <div className="modal-backdrop" role="status" aria-live="polite">
     <div
       style={{
@@ -109,10 +108,118 @@ const ModalLoadingFallback: React.FC = () => (
           flexShrink: 0,
         }}
       />
-      <span>Yükleniyor...</span>
+      <span>{language === 'tr' ? 'Yükleniyor...' : 'Loading...'}</span>
     </div>
   </div>
 );
+
+const EN_ABILITY_DESCRIPTIONS: Record<AbilityType, string> = {
+  rotate: 'Rotate a tray piece 90° to fit tight gaps.',
+  hold: 'Save a piece for later in your reserve slot.',
+  reroll: 'Swap all tray pieces for a fresh balanced set.',
+  bomb: 'Blast any 3×3 area on the board instantly.',
+};
+
+const AMBIENT_FX_LABELS: Record<GameTheme['ambientEffect'], string> = {
+  sparkles: 'Sparkles FX',
+  snow: 'Snowfall FX',
+  embers: 'Embers FX',
+  dust: 'Stardust FX',
+  bubbles: 'Bubbles FX',
+};
+
+const STOREFRONT_CTA_BASE: React.CSSProperties = {
+  width: '100%',
+  minHeight: 34,
+  padding: '8px 10px',
+  borderRadius: 12,
+  fontSize: 12.5,
+  fontWeight: 800,
+  lineHeight: 1.1,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 5,
+  whiteSpace: 'nowrap',
+};
+
+const STOREFRONT_CTA_STYLES = {
+  buy: {
+    ...STOREFRONT_CTA_BASE,
+    background: 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+    border: '1.5px solid #fef08a',
+    boxShadow: 'inset 0 1.5px 0 rgba(255, 255, 255, 0.72), 0 3px 0 #b45309',
+    color: '#451a03',
+    textShadow: '0 1px 0 rgba(255, 255, 255, 0.5)',
+  },
+  equip: {
+    ...STOREFRONT_CTA_BASE,
+    background: 'linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%)',
+    border: '1.5px solid #93c5fd',
+    boxShadow: 'inset 0 1.5px 0 rgba(191, 219, 254, 0.55), 0 3px 0 #1e3a8a',
+    color: '#f8fafc',
+    textShadow: '0 1px 0 #1e3a8a',
+  },
+  equipped: {
+    ...STOREFRONT_CTA_BASE,
+    background: 'linear-gradient(180deg, #4ade80 0%, #16a34a 100%)',
+    border: '1.5px solid #86efac',
+    boxShadow: 'inset 0 1.5px 0 rgba(187, 247, 208, 0.6), 0 3px 0 #15803d',
+    color: '#f8fafc',
+    textShadow: '0 1px 0 #14532d',
+  },
+  exclusive: {
+    ...STOREFRONT_CTA_BASE,
+    fontSize: 11.5,
+    background: 'linear-gradient(180deg, #78350f 0%, #451a03 100%)',
+    border: '1.5px solid #facc15',
+    boxShadow: 'inset 0 1.5px 0 rgba(254, 240, 138, 0.3), 0 3px 0 #1c0b01',
+    color: '#fef08a',
+    textShadow: '0 1px 0 #1c0b01',
+  },
+} satisfies Record<'buy' | 'equip' | 'equipped' | 'exclusive', React.CSSProperties>;
+
+function getLocalizedBundleSummary(
+  language: AppLanguage,
+  bundle: StoreBundle,
+  isSpotlight: boolean
+): string {
+  if (language === 'tr') {
+    return isSpotlight ? bundle.highlights.slice(0, 2).join(' • ') : bundle.highlights[0] ?? '';
+  }
+
+  const parts: string[] = [];
+  if (bundle.contents.themes?.length) {
+    parts.push(
+      bundle.contents.themes
+        .map((id) => getLocalizedThemeName(language, id, getThemeById(id).name))
+        .join(' + ')
+    );
+  }
+  if (bundle.contents.skins?.length) {
+    parts.push(
+      bundle.contents.skins
+        .map((id) => getLocalizedSkinName(language, id, getBlockSkinById(id).name))
+        .join(' + ')
+    );
+  }
+  if (bundle.contents.abilities) {
+    const totalAbilities = Object.values(bundle.contents.abilities).reduce((sum, n) => sum + (n ?? 0), 0);
+    if (totalAbilities > 0) {
+      parts.push(`${totalAbilities}× ${t(language, 'shop_tab_abilities')}`);
+    }
+  }
+  if (bundle.contents.trophies) {
+    parts.push(tPlural(language, 'reward_trophies_one', 'reward_trophies_other', bundle.contents.trophies));
+  }
+
+  const sliceCount = isSpotlight ? 2 : 1;
+  return parts.slice(0, sliceCount).join(' • ') || bundle.highlights[0] || '';
+}
+
+function getDiscountBadgeText(language: AppLanguage, discountPct: number): string {
+  return language === 'tr' ? `-%${discountPct}` : `-${discountPct}%`;
+}
 
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   profile,
@@ -258,53 +365,17 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         </button>
       </div>
 
-      {/* 3D Royal Sapphire Shop Showcase Header */}
-      <div className="shop-hero-header">
-        <div className="shop-hero-left">
-          <div className="shop-hero-emblem-box">
-            <ShopBagGameIcon size={22} color="#FDE047" />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="font-display shop-hero-title">
-              {tab === 'bundles'
-                ? t(language, 'shop_title_bundles')
-                : tab === 'themes'
-                  ? t(language, 'shop_title_themes')
-                  : tab === 'skins'
-                    ? t(language, 'shop_title_skins')
-                    : t(language, 'shop_title_abilities')}
-            </div>
-            <div className="shop-hero-sub">
-              {tab === 'bundles'
-                ? t(language, 'shop_subtitle')
-                : tab === 'themes'
-                  ? t(language, 'shop_sub_themes')
-                  : tab === 'skins'
-                    ? t(language, 'shop_sub_skins')
-                    : t(language, 'shop_sub_abilities')}
-            </div>
-          </div>
-        </div>
-        <span className="shop-count-pill tabular-nums">
-          {tab === 'bundles' && `${profile.purchasedBundles.length}/${TL_STORE_BUNDLES.filter((b) => b.oneTimeOnly).length}`}
-          {tab === 'themes' && `${ownedShowcaseCount}/${showcaseThemes.length}`}
-          {tab === 'skins' && `${profile.unlockedBlockSkins.length}/${BLOCK_SKINS.length}`}
-          {tab === 'abilities' &&
-            `${profile.abilities.rotate + profile.abilities.hold + profile.abilities.reroll + profile.abilities.bomb}`}
-        </span>
-      </div>
-
       <div key={tab} className="tab-stage">
       {/* TAB 1: SLEEK 2-COLUMN BUNDLE SHOWCASE (Tap any pack to inspect everything inside!) */}
       {tab === 'bundles' && (
         <>
           {/* Compact 1-strip promo row (First Purchase + Free Daily Trophy Ad) */}
           {(profile.purchasedBundles.length === 0 || onClaimRewardedAd) && (
-            <div style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'stretch' }}>
               {profile.purchasedBundles.length === 0 && (
                 <div
                   className="daily-chest-banner ready shop-promo-card"
-                  style={{ flex: 1, marginBottom: 0, padding: '6px 9px' }}
+                  style={{ flex: '1 1 195px', minWidth: 0, marginBottom: 0, padding: '6px 9px' }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                     <TreasureChestIcon size={24} />
@@ -407,30 +478,64 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <div
                       className="theme-pack-art"
                       style={{
-                        height: isSpotlight ? 148 : 136,
+                        ...(isSpotlight ? { height: 146 } : undefined),
+                        gap: 4,
                         background: resolvedArtwork ? '#111e42' : bundle.accentGradient,
                       }}
                     >
                       {resolvedArtwork && (
                         <img
                           src={resolvedArtwork}
-                          alt={bundle.name}
+                          alt={getLocalizedBundleName(language, bundle.id, bundle.name)}
                           className="theme-pack-img"
                           loading="lazy"
                           decoding="async"
                           width={320}
-                          height={isSpotlight ? 148 : 136}
+                          height={isSpotlight ? 146 : 138}
                         />
                       )}
                       {alreadyOwned ? (
-                        <span className="pack-badge active">{t(language, 'shop_owned_badge')}</span>
+                        <span
+                          className="pack-badge active"
+                          style={{
+                            maxWidth: 'calc(100% - 14px)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {t(language, 'shop_owned_badge')}
+                        </span>
                       ) : isSpotlight ? (
-                        <span className="pack-badge tabular-nums" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <span
+                          className="pack-badge tabular-nums"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            maxWidth: 'calc(100% - 14px)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           <TimerClockIcon size={11} color="#451a03" />
-                          {t(language, 'shop_daily_deal')} • {flashCountdown}{discountPct > 0 ? ` • -%${discountPct}` : ''}
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {t(language, 'shop_daily_deal')} • {flashCountdown}
+                          </span>
                         </span>
                       ) : bundle.badge ? (
-                        <span className="pack-badge">{localizeShopBadge(language, bundle.badge)}</span>
+                        <span
+                          className="pack-badge"
+                          style={{
+                            maxWidth: 'calc(100% - 14px)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {localizeShopBadge(language, bundle.badge)}
+                        </span>
                       ) : null}
 
                       {!resolvedArtwork && (
@@ -439,61 +544,129 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                           style={{
                             position: 'absolute',
                             inset: 0,
-                            display: 'grid',
-                            placeItems: 'center',
-                            paddingTop: 30,
-                            paddingBottom: 28,
-                            paddingInline: 8,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 10,
                             zIndex: 1,
                           }}
                         >
-                          <div style={{ transform: isSpotlight ? 'scale(1)' : 'scale(0.86)', transformOrigin: 'center' }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              transform: isSpotlight ? 'scale(1)' : 'scale(0.88)',
+                              transformOrigin: 'center',
+                            }}
+                          >
                             <BundlePackArtwork bundleId={bundle.id} />
                           </div>
                         </div>
                       )}
 
-                      <span className="pack-preview-hint tabular-nums" style={{ marginLeft: 'auto' }}>
+                      {discountPct > 0 && !alreadyOwned && (isSpotlight || !bundle.badge?.includes('%')) && (
+                        <span
+                          className="tabular-nums"
+                          style={{
+                            position: 'relative',
+                            zIndex: 2,
+                            padding: '3px 7px',
+                            borderRadius: 999,
+                            fontSize: 10,
+                            fontWeight: 800,
+                            lineHeight: 1.15,
+                            background: 'linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)',
+                            border: '1.5px solid #fecaca',
+                            color: '#ffffff',
+                            boxShadow: '0 2px 0 #7f1d1d',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {getDiscountBadgeText(language, discountPct)}
+                        </span>
+                      )}
+
+                      <span className="pack-preview-hint tabular-nums" style={{ marginLeft: 'auto', flexShrink: 0 }}>
                         <EyePreviewIcon size={12} /> {t(language, 'shop_view_contents', itemCount)}
                       </span>
                     </div>
 
-                    <div className="theme-pack-footer" style={{ gap: 6 }}>
-                      <div>
-                        <div className="pack-title" style={{ fontSize: isSpotlight ? 16 : 14 }}>
-                          {getLocalizedBundleName(language, bundle.id, bundle.name)}
+                    <div className="theme-pack-footer" style={{ padding: '7px 4px 8px', gap: 6 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6 }}>
+                          <div
+                            className="pack-title"
+                            style={{
+                              fontSize: isSpotlight ? 16 : 14.5,
+                              lineHeight: 1.18,
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {getLocalizedBundleName(language, bundle.id, bundle.name)}
+                          </div>
+                          {isSpotlight && savingsTry > 0 && !alreadyOwned && (
+                            <span
+                              className="arcade-chip tabular-nums"
+                              style={{
+                                background: 'rgba(22, 163, 74, 0.14)',
+                                borderColor: 'rgba(22, 163, 74, 0.4)',
+                                color: '#15803d',
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {t(language, 'shop_savings', formatTRY(savingsTry))}
+                            </span>
+                          )}
                         </div>
-                        <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 2, lineHeight: 1.3 }}>
-                          {isSpotlight ? bundle.highlights.slice(0, 2).join(' • ') : bundle.highlights[0]}
+                        <div
+                          style={{
+                            fontSize: 11,
+                            color: '#334e86',
+                            fontWeight: 700,
+                            marginTop: 2,
+                            lineHeight: 1.28,
+                            display: '-webkit-box',
+                            WebkitLineClamp: isSpotlight ? 2 : 1,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {getLocalizedBundleSummary(language, bundle, isSpotlight)}
                         </div>
                       </div>
-                      <div className="pack-price-bar" style={{ marginTop: 'auto', gap: 6 }}>
+                      <div className="pack-price-bar" style={{ marginTop: 'auto', width: '100%' }}>
                         {alreadyOwned ? (
-                          <span className="price-capsule active" style={{ width: '100%' }}>
+                          <span className="price-capsule active" style={STOREFRONT_CTA_STYLES.equipped}>
                             <CheckTickIcon size={14} color="#f8fafc" /> {t(language, 'shop_owned_badge')}
                           </span>
                         ) : (
-                          <>
-                            <span className="price-capsule try tabular-nums" style={isSpotlight ? { flex: 1, justifyContent: 'center', fontSize: 13.5 } : undefined}>
-                              {bundle.originalPriceTRY && (
-                                <span className="price-strike">{formatTRY(bundle.originalPriceTRY)}</span>
-                              )}
-                              <span>{billing.getDisplayPrice(bundle)}</span>
-                            </span>
-                            {isSpotlight && savingsTry > 0 && (
+                          <span
+                            className="price-capsule trophy tabular-nums"
+                            style={{
+                              ...STOREFRONT_CTA_STYLES.buy,
+                              fontSize: isSpotlight ? 13.5 : 12,
+                              padding: isSpotlight ? '8px 12px' : '8px 8px',
+                            }}
+                          >
+                            {bundle.originalPriceTRY && (
                               <span
-                                className="arcade-chip tabular-nums"
+                                className="price-strike"
                                 style={{
-                                  background: 'rgba(22, 163, 74, 0.14)',
-                                  borderColor: 'rgba(22, 163, 74, 0.4)',
-                                  color: '#15803d',
-                                  flexShrink: 0,
+                                  fontSize: isSpotlight ? 11 : 10,
+                                  color: '#78350f',
+                                  opacity: 0.82,
                                 }}
                               >
-                                {t(language, 'shop_savings', formatTRY(savingsTry))}
+                                {formatTRY(bundle.originalPriceTRY)}
                               </span>
                             )}
-                          </>
+                            <span>{billing.getDisplayPrice(bundle)}</span>
+                          </span>
                         )}
                       </div>
                     </div>
@@ -502,10 +675,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               })}
           </div>
 
-          <div className="billing-footer-bar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <div className="billing-footer-bar" style={{ flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: '1 1 200px' }}>
               <ShieldProtectIcon size={20} color="#22c55e" />
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 800 }}>
                   {billingMode === 'google_play' ? t(language, 'shop_google_play_safe') : t(language, 'shop_preview_store')}
                 </div>
@@ -564,7 +737,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 <div className="theme-pack-art">
                   <img
                     src={getThemeThumbnailUrl(theme)}
-                    alt={theme.name}
+                    alt={getLocalizedThemeName(language, theme.id, theme.name)}
                     className="theme-pack-img"
                     loading="lazy"
                     decoding="async"
@@ -585,9 +758,29 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     </div>
                   )}
                   {active ? (
-                    <span className="pack-badge active">{t(language, 'shop_active_badge')}</span>
+                    <span
+                      className="pack-badge active"
+                      style={{
+                        maxWidth: 'calc(100% - 14px)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {t(language, 'shop_active_badge')}
+                    </span>
                   ) : theme.badge ? (
-                    <span className="pack-badge">{localizeShopBadge(language, theme.badge)}</span>
+                    <span
+                      className="pack-badge"
+                      style={{
+                        maxWidth: 'calc(100% - 14px)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {localizeShopBadge(language, theme.badge)}
+                    </span>
                   ) : null}
 
                   <span className="pack-preview-hint">
@@ -595,23 +788,23 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   </span>
                 </div>
 
-                <div className="theme-pack-footer">
+                <div className="theme-pack-footer" style={{ padding: '7px 4px 8px', gap: 6 }}>
                   <div className="pack-title">{getLocalizedThemeName(language, theme.id, theme.name)}</div>
-                  <div className="pack-price-bar">
+                  <div className="pack-price-bar" style={{ width: '100%' }}>
                     {active ? (
-                      <span className="price-capsule active" style={{ width: '100%' }}>
+                      <span className="price-capsule active" style={STOREFRONT_CTA_STYLES.equipped}>
                         <CheckTickIcon size={14} color="#f8fafc" /> {t(language, 'shop_equipped')}
                       </span>
                     ) : owned ? (
-                      <span className="price-capsule owned" style={{ width: '100%' }}>
+                      <span className="price-capsule owned" style={STOREFRONT_CTA_STYLES.equip}>
                         {t(language, 'shop_owned_select')}
                       </span>
                     ) : isExclusive ? (
-                      <span className="price-capsule exclusive" style={{ width: '100%' }}>
+                      <span className="price-capsule exclusive" style={STOREFRONT_CTA_STYLES.exclusive}>
                         <CrownArt size={13} color="#facc15" /> {t(language, 'shop_weekly_first')}
                       </span>
                     ) : (
-                      <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
+                      <span className="price-capsule trophy tabular-nums" style={STOREFRONT_CTA_STYLES.buy}>
                         <TrophyArt size={14} /> {formatNumber(language, theme.price)}
                       </span>
                     )}
@@ -638,7 +831,19 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 onClick={() => setPreviewSkin(skin)}
               >
                 <div className="skin-pack-stage">
-                  {active && <span className="pack-badge active">Aktif</span>}
+                  {active && (
+                    <span
+                      className="pack-badge active"
+                      style={{
+                        maxWidth: 64,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {t(language, 'shop_active_badge')}
+                    </span>
+                  )}
                   <span className="skin-sfx-badge">
                     <SoundOnIcon size={11} /> {SKIN_PLACEMENT_SFX[skin.id].label}
                   </span>
@@ -667,19 +872,19 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   </span>
                 </div>
 
-                <div className="theme-pack-footer">
+                <div className="theme-pack-footer" style={{ padding: '7px 4px 8px', gap: 6 }}>
                   <div className="pack-title">{getLocalizedSkinName(language, skin.id, skin.name)}</div>
-                  <div className="pack-price-bar">
+                  <div className="pack-price-bar" style={{ width: '100%' }}>
                     {active ? (
-                      <span className="price-capsule active" style={{ width: '100%' }}>
+                      <span className="price-capsule active" style={STOREFRONT_CTA_STYLES.equipped}>
                         <CheckTickIcon size={14} color="#f8fafc" /> {t(language, 'shop_equipped')}
                       </span>
                     ) : owned ? (
-                      <span className="price-capsule owned" style={{ width: '100%' }}>
+                      <span className="price-capsule owned" style={STOREFRONT_CTA_STYLES.equip}>
                         {t(language, 'shop_owned_select')}
                       </span>
                     ) : (
-                      <span className="price-capsule trophy tabular-nums" style={{ flex: 1 }}>
+                      <span className="price-capsule trophy tabular-nums" style={STOREFRONT_CTA_STYLES.buy}>
                         <TrophyArt size={14} /> {formatNumber(language, skin.price)}
                       </span>
                     )}
@@ -730,7 +935,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 onClick={() => void triggerOptInAd('free_ability')}
               >
                 <PlayArrowIcon size={14} color="#451a03" />
-                {watchingAd === 'free_ability' ? 'Ödül...' : remainingAds > 0 ? 'İzle' : 'Yarın'}
+                {watchingAd === 'free_ability'
+                  ? '...'
+                  : remainingAds > 0
+                    ? (language === 'tr' ? 'İzle' : 'Watch')
+                    : t(language, 'shop_tomorrow')}
               </button>
             </div>
           )}
@@ -751,7 +960,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   <div style={{ flex: 1 }}>
                     <div className="pack-title">{getLocalizedAbilityName(language, ab.id, ab.name)}</div>
                     <div style={{ fontSize: 11.5, color: '#334e86', fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>
-                      {ab.description}
+                      {language === 'tr' ? ab.description : EN_ABILITY_DESCRIPTIONS[ab.id]}
                     </div>
                   </div>
                   <button
@@ -772,7 +981,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
       {/* DETAILED BUNDLE CONTENT INSPECTOR MODAL */}
       {inspectBundle && (
-        <Suspense fallback={<ModalLoadingFallback />}>
+        <Suspense fallback={<ModalLoadingFallback language={language} />}>
           <BundleInspectorModal
             bundle={inspectBundle}
             profile={profile}
@@ -793,14 +1002,20 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             style={{ backgroundImage: `url('${previewTheme.imageUrl}')` }}
             onClick={(e) => e.stopPropagation()}
           >
-            <button className="preview-close-btn" onClick={() => setPreviewTheme(null)} aria-label="Kapat">
+            <button
+              className="preview-close-btn"
+              onClick={() => setPreviewTheme(null)}
+              aria-label={t(language, 'common_close')}
+            >
               <CloseCrossIcon size={18} />
             </button>
 
             <div className="preview-modal-inner">
               <div style={{ textAlign: 'center', marginTop: 4 }}>
                 <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#fde047' }}>
-                  {previewTheme.exclusiveReward ? 'Özel Şampiyon Ödülü' : 'Tema Paketi Önizleme'}
+                  {previewTheme.exclusiveReward
+                    ? localizeShopBadge(language, 'Haftalık 1. Ödülü')
+                    : `${t(language, 'shop_tab_themes')} • ${t(language, 'shop_preview')}`}
                 </div>
                 <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 700 }}>
                   {getLocalizedThemeName(language, previewTheme.id, previewTheme.name)}
@@ -812,7 +1027,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               </div>
 
               <div className="pack-feature-pills">
-                {previewTheme.includedItems.map((item) => (
+                {(language === 'tr'
+                  ? previewTheme.includedItems
+                  : [t(language, 'shop_tab_themes'), AMBIENT_FX_LABELS[previewTheme.ambientEffect]]
+                ).map((item) => (
                   <span key={item} className="pack-feature-pill">
                     {item}
                   </span>
@@ -820,53 +1038,61 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               </div>
 
               <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', fontWeight: 700, textAlign: 'center', lineHeight: 1.4 }}>
-                {previewTheme.description}
+                {language === 'tr' ? previewTheme.description : t(language, 'shop_sub_themes')}
               </p>
 
               {/* Playable Test-Drive + Unlock/Equip Row */}
               <div style={{ display: 'flex', gap: 8, width: '100%' }}>
                 <button
                   className="btn-game btn-blue"
-                  style={{ flex: 1, padding: '11px 10px', fontSize: 14 }}
+                  style={{ flex: 1, minWidth: 0, padding: '11px 10px', fontSize: 13 }}
                   onClick={() => {
                     const id = previewTheme.id;
                     setPreviewTheme(null);
                     onTryTheme(id);
                   }}
                 >
-                  <PlayArrowIcon size={15} /> Canlı Dene
+                  <PlayArrowIcon size={15} /> {t(language, 'shop_preview_try')}
                 </button>
 
                 {profile.activeTheme === previewTheme.id ? (
-                  <button className="btn-game btn-green" style={{ flex: 1.1, padding: '11px 10px', fontSize: 14 }} onClick={() => setPreviewTheme(null)}>
-                    <CheckTickIcon size={16} color="#f8fafc" /> Aktif
+                  <button
+                    className="btn-game btn-green"
+                    style={{ flex: 1.1, minWidth: 0, padding: '11px 10px', fontSize: 13 }}
+                    onClick={() => setPreviewTheme(null)}
+                  >
+                    <CheckTickIcon size={16} color="#f8fafc" /> {t(language, 'shop_equipped')}
                   </button>
                 ) : profile.unlockedThemes.includes(previewTheme.id) ? (
                   <button
                     className="btn-game btn-green"
-                    style={{ flex: 1.1, padding: '11px 10px', fontSize: 14 }}
+                    style={{ flex: 1.1, minWidth: 0, padding: '11px 10px', fontSize: 13 }}
                     onClick={() => {
                       onBuyOrEquipTheme(previewTheme.id);
                       setPreviewTheme(null);
                     }}
                   >
-                    Temayı Seç
+                    {t(language, 'shop_owned_select')}
                   </button>
                 ) : previewTheme.exclusiveReward === 'weekly_first' ? (
-                  <button className="btn-game btn-slate" style={{ flex: 1.1, padding: '11px 8px', fontSize: 12 }} disabled>
-                    <CrownArt size={15} color="#facc15" /> Haftalık 1.
+                  <button
+                    className="btn-game btn-slate"
+                    style={{ flex: 1.1, minWidth: 0, padding: '11px 8px', fontSize: 12 }}
+                    disabled
+                  >
+                    <CrownArt size={15} color="#facc15" /> {t(language, 'shop_weekly_first')}
                   </button>
                 ) : (
                   <button
                     className="btn-game btn-gold tabular-nums"
-                    style={{ flex: 1.1, padding: '11px 10px', fontSize: 14 }}
+                    style={{ flex: 1.1, minWidth: 0, padding: '11px 10px', fontSize: 13.5 }}
                     disabled={profile.trophies < previewTheme.price}
                     onClick={() => {
                       onBuyOrEquipTheme(previewTheme.id);
                       setPreviewTheme(null);
                     }}
                   >
-                    <TrophyArt size={16} /> {previewTheme.price.toLocaleString('tr-TR')} Al
+                    <TrophyArt size={16} /> {formatNumber(language, previewTheme.price)}
                   </button>
                 )}
               </div>
@@ -884,14 +1110,18 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             style={{ backgroundImage: `url('${activeTheme.imageUrl}')` }}
             onClick={(e) => e.stopPropagation()}
           >
-            <button className="preview-close-btn" onClick={() => setPreviewSkin(null)} aria-label="Kapat">
+            <button
+              className="preview-close-btn"
+              onClick={() => setPreviewSkin(null)}
+              aria-label={t(language, 'common_close')}
+            >
               <CloseCrossIcon size={18} />
             </button>
 
             <div className="preview-modal-inner">
               <div style={{ textAlign: 'center', marginTop: 4 }}>
                 <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#fde047' }}>
-                  Blok Seti Önizleme
+                  {`${t(language, 'shop_tab_skins')} • ${t(language, 'shop_preview')}`}
                 </div>
                 <h2 className="font-display" style={{ margin: '2px 0 0', fontSize: 26, fontWeight: 700 }}>
                   {getLocalizedSkinName(language, previewSkin.id, previewSkin.name)}
@@ -903,7 +1133,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               </div>
 
               <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', fontWeight: 700, textAlign: 'center', lineHeight: 1.4 }}>
-                {previewSkin.description}
+                {language === 'tr' ? previewSkin.description : t(language, 'shop_sub_skins')}
               </p>
 
               <button
@@ -914,12 +1144,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   sound.playPlace(previewSkin.id);
                 }}
               >
-                <SoundOnIcon size={16} /> Sesi Dene ({SKIN_PLACEMENT_SFX[previewSkin.id].label})
+                <SoundOnIcon size={16} /> {language === 'tr' ? 'Sesi Dene' : 'Test Sound'} ({SKIN_PLACEMENT_SFX[previewSkin.id].label})
               </button>
 
               {profile.activeBlockSkin === previewSkin.id ? (
                 <button className="btn-game btn-green" style={{ width: '100%' }} onClick={() => setPreviewSkin(null)}>
-                  <CheckTickIcon size={18} color="#f8fafc" /> Şu An Aktif
+                  <CheckTickIcon size={18} color="#f8fafc" /> {t(language, 'shop_equipped')}
                 </button>
               ) : profile.unlockedBlockSkins.includes(previewSkin.id) ? (
                 <button
@@ -930,12 +1160,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     setPreviewSkin(null);
                   }}
                 >
-                  Blok Setini Kuşan
+                  {t(language, 'shop_owned_select')}
                 </button>
               ) : (
                 <button
                   className="btn-game btn-gold tabular-nums"
-                  style={{ width: '100%', fontSize: 16 }}
+                  style={{ width: '100%', fontSize: 15 }}
                   disabled={profile.trophies < previewSkin.price}
                   onClick={() => {
                     onBuyOrEquipSkin(previewSkin.id);
@@ -944,8 +1174,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 >
                   <TrophyArt size={18} />
                   {profile.trophies >= previewSkin.price
-                    ? `${previewSkin.price.toLocaleString('tr-TR')} Kupa ile Seti Aç`
-                    : `${previewSkin.price.toLocaleString('tr-TR')} Kupa Gerekli`}
+                    ? formatNumber(language, previewSkin.price)
+                    : `${formatNumber(language, previewSkin.price)} • ${language === 'tr' ? 'Kilitli' : 'Locked'}`}
                 </button>
               )}
             </div>
