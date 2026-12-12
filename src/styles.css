@@ -4257,10 +4257,8 @@ button,
   border-radius: 999px;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.38) 0%, rgba(245, 158, 11, 0.14) 52%, transparent 74%);
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--hero-streak-glow, #fbbf24) 46%, transparent) 0%, transparent 72%);
-  filter: blur(8px);
-  animation: heroStreakGlowPulse 1.8s ease-in-out infinite;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--hero-streak-glow, #fbbf24) 38%, transparent) 0%, transparent 72%);
+  opacity: 0.85;
 }
 
 @keyframes heroStreakGlowPulse {
@@ -7543,4 +7541,14 @@ button,
   .potion-card-3d::after {
     transition: none !important;
   }
+}
+
+/* Thermal-safe: disable continuous idle decorative GPU sweeps & floats */
+.home-cube-float,
+.btn-play-hero::after,
+.gold-aura,
+.active-buff-banner::after,
+.ready-card-glow,
+.potion-aura-pulse {
+  animation: none !important;
 }

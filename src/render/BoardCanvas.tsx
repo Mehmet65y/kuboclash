@@ -346,7 +346,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
       const canvas = boardRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
         const cssSize = Math.floor(rect.width);
         if (cssSize > 0) {
           const targetW = Math.floor(cssSize * dpr);

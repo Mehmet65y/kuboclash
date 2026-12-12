@@ -1289,6 +1289,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   );
 
   const lastSnapKeyRef = useRef<string | null>(null);
+  const lastHoverCoordRef = useRef<Coord | null>(null);
+  const dragOverlayRef = useRef<HTMLDivElement | null>(null);
+  const boardCellEstimateRef = useRef<number>(40);
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
   const gridRef = useRef<Grid>(grid);
@@ -1308,9 +1311,24 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
       if (e.cancelable) e.preventDefault();
 
-      setDrag((prev) => (prev && prev.pointerId === e.pointerId ? { ...prev, pointerX: e.clientX, pointerY: e.clientY } : prev));
+      activeDrag.pointerX = e.clientX;
+      activeDrag.pointerY = e.clientY;
+
+      if (dragOverlayRef.current) {
+        const cellEst = boardCellEstimateRef.current;
+        const halfW = (activeDrag.piece.width * cellEst * VFX_BUDGET_TOKENS.dragScaleMultiplier) / 2;
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 440;
+        const clampedX = Math.max(halfW + 6, Math.min(vw - halfW - 6, e.clientX));
+        const dragY = e.clientY - (activeDrag.isTouch ? getTouchLiftOffsetPx(cellEst) : 0);
+        dragOverlayRef.current.style.transform = `translate3d(${clampedX}px, ${dragY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`;
+      }
+
       const nextCoord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
-      setHoverCoord(nextCoord);
+      const prevCoord = lastHoverCoordRef.current;
+      if ((nextCoord?.r ?? -1) !== (prevCoord?.r ?? -1) || (nextCoord?.c ?? -1) !== (prevCoord?.c ?? -1)) {
+        lastHoverCoordRef.current = nextCoord;
+        setHoverCoord(nextCoord);
+      }
 
       // Subtle tactile haptic snap tick when sliding into a new valid grid slot on touch
       const key =
@@ -1332,11 +1350,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           commitPlacementRef.current(activeDrag.piece, activeDrag.source, activeDrag.trayIndex, coord);
         }
       }
+      lastHoverCoordRef.current = null;
       setDrag(null);
       setHoverCoord(null);
     };
 
     const handleCancelAll = () => {
+      lastHoverCoordRef.current = null;
       setDrag(null);
       setHoverCoord(null);
     };
@@ -1541,6 +1561,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const w = boardRef.current?.clientWidth || 360;
     return Math.max(28, Math.round((w - SPACING_TOKENS.boardPaddingPx * 2) / GRID_SIZE));
   }, [drag]);
+  boardCellEstimateRef.current = boardCellEstimate;
 
   const handleHeaderBack = useCallback(() => {
     if (mode === 'vs' && vsStage === 'playing') {
@@ -2210,6 +2231,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         const dragY = drag.pointerY - (drag.isTouch ? getTouchLiftOffsetPx(boardCellEstimate) : 0);
         const overlay = (
           <div
+            ref={dragOverlayRef}
             className="drag-overlay lifted"
             style={{
               left: 0,
