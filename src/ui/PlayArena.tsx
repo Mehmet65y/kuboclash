@@ -6,7 +6,6 @@ import { AppLanguage, formatNumber, t } from '../systems/i18n';
 import { ANIMATION_TOKENS, getPraiseForClear, getStreakTierVisual, SPACING_TOKENS, VFX_BUDGET_TOKENS } from '../design/tokens';
 import {
   applyAbilityBomb,
-  applyRoyalShockRevive,
   canAnyPieceFit,
   canPlacePiece,
   countRemainingIce,
@@ -39,7 +38,8 @@ import {
   getAdventureLevel,
 } from '../systems/levels';
 import { multiplayer } from '../systems/multiplayer';
-import { shareOrDownloadScoreCard } from '../systems/shareScoreCard';
+import { prepareShareCardPreview, ShareCardPreview } from '../systems/shareScoreCard';
+import { ShareCardModal } from './ShareCardModal';
 import { LiveEventSpec } from '../systems/liveEvents';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
@@ -210,13 +210,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     color: string;
   } | null>(null);
   const phaseTimerRef = useRef<number | null>(null);
-  const [lastMoveGain, setLastMoveGain] = useState<{
-    id: number;
-    points: number;
-    multiplier: number;
-    streak: number;
-  } | null>(null);
-  const gainTimerRef = useRef<number | null>(null);
   const [linesTotal, setLinesTotal] = useState(0);
   const [iceBrokenTotal, setIceBrokenTotal] = useState(0);
   const [movesUsed, setMovesUsed] = useState(0);
@@ -281,9 +274,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [pauseOpen, setPauseOpen] = useState(false);
   const [hapticsEnabled, setHapticsEnabled] = useState(() => haptics.enabled);
   const [trayBatchSeq, setTrayBatchSeq] = useState(1);
-  const [classicRevivesLeft, setClassicRevivesLeft] = useState(1);
-  const [classicRevivePrompt, setClassicRevivePrompt] = useState(false);
-  const [reviveBusy, setReviveBusy] = useState(false);
+  const [sharePreview, setSharePreview] = useState<ShareCardPreview | null>(null);
   const [recordLivePassed, setRecordLivePassed] = useState(false);
   const [recordBannerVisible, setRecordBannerVisible] = useState(false);
   const recordCelebratedRef = useRef(false);
@@ -454,9 +445,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setRematchState('idle');
       setRematchMessage(null);
       setPauseOpen(false);
-      setClassicRevivesLeft(1);
-      setClassicRevivePrompt(false);
-      setReviveBusy(false);
+      setSharePreview(null);
       setRecordLivePassed(false);
       setRecordBannerVisible(false);
       recordCelebratedRef.current = false;
@@ -471,7 +460,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setStreak(0);
       setStreakGraceUsed(0);
       setPhaseBanner(null);
-      setLastMoveGain(null);
       setLinesTotal(0);
       setIceBrokenTotal(0);
       setMovesUsed(0);
@@ -823,7 +811,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
       if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
       if (phaseTimerRef.current) window.clearTimeout(phaseTimerRef.current);
-      if (gainTimerRef.current) window.clearTimeout(gainTimerRef.current);
       if (recordTimerRef.current) window.clearTimeout(recordTimerRef.current);
       if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
     };
@@ -952,26 +939,21 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         return;
       }
       if (mode === 'classic') {
-        if (classicRevivesLeft > 0) {
-          sound.playClick();
-          setClassicRevivePrompt(true);
-        } else {
-          sound.playLose();
-          effectSeqRef.current += 1;
-          setEffectEvent({
-            id: effectSeqRef.current,
-            clearedCoords: [],
-            bombExplosions: [],
-            prismChains: [],
-            shake: true,
-            gameOver: true,
-          });
-          const earnedTrophies = calculateClassicTrophies(currentScore);
-          const isNewRecord = currentScore > previousBestRef.current && currentScore > 0;
-          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
-          reportSessionOnce('classic', currentScore);
-          onClassicFinish(currentScore, earnedTrophies);
-        }
+        sound.playLose();
+        effectSeqRef.current += 1;
+        setEffectEvent({
+          id: effectSeqRef.current,
+          clearedCoords: [],
+          bombExplosions: [],
+          prismChains: [],
+          shake: true,
+          gameOver: true,
+        });
+        const earnedTrophies = calculateClassicTrophies(currentScore);
+        const isNewRecord = currentScore > previousBestRef.current && currentScore > 0;
+        setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+        reportSessionOnce('classic', currentScore);
+        onClassicFinish(currentScore, earnedTrophies);
       } else {
         sound.playLose();
         effectSeqRef.current += 1;
@@ -987,7 +969,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setEndState({ kind: 'adventure_lose' });
       }
     },
-    [isTrialMode, initSession, mode, classicRevivesLeft, reportSessionOnce, onClassicFinish]
+    [isTrialMode, initSession, mode, reportSessionOnce, onClassicFinish]
   );
 
   const commitPlacement = useCallback(
@@ -1058,17 +1040,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         sound.playStreakStep(nextVisual.tier);
       }
 
-      if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear || breakdown.total >= 60) {
-        if (gainTimerRef.current) window.clearTimeout(gainTimerRef.current);
-        setLastMoveGain({
-          id: effectSeqRef.current + 1,
-          points: breakdown.total,
-          multiplier: breakdown.streakMultiplier,
-          streak: breakdown.newStreak,
-        });
-        gainTimerRef.current = window.setTimeout(() => setLastMoveGain(null), 1500);
-      }
-
       const crossedRecord =
         mode === 'classic' &&
         !isTrialMode &&
@@ -1105,29 +1076,25 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       let floatingColor = theme.accentSecondary;
       if (resolved.goldCubesCleared > 0 && !isTrialMode) {
         floatingText = 'ALTIN KÜP!';
-        floatingSubtitle = `+${resolved.goldCubesCleared * 2} KUPA • +${breakdown.total.toLocaleString('tr-TR')}`;
+        floatingSubtitle = `+${resolved.goldCubesCleared * 2} KUPA`;
         floatingColor = '#fde047';
-      } else if (linesCleared > 0 || resolved.bombExplosions.length > 0 || resolved.allClear) {
+      } else if (resolved.allClear || linesCleared >= 2 || isCrossClear) {
         const praise = getPraiseForClear(linesCleared, breakdown.newStreak, resolved.allClear);
-        if (crossedPhase) {
-          floatingText = `${nextVisual.phaseName}!`;
-          floatingSubtitle = `SERİ ${breakdown.newStreak} • +${breakdown.total.toLocaleString('tr-TR')}`;
-          floatingColor = nextVisual.secondary;
-        } else if (resolved.allClear || linesCleared >= 2 || breakdown.newStreak >= 2 || isCrossClear) {
-          floatingText = isCrossClear && !resolved.allClear && linesCleared === 2 ? 'ÇAPRAZ KIRILIM!' : praise.headline;
-          floatingSubtitle =
-            breakdown.newStreak >= 2
-              ? `SERİ ${breakdown.newStreak} • +${breakdown.total.toLocaleString('tr-TR')}`
-              : `+${breakdown.total.toLocaleString('tr-TR')} PUAN`;
-          floatingColor = breakdown.newStreak >= 3 ? nextVisual.secondary : praise.fillBottom;
-        } else if (resolved.bombExplosions.length > 0) {
-          floatingText = 'BOMBA!';
-          floatingSubtitle = `+${breakdown.total.toLocaleString('tr-TR')} PUAN`;
-          floatingColor = '#fb923c';
-        } else {
-          floatingText = `+${breakdown.total}`;
-          floatingColor = praise.fillBottom;
-        }
+        floatingText = praise.headline;
+        floatingSubtitle = breakdown.newStreak >= 2 ? `Kombo ${breakdown.newStreak}` : undefined;
+        floatingColor = praise.fillBottom;
+      } else if (breakdown.newStreak >= 2) {
+        floatingText = `Kombo ${breakdown.newStreak}`;
+        floatingSubtitle = undefined;
+        floatingColor = theme.accentSecondary;
+      } else if (resolved.bombExplosions.length > 0) {
+        floatingText = 'BOMBA!';
+        floatingSubtitle = undefined;
+        floatingColor = '#fb923c';
+      } else if (linesCleared > 0) {
+        floatingText = `+${breakdown.total}`;
+        floatingSubtitle = undefined;
+        floatingColor = theme.accentSecondary;
       }
 
       effectSeqRef.current += 1;
@@ -1601,7 +1568,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     const handleBackground = () => {
       setDrag(null);
       setHoverCoord(null);
-      if (mode !== 'vs' && !endState && !classicRevivePrompt) {
+      if (mode !== 'vs' && !endState) {
         setPauseOpen(true);
       }
     };
@@ -1639,7 +1606,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         void appHandle.remove();
       }
     };
-  }, [mode, endState, classicRevivePrompt]);
+  }, [mode, endState]);
 
   // Smooth easeOutCubic score roll-up (240-320ms) + scoreTick vertical pulse class trigger
   useEffect(() => {
@@ -1703,62 +1670,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       ? 0
       : Math.min(100, Math.round(((streak - activePhase.prevThreshold) / phaseSpan) * 100));
 
-  const CLASSIC_REVIVE_COST = 25;
-
-  const executeClassicRevive = () => {
-    const revive = applyRoyalShockRevive(grid);
-    const nextTray = generateTray(revive.nextGrid, rngRef.current, {
-      strictSeeded: false,
-      allowSpecials: score >= 600,
-      specialChance: 0.12,
-    });
-    setGrid(revive.nextGrid);
-    setTray(nextTray);
-    setTrayBatchSeq((n) => n + 1);
-    setClassicRevivesLeft(0);
-    setClassicRevivePrompt(false);
-    sound.playReviveShock();
-    void haptics.heavy();
-    effectSeqRef.current += 1;
-    setEffectEvent({
-      id: effectSeqRef.current,
-      clearedCoords: revive.clearedCoords,
-      bombExplosions: [{ r: 3, c: 3 }],
-      prismChains: [],
-      floatingText: 'ŞOK KURTARMA!',
-      floatingSubtitle: 'MERKEZ TEMİZLENDİ',
-      floatingColor: '#facc15',
-      anchorCoord: { r: 3, c: 3 },
-      shake: true,
-      comboLevel: Math.max(3, streak),
-      streak,
-      streakMultiplier: getStreakMultiplier(streak),
-      recordCelebrate: false,
-    });
-  };
-
-  const declineClassicRevive = () => {
-    setClassicRevivePrompt(false);
-    setClassicRevivesLeft(0);
-    sound.playLose();
-    effectSeqRef.current += 1;
-    setEffectEvent({
-      id: effectSeqRef.current,
-      clearedCoords: [],
-      bombExplosions: [],
-      prismChains: [],
-      shake: true,
-      gameOver: true,
-    });
-    const earnedTrophies = calculateClassicTrophies(score);
-    const isNewRecord = score > previousBestRef.current && score > 0;
-    setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
-    reportSessionOnce('classic', score);
-    onClassicFinish(score, earnedTrophies);
-  };
-
   useEffect(() => {
-    if (!liveEvent?.durationSeconds || mode !== 'classic' || pauseOpen || endState || classicRevivePrompt) {
+    if (!liveEvent?.durationSeconds || mode !== 'classic' || pauseOpen || endState) {
       return;
     }
     let finished = false;
@@ -1793,7 +1706,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [liveEvent, mode, pauseOpen, endState, classicRevivePrompt, onClassicFinish, reportSessionOnce]);
+  }, [liveEvent, mode, pauseOpen, endState, onClassicFinish, reportSessionOnce]);
 
   return (
     <div className={`play-arena-root ${mode === 'vs' ? 'mode-vs' : ''} arena-phase-${activePhase.tier}`}>
@@ -1809,18 +1722,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       )}
 
       {/* Cinematic Non-Blocking Phase Transition Banner */}
-      {phaseBanner && !recordBannerVisible && (
-        <div
-          key={phaseBanner.id}
-          className="phase-shift-banner"
-          style={{ borderColor: phaseBanner.color }}
-        >
-          <span className="phase-shift-tag" style={{ background: phaseBanner.color }}>
-            {phaseBanner.tag}
-          </span>
-          <strong className="phase-shift-title">{phaseBanner.name}!</strong>
-        </div>
-      )}
+      {/* phase-shift-banner removed as per spec */}
 
       {/* Theme Test-Drive Live Banner */}
       {isTrialMode && trialThemeId && (
@@ -1856,54 +1758,100 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       )}
 
       {/* Game Header */}
-      <div className="game-header">
-        <button className="circle-btn" onClick={handleHeaderBack} aria-label="Geri">
-          <ArrowBackIcon size={20} />
-        </button>
+      {mode === 'vs' ? (
+        <div className="game-header">
+          <button className="circle-btn" onClick={handleHeaderBack} aria-label="Geri">
+            <ArrowBackIcon size={20} />
+          </button>
 
-        <div className="score-stack">
-          <div className="score-box">
-            <div className="score-label">
-              {isTrialMode
-                ? 'DENEME SKORU'
-                : mode === 'vs'
-                  ? t(language, 'hud_score')
-                  : mode === 'adventure'
-                    ? t(language, 'pause_level_label', level?.id ?? 1)
-                    : t(language, 'hud_score')}
+          <div className="score-stack">
+            <div className="score-box">
+              <div className="score-label">{t(language, 'hud_score')}</div>
+              <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
+                {formatNumber(language, displayScore)}
+              </div>
             </div>
-            <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
+
+            {streak >= 2 && (
+              <div key={streak} className={`combo-chip ${getStreakTierVisual(streak).hudClass}`}>
+                <span>SERİ {streak}</span>
+                <span className="combo-mult-tag tabular-nums">×{getStreakMultiplier(streak)}</span>
+              </div>
+            )}
+          </div>
+
+          <div style={{ width: 44, display: 'flex', justifyContent: 'flex-end' }} />
+        </div>
+      ) : (
+        <div className="game-header game-header-hero">
+          <div className="hero-hud-side hero-hud-left">
+            {mode === 'classic' && !isTrialMode ? (
+              <div
+                className={`hero-best-badge ${recordLivePassed ? 'record-live-gold' : ''}`}
+                title={t(language, 'hud_record')}
+                aria-label={`${t(language, 'hud_record')}: ${formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}`}
+              >
+                <CrownTierIcon size={15} color={recordLivePassed ? '#fef08a' : '#facc15'} />
+                <span className="hero-best-value tabular-nums">
+                  {formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}
+                </span>
+              </div>
+            ) : mode === 'adventure' ? (
+              <div className="hero-best-badge hero-level-badge">
+                <CrownTierIcon size={14} color="#facc15" />
+                <span className="hero-best-value tabular-nums">
+                  {t(language, 'pause_level_label', level?.id ?? 1)}
+                </span>
+              </div>
+            ) : (
+              <div className="hero-best-badge hero-trial-badge">
+                <CrownTierIcon size={14} color="#fde047" />
+                <span className="hero-best-value">DENEME</span>
+              </div>
+            )}
+          </div>
+
+          <div
+            className={`hero-score-wrap ${streak >= 2 ? 'has-streak-glow' : ''} ${recordLivePassed ? 'is-record-live' : ''}`}
+            style={
+              streak >= 2
+                ? ({ '--hero-streak-glow': activePhase.primary } as React.CSSProperties)
+                : undefined
+            }
+          >
+            {streak >= 2 && (
+              <>
+                <span className="hero-score-glow" aria-hidden="true" />
+                <svg
+                  className="hero-score-aura-heart"
+                  viewBox="0 0 64 58"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id="kcHeartAuraGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="55%" stopColor={activePhase.primary} />
+                      <stop offset="100%" stopColor="#facc15" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M32 54.5C30.8 54.5 6 38.9 6 19.6C6 10.6 13.1 3.5 21.8 3.5C26.7 3.5 30.2 5.9 32 8.7C33.8 5.9 37.3 3.5 42.2 3.5C50.9 3.5 58 10.6 58 19.6C58 38.9 33.2 54.5 32 54.5Z"
+                    fill="url(#kcHeartAuraGrad)"
+                  />
+                </svg>
+              </>
+            )}
+            <div
+              className={`hero-score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}
+              aria-label={t(language, 'hud_score')}
+            >
               {formatNumber(language, displayScore)}
             </div>
           </div>
 
-          {mode === 'classic' && !isTrialMode && (
-            <div className={`score-box ${recordLivePassed ? 'record-live-gold' : ''}`}>
-              <div className="score-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                {recordLivePassed && <CrownTierIcon size={12} color="#facc15" />}
-                {t(language, 'hud_record')}
-              </div>
-              <div
-                className={`score-value score-value-record tabular-nums ${recordLivePassed && scoreTickActive ? 'is-ticking' : ''}`}
-                style={{ color: recordLivePassed ? '#fef08a' : '#fde047' }}
-              >
-                {formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}
-              </div>
-            </div>
-          )}
-
-          {streak >= 2 && (
-            <div key={streak} className={`combo-chip ${getStreakTierVisual(streak).hudClass}`}>
-              <span>SERİ {streak}</span>
-              <span className="combo-mult-tag tabular-nums">×{getStreakMultiplier(streak)}</span>
-            </div>
-          )}
-        </div>
-
-        <div style={{ width: 44, display: 'flex', justifyContent: 'flex-end' }}>
-          {mode !== 'vs' && (
+          <div className="hero-hud-side hero-hud-right">
             <button
-              className="circle-btn"
+              className="circle-btn hero-pause-btn"
               onClick={() => {
                 sound.playClick();
                 setPauseOpen(true);
@@ -1911,11 +1859,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               title={t(language, 'hud_pause')}
               aria-label={t(language, 'hud_pause')}
             >
-              <PauseBarsIcon size={18} />
+              <PauseBarsIcon size={17} />
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Live Event Banner */}
       {liveEvent && mode === 'classic' && (
@@ -2085,38 +2033,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
-      {/* Compact Combo Tier & 3-Move Shield Bar */}
-      {streak >= 1 && (
-        <div className={`streak-meter-strip phase-${activePhase.tier}`}>
-          <div className="streak-meter-left">
-            <FlameStreakIcon size={15} color={activePhase.primary} />
-            <span className="streak-phase-name">{activePhase.phaseName}</span>
-          </div>
-
-          <div className="streak-gauge-track">
-            <div
-              className="streak-gauge-fill"
-              style={{
-                width: `${Math.max(14, phaseProgress)}%`,
-                background: `linear-gradient(90deg, ${activePhase.primary}, ${activePhase.secondary})`,
-              }}
-            />
-          </div>
-
-          <div
-            className={`streak-shield-pill ${graceRemaining === 1 ? 'warn' : ''}`}
-            title="Seri bozulmadan önce kalan hamle koruma hakkı"
-          >
-            <ShieldProtectIcon size={12} color={graceRemaining === 1 ? '#FB923C' : '#4ADE80'} />
-            <span className="tabular-nums">{graceRemaining}/3</span>
-          </div>
-          {goldFeverTurns > 0 && mode !== 'vs' && !isTrialMode && (
-            <span className="gold-fever-badge" title="Altın Ateş aktif: tepside kupa veren Altın Küp çıkar!">
-              ALTIN ATEŞ
-            </span>
-          )}
-        </div>
-      )}
+      {/* Compact Combo Tier & 3-Move Shield Bar removed as per spec */}
 
       {/* Active ability guidance */}
       {activeAbility && (
@@ -2168,12 +2085,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <HandGuideIcon size={34} />
           </div>
         )}
-        {lastMoveGain && (
-          <div key={lastMoveGain.id} className="score-delta-pill">
-            +{lastMoveGain.points.toLocaleString('tr-TR')} Puan
-            {lastMoveGain.multiplier > 1 ? ` • ×${lastMoveGain.multiplier}` : ''}
-          </div>
-        )}
         <BoardCanvas
           grid={grid}
           theme={theme}
@@ -2217,23 +2128,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             );
           })}
         </div>
-
-        {mode !== 'vs' && (
-          <div className="hold-slot" ref={holdSlotRef} onPointerDown={handleHoldPointerDown} title="Yedek Yuva">
-            <span className="hold-label">YEDEK</span>
-            {holdPiece && drag?.source !== 'hold' ? (
-              <div className="tray-piece-idle">
-                <PieceMini
-                  piece={holdPiece}
-                  skin={skin}
-                  cellSize={fitPieceCellSize(holdPiece, holdSlotInnerBox.w, holdSlotInnerBox.h, 14, 7)}
-                />
-              </div>
-            ) : (
-              <AbilityIconArt type="hold" size={24} />
-            )}
-          </div>
-        )}
       </div>
 
       {/* Sculpted Vector Ability Bar (Classic & Adventure) */}
@@ -2242,7 +2136,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           {(
             [
               { id: 'rotate', label: t(language, 'ability_rotate') },
-              { id: 'hold', label: t(language, 'ability_hold') },
               { id: 'reroll', label: t(language, 'ability_reroll') },
               { id: 'bomb', label: t(language, 'ability_bomb') },
             ] as const
@@ -2799,7 +2692,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 sound.playClick();
                 setShareBusy(true);
                 try {
-                  const res = await shareOrDownloadScoreCard({
+                  const preview = await prepareShareCardPreview({
                     kind: 'vs',
                     profile,
                     score,
@@ -2807,7 +2700,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     vsOpponentScore: oppScore,
                     vsWon: vsResult.won,
                   });
-                  onShowToast?.(res.message);
+                  setSharePreview(preview);
                 } finally {
                   setShareBusy(false);
                 }
@@ -2845,116 +2738,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             </div>
           </div>
         </div>
-        );
-      })()}
-
-      {/* Classic 1x Royal Shock Revive Modal ("Altın Şok Kurtarma" - Near-Miss Rescue) */}
-      {classicRevivePrompt && mode === 'classic' && !endState && (() => {
-        const gapToRecord = Math.max(0, profile.bestClassicScore - score);
-        const nearRecord = profile.bestClassicScore > 0 && gapToRecord > 0 && gapToRecord <= 500;
-        const beatingRecord = profile.bestClassicScore > 0 && score >= profile.bestClassicScore;
-        return (
-          <div className="modal-backdrop">
-            <div className="modal-card modal-enter vault-modal">
-              <div className="vault-header" style={{ width: '100%' }}>
-                <div className="vault-title-cluster">
-                  <div className="vault-emblem-badge gold">
-                    <CrownArt size={26} color="#FACC15" />
-                  </div>
-                  <div>
-                    <div className="vault-eyebrow">
-                      {beatingRecord ? 'YENİ REKOR YOLUNDA!' : nearRecord ? 'REKORA ÇOK YAKIN!' : 'SON ŞANS KURTARMA'}
-                    </div>
-                    <h2 className="vault-title font-display">
-                      Altın Şok Kurtarma!
-                    </h2>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pass-gold-upsell-banner" style={{ padding: '9px 12px', textAlign: 'left' }}>
-                <div className="tabular-nums" style={{ fontSize: 13, fontWeight: 800, color: '#fde047' }}>
-                  Skor: {score.toLocaleString('tr-TR')} {streak >= 2 ? `• ${streak}× Seri Tehlikede!` : ''}
-                </div>
-                <div className="tabular-nums" style={{ fontSize: 11.5, fontWeight: 700, color: '#dbeafe', marginTop: 2 }}>
-                  {nearRecord
-                    ? `Rekoruna sadece ${gapToRecord.toLocaleString('tr-TR')} puan kaldı! Merkez 4×4 temizlenir.`
-                    : 'Merkez 4×4 alan temizlenir ve taze 3’lü tepsi gelir.'}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 9, width: '100%' }}>
-                {onWatchReviveAd && remainingAds > 0 && (
-                  <GameButton
-                    variant="green"
-                    disabled={reviveBusy}
-                    style={{ width: '100%', padding: '12px 16px', fontSize: 15 }}
-                    onClick={async () => {
-                      if (reviveBusy) return;
-                      setReviveBusy(true);
-                      try {
-                        await new Promise((r) => window.setTimeout(r, 700));
-                        const ok = await onWatchReviveAd();
-                        if (ok) executeClassicRevive();
-                      } finally {
-                        setReviveBusy(false);
-                      }
-                    }}
-                  >
-                    <FilmRewardIcon size={17} />
-                    {reviveBusy ? 'Hazırlanıyor...' : `Ücretsiz Kurtar (Video • ${remainingAds} Hak)`}
-                  </GameButton>
-                )}
-
-                {onSpendTrophiesForRevive && (
-                  <GameButton
-                    variant="gold"
-                    disabled={reviveBusy || profile.trophies < CLASSIC_REVIVE_COST}
-                    style={{ width: '100%', padding: '11px 16px', fontSize: 14 }}
-                    onClick={() => {
-                      if (onSpendTrophiesForRevive(CLASSIC_REVIVE_COST)) {
-                        executeClassicRevive();
-                      }
-                    }}
-                  >
-                    <SparkleMagicIcon size={16} />
-                    {CLASSIC_REVIVE_COST} <TrophyArt size={15} /> ile Kurtar
-                  </GameButton>
-                )}
-
-                {onQuickBuyAbilityPack && (
-                  <GameButton
-                    variant="battle"
-                    disabled={reviveBusy || billingBusy}
-                    style={{ width: '100%', padding: '11px 16px', fontSize: 13.5 }}
-                    onClick={async () => {
-                      if (reviveBusy || billingBusy) return;
-                      setReviveBusy(true);
-                      try {
-                        const ok = await onQuickBuyAbilityPack();
-                        if (ok === false) return;
-                        executeClassicRevive();
-                      } finally {
-                        setReviveBusy(false);
-                      }
-                    }}
-                  >
-                    <SparkleMagicIcon size={16} color="#fef08a" />
-                    Kurtar + 24 Yetenek &amp; 120 Kupa • ₺29,99
-                  </GameButton>
-                )}
-
-                <GameButton
-                  variant="slate"
-                  disabled={reviveBusy}
-                  style={{ width: '100%', fontSize: 13 }}
-                  onClick={declineClassicRevive}
-                >
-                  Skoru Kaydet ve Bitir
-                </GameButton>
-              </div>
-            </div>
-          </div>
         );
       })()}
 
@@ -3001,7 +2784,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     ? 'Hamle Hakkı Bitti!'
                     : endState.kind === 'classic_over' && endState.isNewRecord
                       ? 'Yeni Rekor Kırdın!'
-                      : 'Hamle Kalmadı!'
+                      : 'Kaybettin!'
               }
             />
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700 }}>
@@ -3063,7 +2846,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   sound.playClick();
                   setShareBusy(true);
                   try {
-                    const res = await shareOrDownloadScoreCard(
+                    const preview = await prepareShareCardPreview(
                       endState.kind === 'adventure_win'
                         ? {
                             kind: 'adventure',
@@ -3079,7 +2862,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                             isNewRecord: endState.isNewRecord,
                           }
                     );
-                    onShowToast?.(res.message);
+                    setSharePreview(preview);
                   } finally {
                     setShareBusy(false);
                   }
@@ -3208,6 +2991,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           </div>
         );
       })()}
+
+      {sharePreview && (
+        <ShareCardModal
+          preview={sharePreview}
+          onClose={() => setSharePreview(null)}
+          onShowToast={onShowToast}
+        />
+      )}
     </div>
   );
 };

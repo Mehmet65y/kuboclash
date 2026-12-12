@@ -26,27 +26,27 @@ interface QualityBudgetScale {
 
 const QUALITY_BUDGET_SCALES: Record<VfxQualityTier, QualityBudgetScale> = {
   high: {
-    maxParticles: VFX_BUDGET_TOKENS.maxParticles,
-    particlesPerClearedCell: VFX_BUDGET_TOKENS.particlesPerClearedCell,
-    maxCollectors: 16,
-    sparkleCap: 4,
-    rayScale: 1,
-    ringCap: 3,
-  },
-  medium: {
-    maxParticles: Math.round(VFX_BUDGET_TOKENS.maxParticles * 0.65),
-    particlesPerClearedCell: Math.max(2, Math.round(VFX_BUDGET_TOKENS.particlesPerClearedCell * 0.65)),
-    maxCollectors: 10,
+    maxParticles: 48,
+    particlesPerClearedCell: 3,
+    maxCollectors: 8,
     sparkleCap: 2,
-    rayScale: 0.75,
+    rayScale: 0.8,
     ringCap: 2,
   },
-  low: {
-    maxParticles: Math.round(VFX_BUDGET_TOKENS.maxParticles * 0.4),
+  medium: {
+    maxParticles: 32,
     particlesPerClearedCell: 2,
     maxCollectors: 6,
     sparkleCap: 1,
-    rayScale: 0.55,
+    rayScale: 0.6,
+    ringCap: 1,
+  },
+  low: {
+    maxParticles: 20,
+    particlesPerClearedCell: 1,
+    maxCollectors: 4,
+    sparkleCap: 1,
+    rayScale: 0.4,
     ringCap: 1,
   },
 };
@@ -127,8 +127,6 @@ interface FloatingPopup {
   y: number;
   text: string;
   subtitle?: string;
-  multiplierLabel?: string;
-  multiplierColor: string;
   color: string;
   scale: number;
   elapsedMs: number;
@@ -184,6 +182,16 @@ interface LineSweep {
   axis: 'row' | 'col';
   index: number;
   color: string;
+  elapsedMs: number;
+  durationMs: number;
+}
+
+interface MicroFloat {
+  x: number;
+  startY: number;
+  text: string;
+  color: string;
+  delayMs: number;
   elapsedMs: number;
   durationMs: number;
 }
@@ -267,6 +275,7 @@ export class BoardVfxEngine {
   private beams: LightningBeam[] = [];
   private collectors: CollectorMote[] = [];
   private lineSweeps: LineSweep[] = [];
+  private microFloats: MicroFloat[] = [];
   private placeAnims = new Map<
     string,
     { elapsedMs: number; durationMs: number; style: ThemeImpactStyle; squash: number }
@@ -315,6 +324,7 @@ export class BoardVfxEngine {
       this.beams.length > 0 ||
       this.collectors.length > 0 ||
       this.lineSweeps.length > 0 ||
+      this.microFloats.length > 0 ||
       this.clearAnims.length > 0 ||
       this.placeAnims.size > 0 ||
       this.shakeStrength > 0.15 ||
@@ -331,6 +341,7 @@ export class BoardVfxEngine {
     this.beams = [];
     this.collectors = [];
     this.lineSweeps = [];
+    this.microFloats = [];
     this.placeAnims.clear();
     this.clearAnims = [];
     this.shakeStrength = 0;
@@ -462,7 +473,11 @@ export class BoardVfxEngine {
 
     // 0. Directional luminous energy sweep beams synced to cleared rows/cols
     if (linesClearedCount > 0) {
-      const sweepColor = streak >= 2 ? streakTier.primary : theme.accentSecondary;
+      const sampleCoord = event.clearedCoords[0];
+      const dominantPaletteColor = sampleCoord
+        ? skin.palette[(sampleCoord.r + sampleCoord.c) % skin.palette.length] ?? theme.accentSecondary
+        : theme.accentSecondary;
+      const sweepColor = streak >= 2 ? streakTier.primary : dominantPaletteColor;
       fullRows.forEach((r) => {
         this.lineSweeps.push({ axis: 'row', index: r, color: sweepColor, elapsedMs: 0, durationMs: 270 });
       });
@@ -489,6 +504,7 @@ export class BoardVfxEngine {
     // 1. Staggered Clear Choreography:
     //    waveDelayMs (19ms/cell along row L->R or col T->B) -> 90ms cellFlash -> 220ms non-linear lineBreak + burst
     let collectorIdx = 0;
+    let shardEmitIdx = 0;
     const collectorStep = Math.max(1, Math.ceil(event.clearedCoords.length / 10));
     const waveStepMs = VFX_BUDGET_TOKENS.waveStepDelayMs;
     const flashMs = ANIMATION_TOKENS.cellFlash.durationMs;
@@ -551,27 +567,40 @@ export class BoardVfxEngine {
       }
       collectorIdx += 1;
 
+      if (!reducedMotion && collectorIdx % collectorStep === 1 && this.microFloats.length < 8) {
+        this.microFloats.push({
+          x: center.x,
+          startY: center.y - cellSize * 0.12,
+          text: '+1',
+          color: shardColor,
+          delayMs: particleReleaseDelayMs,
+          elapsedMs: 0,
+          durationMs: 520,
+        });
+      }
+
       for (let i = 0; i < shardsPerCell; i++) {
         if (this.particles.length >= maxParticles) break;
         const angle = (Math.PI * 2 * i) / Math.max(1, shardsPerCell) + (Math.random() - 0.5) * 0.55;
-        const speed = 1.7 + Math.random() * (3.0 + Math.min(2.3, comboLevel * 0.45));
-        const useThemeMotif = i % 2 === 1;
-        const motifColor = themeFx.explosionColors[i % themeFx.explosionColors.length];
+        const speed = 2.1 + Math.random() * 3.4;
+        const useThemeMotif = linesClearedCount >= 2 && shardEmitIdx % 3 === 2;
+        const motifColor = themeFx.explosionColors[shardEmitIdx % themeFx.explosionColors.length];
+        shardEmitIdx += 1;
         this.particles.push({
           kind: useThemeMotif ? themeFx.explosionMotif : 'shard',
           x: center.x,
           y: center.y,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - (themeFx.explosionGravity < 0 ? 1.6 : 1.05),
-          gravity: useThemeMotif ? themeFx.explosionGravity : 0.145,
+          vy: Math.sin(angle) * speed - (useThemeMotif && themeFx.explosionGravity < 0 ? 1.5 : 1.05),
+          gravity: useThemeMotif ? themeFx.explosionGravity : 0.165,
           rot: Math.random() * Math.PI,
-          vRot: (Math.random() - 0.5) * 0.26,
-          size: useThemeMotif ? 4.8 + Math.random() * 3.8 : 4 + Math.random() * 4.2,
+          vRot: (Math.random() - 0.5) * 0.28,
+          size: useThemeMotif ? 4.8 + Math.random() * 3.6 : 4.4 + Math.random() * 4.0,
           color: useThemeMotif ? motifColor : shardColor,
           highlight: token.topHighlight,
           delayMs: particleReleaseDelayMs,
           elapsedMs: 0,
-          durationMs: 390 + Math.random() * 190,
+          durationMs: 380 + Math.random() * 180,
           twinklePhase: Math.random() * Math.PI * 2,
         });
       }
@@ -729,15 +758,13 @@ export class BoardVfxEngine {
       }
     }
 
-    // 5. Outlined studio callout popup with dedicated multiplier pill
+    // 5. Native glossy arcade callout popup (cleanly centered, no top multiplier pill)
     if (event.floatingText) {
       if (this.popups.length >= VFX_BUDGET_TOKENS.maxPopupCount) {
         this.popups.shift();
       }
-      const mult = event.streakMultiplier ?? 1;
-      const multiplierLabel = mult > 1 ? `×${Number(mult.toFixed(2))}` : undefined;
       const safePadX = Math.min(boardCssSize * 0.34, 110);
-      const minStartY = Math.min(boardCssSize * 0.48, multiplierLabel ? 92 : 76);
+      const minStartY = Math.min(boardCssSize * 0.48, 76);
       const maxStartY = Math.max(minStartY, boardCssSize - 46);
       const clampedX = Math.max(safePadX, Math.min(boardCssSize - safePadX, anchor.x));
       const clampedY = Math.max(minStartY, Math.min(maxStartY, anchor.y));
@@ -747,12 +774,10 @@ export class BoardVfxEngine {
         y: clampedY,
         text: event.floatingText,
         subtitle: event.floatingSubtitle,
-        multiplierLabel,
-        multiplierColor: streakTier.primary,
-        color: event.floatingColor ?? theme.accentSecondary,
-        scale: comboLevel >= 4 ? 1.26 : comboLevel === 3 ? 1.18 : comboLevel === 2 ? 1.09 : 1.0,
+        color: event.floatingColor ?? theme.accentSecondary ?? '#7dd3fc',
+        scale: comboLevel >= 4 ? 1.22 : comboLevel === 3 ? 1.14 : comboLevel === 2 ? 1.06 : 1.0,
         elapsedMs: 0,
-        durationMs: comboLevel >= 3 ? 980 : 820,
+        durationMs: 750,
       });
     }
 
@@ -920,6 +945,13 @@ export class BoardVfxEngine {
         ctx.fillStyle = grad;
         drawRoundedRect(ctx, pad, y, span, thickness, thickness * 0.5);
         ctx.fill();
+
+        // Crisp white inner energy core
+        const coreH = thickness * 0.42;
+        const coreY = y + (thickness - coreH) * 0.5;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        drawRoundedRect(ctx, pad + span * 0.08, coreY, span * 0.84, coreH, coreH * 0.5);
+        ctx.fill();
       } else {
         const x = pad + sw.index * cellSize + offset;
         const grad = ctx.createLinearGradient(x, pad, x, pad + span);
@@ -929,6 +961,13 @@ export class BoardVfxEngine {
         grad.addColorStop(1, 'rgba(254, 249, 195, 0)');
         ctx.fillStyle = grad;
         drawRoundedRect(ctx, x, pad, thickness, span, thickness * 0.5);
+        ctx.fill();
+
+        // Crisp white inner energy core
+        const coreW = thickness * 0.42;
+        const coreX = x + (thickness - coreW) * 0.5;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        drawRoundedRect(ctx, coreX, pad + span * 0.08, coreW, span * 0.84, coreW * 0.5);
         ctx.fill();
       }
       ctx.restore();
@@ -1176,12 +1215,15 @@ export class BoardVfxEngine {
       } else {
         ctx.globalAlpha = alpha;
         ctx.rotate(p.rot);
-        const s = p.size * (0.65 + 0.35 * (1 - t));
-        drawRoundedRect(ctx, -s / 2, -s / 2, s, s, 2);
+        const s = p.size * (0.7 + 0.3 * (1 - t));
+        drawRoundedRect(ctx, -s / 2, -s / 2, s, s, 2.5);
         ctx.fillStyle = p.color;
         ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
         ctx.fillStyle = p.highlight;
-        ctx.fillRect(-s / 2 + 1, -s / 2 + 1, Math.max(1.5, s - 2), Math.max(1.2, s * 0.28));
+        ctx.fillRect(-s / 2 + 1.2, -s / 2 + 1.2, Math.max(1.8, s - 2.4), Math.max(1.2, s * 0.32));
       }
 
       ctx.restore();
@@ -1220,7 +1262,34 @@ export class BoardVfxEngine {
       return true;
     });
 
-    // 6) Outlined praise callouts: 380ms easeOutBack overshoot entry -> crisp hold -> easeOutCubic drift
+    // 6) Lightweight +1 micro-pops rising from cleared cells (capped <= 8)
+    compactInPlace(this.microFloats, (mf) => {
+      if (mf.delayMs > 0) {
+        mf.delayMs = Math.max(0, mf.delayMs - dtMs);
+        return true;
+      }
+      mf.elapsedMs += dtMs;
+      const t = clamp01(mf.elapsedMs / mf.durationMs);
+      if (t >= 1) return false;
+
+      const rise = easeOutCubic(t) * 20;
+      const alpha = t < 0.55 ? 1 : 1 - easeOutQuad((t - 0.55) / 0.45);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `800 13px ${TYPOGRAPHY_TOKENS.displayFont}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
+      ctx.strokeText(mf.text, mf.x, mf.startY - rise);
+      ctx.fillStyle = '#fefce8';
+      ctx.fillText(mf.text, mf.x, mf.startY - rise);
+      ctx.restore();
+      return true;
+    });
+
+    // 7) Outlined praise callouts: 380ms easeOutBack overshoot entry -> crisp hold -> easeOutCubic drift
     const entryDurationMs = ANIMATION_TOKENS.comboCallout.durationMs;
     compactInPlace(this.popups, (pop) => {
       pop.elapsedMs += dtMs;
@@ -1231,7 +1300,7 @@ export class BoardVfxEngine {
       const spring = entryT < 1 ? 0.55 + 0.45 * easeOutBack(entryT) : 1.0;
       const driftProgress = easeOutCubic(t);
       pop.y = pop.startY - 38 * driftProgress;
-      const alpha = t < 0.72 ? 1 : 1 - easeOutQuad((t - 0.72) / 0.28);
+      const alpha = t < 0.65 ? 1 : 1 - easeOutQuad((t - 0.65) / 0.35);
 
       const fontSize = Math.round(22 * pop.scale * spring);
       ctx.save();
@@ -1243,44 +1312,24 @@ export class BoardVfxEngine {
       ctx.font = `700 ${fontSize}px ${TYPOGRAPHY_TOKENS.displayFont}`;
       const headlineHalfW = ctx.measureText(pop.text).width * 0.5 + 14;
       const drawX = Math.max(headlineHalfW, Math.min(cssSize - headlineHalfW, pop.x));
-      const minDrawY = pop.multiplierLabel ? 46 : 26;
+      const minDrawY = 26;
       const maxDrawY = cssSize - (pop.subtitle ? 26 : 16);
       const drawY = Math.max(minDrawY, Math.min(maxDrawY, pop.y));
 
-      if (pop.multiplierLabel) {
-        const pillText = pop.multiplierLabel;
-        const pillFontSize = Math.round(13.5 * spring);
-        ctx.font = `700 ${pillFontSize}px ${TYPOGRAPHY_TOKENS.displayFont}`;
-        const pillW = Math.max(48, ctx.measureText(pillText).width + 18);
-        const pillH = Math.round(21 * spring);
-        const pillX = Math.max(6, Math.min(cssSize - pillW - 6, drawX - pillW / 2));
-        const pillY = Math.max(6, drawY - fontSize * 0.85 - pillH * 0.5);
-        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
-        ctx.fillStyle = pop.multiplierColor;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
-        ctx.stroke();
-
-        ctx.fillStyle = SHADOW_TOKENS.popupStroke;
-        ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
-      }
-
-      // Double dark-navy contour for maximum legibility over bright blocks
-      ctx.font = `700 ${fontSize}px ${TYPOGRAPHY_TOKENS.displayFont}`;
+      // Subtle drop shadow + clean dark-navy contour for maximum legibility over bright blocks
       ctx.lineJoin = 'round';
-      ctx.lineWidth = TYPOGRAPHY_TOKENS.calloutStrokeWidth + 2.2;
+      ctx.lineWidth = TYPOGRAPHY_TOKENS.calloutStrokeWidth + 1.4;
       ctx.strokeStyle = SHADOW_TOKENS.popupShadow;
-      ctx.strokeText(pop.text, drawX, drawY + 3);
+      ctx.strokeText(pop.text, drawX, drawY + 2.5);
 
       ctx.lineWidth = TYPOGRAPHY_TOKENS.calloutStrokeWidth;
       ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
       ctx.strokeText(pop.text, drawX, drawY);
 
-      const textGrad = ctx.createLinearGradient(0, drawY - fontSize * 0.55, 0, drawY + fontSize * 0.5);
-      textGrad.addColorStop(0, '#fefce8');
-      textGrad.addColorStop(0.45, pop.color);
-      textGrad.addColorStop(1, pop.color);
+      const textGrad = ctx.createLinearGradient(0, drawY - fontSize * 0.52, 0, drawY + fontSize * 0.5);
+      textGrad.addColorStop(0, '#ffffff');
+      textGrad.addColorStop(0.35, '#ffffff');
+      textGrad.addColorStop(1, pop.color || '#7dd3fc');
       ctx.fillStyle = textGrad;
       ctx.fillText(pop.text, drawX, drawY);
 

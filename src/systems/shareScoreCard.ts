@@ -202,6 +202,82 @@ export async function renderShareCardBlob(payload: ShareCardPayload): Promise<Bl
   });
 }
 
+export interface ShareCardPreview {
+  blob: Blob | null;
+  url: string | null;
+  text: string;
+  filename: string;
+}
+
+export async function prepareShareCardPreview(
+  payload: ShareCardPayload
+): Promise<ShareCardPreview> {
+  const text = buildShareText(payload);
+  const filename = `kuboclash-${payload.kind}-skor-karti.png`;
+  const blob = await renderShareCardBlob(payload);
+  const url = blob && typeof URL !== 'undefined' ? URL.createObjectURL(blob) : null;
+  return { blob, url, text, filename };
+}
+
+export function downloadScoreCardBlob(blob: Blob, filename: string): void {
+  if (typeof document === 'undefined') return;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+export async function shareCardViaNativeSheet(
+  preview: ShareCardPreview
+): Promise<{ ok: boolean; sharedViaNative: boolean; message: string }> {
+  const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+  try {
+    if (preview.blob && nav && typeof nav.share === 'function') {
+      const file = new File([preview.blob], preview.filename, { type: 'image/png' });
+      const canShareFiles =
+        typeof nav.canShare === 'function' ? nav.canShare({ files: [file] }) : false;
+      if (canShareFiles) {
+        await nav.share({
+          title: 'KuboClash Skor Kartı',
+          text: preview.text,
+          files: [file],
+        });
+        return { ok: true, sharedViaNative: true, message: 'Skor kartı paylaşıldı!' };
+      }
+      await nav.share({
+        title: 'KuboClash Skor Kartı',
+        text: preview.text,
+      });
+      return { ok: true, sharedViaNative: true, message: 'Skor özeti paylaşıldı!' };
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return { ok: false, sharedViaNative: false, message: 'Paylaşım iptal edildi.' };
+    }
+  }
+
+  if (preview.blob) {
+    downloadScoreCardBlob(preview.blob, preview.filename);
+    await copyPlainText(preview.text);
+    return {
+      ok: true,
+      sharedViaNative: false,
+      message: 'Görsel indirildi & metin kopyalandı! WhatsApp veya Instagram’da paylaşabilirsin.',
+    };
+  }
+
+  const copied = await copyPlainText(preview.text);
+  return {
+    ok: copied,
+    sharedViaNative: false,
+    message: copied ? 'Skor özeti panoya kopyalandı!' : 'Paylaşım başlatılamadı.',
+  };
+}
+
 export async function shareOrDownloadScoreCard(
   payload: ShareCardPayload
 ): Promise<{ ok: boolean; message: string }> {
@@ -230,14 +306,7 @@ export async function shareOrDownloadScoreCard(
     }
 
     if (blob && typeof document !== 'undefined') {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `kuboclash-${payload.kind}-skor-karti.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(url), 3000);
+      downloadScoreCardBlob(blob, `kuboclash-${payload.kind}-skor-karti.png`);
       await copyPlainText(shareText);
       return { ok: true, message: 'Skor kartı indirildi & metin panoya kopyalandı!' };
     }

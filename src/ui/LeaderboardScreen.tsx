@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppLanguage, t } from '../systems/i18n';
 import { createPortal } from 'react-dom';
 import { getLeagueForRating, LEAGUE_TIERS } from '../engine/scoring';
@@ -11,7 +11,13 @@ import {
   getWeeklyResetDate,
   PlayerProfile,
 } from '../systems/economy';
-import { buildLeaderboard, LeaderboardEntry, LeaderboardTab, WEEKLY_PRIZE_TIERS } from '../systems/leaderboard';
+import {
+  buildLeaderboard,
+  getWeeklyRewardForRank,
+  LeaderboardEntry,
+  LeaderboardTab,
+  WEEKLY_PRIZE_TIERS,
+} from '../systems/leaderboard';
 import { getClubTotalLines, PRESET_CLUBS, syncClubState } from '../systems/clubSystem';
 import { multiplayer, PublicLeaderboardProfile } from '../systems/multiplayer';
 import { sound } from '../render/audio';
@@ -126,6 +132,63 @@ const LeaderboardRowItem = memo<LeaderboardRowItemProps>(
 );
 LeaderboardRowItem.displayName = 'LeaderboardRowItem';
 
+let cachedLeaderboardsPlayerId: string | null = null;
+let cachedLeaderboardsByTab: Partial<Record<LeaderboardTab, LeaderboardEntry[]>> = {};
+
+/**
+ * Ensures the current player always remains present and accurately ranked when
+ * server leaderboard responses omit the player (unsubmitted score, >top-50 slice,
+ * or case mismatch) so rank never falls back to -1 / #0.
+ */
+export function reconcileLeaderboardEntries(
+  tab: LeaderboardTab,
+  remoteEntries: LeaderboardEntry[] | undefined,
+  localEntries: LeaderboardEntry[],
+  profile: PlayerProfile
+): LeaderboardEntry[] {
+  if (!remoteEntries || remoteEntries.length === 0) {
+    return localEntries;
+  }
+
+  const selfIdUpper = profile.id.trim().toUpperCase();
+  const localSelf = localEntries.find((e) => e.isSelf);
+  let foundSelf = false;
+
+  const merged: LeaderboardEntry[] = remoteEntries.map((entry) => {
+    const matchesSelf = Boolean(entry.isSelf) || entry.id.trim().toUpperCase() === selfIdUpper;
+    if (!matchesSelf) {
+      return entry.isSelf ? { ...entry, isSelf: false } : entry;
+    }
+    foundSelf = true;
+    const localScore = localSelf?.score ?? entry.score;
+    return {
+      ...entry,
+      username: profile.username,
+      country: profile.country,
+      score: Math.max(entry.score, localScore),
+      wins: tab === 'vs' ? Math.max(entry.wins ?? 0, profile.vsWins) : entry.wins,
+      isSelf: true,
+    };
+  });
+
+  if (!foundSelf && localSelf) {
+    merged.push(localSelf);
+  }
+
+  merged.sort((a, b) => b.score - a.score);
+
+  if (tab === 'weekly') {
+    return merged.map((entry, idx) => ({
+      ...entry,
+      rewardPreview: entry.isSelf
+        ? `+${getWeeklyRewardForRank(idx + 1)} 🏆`
+        : entry.rewardPreview ?? `+${getWeeklyRewardForRank(idx + 1)} 🏆`,
+    }));
+  }
+
+  return merged;
+}
+
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   profile,
   language = 'en',
@@ -138,6 +201,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   onAddFriend,
   onRemoveFriend,
 }) => {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<LeaderboardTab | 'clubs'>('weekly');
   const [previewImperial, setPreviewImperial] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<SelectedLeaderboardPlayer | null>(null);
@@ -214,18 +278,42 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
     () => (tab === 'clubs' ? [] : buildLeaderboard(tab, profile)),
     [tab, profile]
   );
-  const [serverEntries, setServerEntries] = useState<LeaderboardEntry[] | null>(null);
+  const [serverEntriesByTab, setServerEntriesByTab] = useState<
+    Partial<Record<LeaderboardTab, LeaderboardEntry[]>>
+  >(() => {
+    if (cachedLeaderboardsPlayerId === profile.id) {
+      return { ...cachedLeaderboardsByTab };
+    }
+    cachedLeaderboardsPlayerId = profile.id;
+    cachedLeaderboardsByTab = {};
+    return {};
+  });
+
+  useEffect(() => {
+    if (cachedLeaderboardsPlayerId !== profile.id) {
+      cachedLeaderboardsPlayerId = profile.id;
+      cachedLeaderboardsByTab = {};
+      setServerEntriesByTab({});
+    }
+  }, [profile.id]);
+
+  useEffect(() => {
+    const stage = rootRef.current?.closest('.screen-stage');
+    if (stage) {
+      stage.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [tab]);
 
   useEffect(() => {
     if (tab === 'clubs') {
-      setServerEntries(null);
       return;
     }
     let active = true;
-    setServerEntries(null);
     void multiplayer.fetchLeaderboard(tab, profile.id).then((res) => {
       if (active && res && res.length > 0) {
-        setServerEntries(res);
+        cachedLeaderboardsPlayerId = profile.id;
+        cachedLeaderboardsByTab = { ...cachedLeaderboardsByTab, [tab]: res };
+        setServerEntriesByTab((prev) => ({ ...prev, [tab]: res }));
       }
     });
     return () => {
@@ -233,9 +321,16 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
     };
   }, [tab, profile.id, profile.bestClassicScore, profile.weeklyBestScore, profile.vsRating]);
 
-  const entries = useMemo(() => serverEntries ?? localEntries, [serverEntries, localEntries]);
-  const selfIndex = useMemo(() => entries.findIndex((e) => e.isSelf), [entries]);
+  const entries = useMemo(() => {
+    if (tab === 'clubs') return [];
+    return reconcileLeaderboardEntries(tab, serverEntriesByTab[tab], localEntries, profile);
+  }, [tab, serverEntriesByTab, localEntries, profile]);
+  const selfIndex = useMemo(
+    () => entries.findIndex((e) => e.isSelf || e.id.trim().toUpperCase() === profile.id.trim().toUpperCase()),
+    [entries, profile.id]
+  );
   const selfEntry = selfIndex >= 0 ? entries[selfIndex] : null;
+  const selfRank = selfIndex >= 0 ? selfIndex + 1 : null;
   const top1 = entries[0];
   const top2 = entries[1];
   const top3 = entries[2];
@@ -363,7 +458,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
   }, [selectedPlayer, profile, friendIdSet, seededFriendNames]);
 
   return (
-    <div className="screen-body">
+    <div ref={rootRef} className="screen-body">
       {/* Clean 4-Tab Leaderboard: Haftalık | Global | VS Ligi | Kulüp */}
       <div className="tab-bar">
         <button className={`tab-btn ${tab === 'weekly' ? 'active' : ''}`} onClick={() => setTab('weekly')}>
@@ -385,7 +480,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
         </button>
       </div>
 
-      <div key={tab} className="tab-stage">
+      <div className="tab-stage lb-tab-stage">
       {tab === 'clubs' && (
         <div className="game-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -498,7 +593,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                 >
                   <CrownArt size={13} color="#facc15" /> Haftalık 1. Ödülü
                 </span>
-                <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: '#fef08a' }}>
+                <span className="tabular-nums" style={{ fontSize: 10.5, fontWeight: 800, color: '#fef08a', whiteSpace: 'nowrap' }}>
                   +300 Kupa • 2× Seri = Çifte Taç
                 </span>
               </div>
@@ -544,7 +639,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   Seri 1.lik: {profile.consecutiveWeeklyFirsts}×
                 </div>
                 <div className="font-display tabular-nums" style={{ fontSize: 18, fontWeight: 700, color: '#b45309', lineHeight: 1.1 }}>
-                  #{selfIndex + 1}
+                  {selfRank !== null ? `#${selfRank}` : '—'}
                 </div>
               </div>
             </div>
@@ -582,7 +677,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             </div>
           </div>
           <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#b45309' }}>
-            #{selfIndex + 1}
+            {selfRank !== null ? `#${selfRank}` : '—'}
           </div>
         </div>
       )}
@@ -628,7 +723,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
                   Sezon Sıran &amp; MMR
                 </div>
                 <div className="font-display tabular-nums" style={{ fontSize: 15.5, fontWeight: 700, color: '#1d4ed8' }}>
-                  {selfIndex >= 0 ? `#${selfIndex + 1}` : '—'} • {profile.vsRating.toLocaleString('tr-TR')} MMR
+                  {selfRank !== null ? `#${selfRank}` : '—'} • {profile.vsRating.toLocaleString('tr-TR')} MMR
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
@@ -762,14 +857,14 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
             ))}
           </div>
 
-          {selfEntry && selfIndex >= 3 && (
+          {selfEntry && selfIndex >= 3 && selfRank !== null && (
             <button
               type="button"
               className="lb-row lb-row-btn self lb-sticky-self"
-              onClick={() => handleInspectPlayer(selfEntry, selfIndex + 1)}
+              onClick={() => handleInspectPlayer(selfEntry, selfRank)}
               aria-label="Kendi profilini aç"
             >
-              <div className="lb-rank-badge self-rank tabular-nums">#{selfIndex + 1}</div>
+              <div className="lb-rank-badge self-rank tabular-nums">#{selfRank}</div>
               <div className="lb-user" style={{ minWidth: 0 }}>
                 <div className="lb-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   <span>{selfEntry.username}</span>

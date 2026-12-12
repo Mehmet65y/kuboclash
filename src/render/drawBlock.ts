@@ -256,21 +256,37 @@ function renderBaseTileToContext(
       ? '#fdba74'
       : skin.id === 'gold' || skin.id === 'amber'
         ? '#fef9c3'
-        : darkSurface
-          ? shadeHex(baseColor, 20)
-          : shadeHex(baseColor, 26);
+        : skin.id === 'classic'
+          ? shadeHex(baseColor, 34)
+          : darkSurface
+            ? shadeHex(baseColor, 20)
+            : shadeHex(baseColor, 26);
   const leftColor =
-    skin.id === 'magma' ? baseColor : skin.id === 'gold' ? '#fde047' : shadeHex(baseColor, 12);
+    skin.id === 'magma'
+      ? baseColor
+      : skin.id === 'gold'
+        ? '#fde047'
+        : skin.id === 'classic'
+          ? shadeHex(baseColor, 16)
+          : shadeHex(baseColor, 12);
   const rightColor =
     skin.id === 'magma'
       ? '#7c2d12'
       : skin.id === 'gold'
         ? '#d97706'
-        : darkSurface
-          ? deepColor
-          : shadeHex(baseColor, -17);
+        : skin.id === 'classic'
+          ? shadeHex(baseColor, -22)
+          : darkSurface
+            ? deepColor
+            : shadeHex(baseColor, -17);
   const bottomColor =
-    skin.id === 'magma' ? '#431407' : skin.id === 'gold' ? '#92400e' : deepColor;
+    skin.id === 'magma'
+      ? '#431407'
+      : skin.id === 'gold'
+        ? '#92400e'
+        : skin.id === 'classic'
+          ? shadeHex(baseColor, -30)
+          : deepColor;
 
   // Base fill behind facets to prevent subpixel seam hairlines
   ctx.fillStyle = baseColor;
@@ -348,6 +364,10 @@ function renderBaseTileToContext(
     centerGrad.addColorStop(0, shadeHex(baseColor, 10));
     centerGrad.addColorStop(0.6, baseColor);
     centerGrad.addColorStop(1, shadeHex(baseColor, -14));
+  } else if (skin.id === 'classic') {
+    centerGrad.addColorStop(0, shadeHex(baseColor, 12));
+    centerGrad.addColorStop(0.5, baseColor);
+    centerGrad.addColorStop(1, shadeHex(baseColor, -6));
   } else {
     centerGrad.addColorStop(0, shadeHex(baseColor, 8));
     centerGrad.addColorStop(0.55, baseColor);
@@ -560,7 +580,7 @@ function renderBaseTileToContext(
   }
 
   // Crisp 135-deg top-left inner rim catch + bottom-right bevel crease
-  ctx.strokeStyle = 'rgba(248, 250, 252, 0.30)';
+  ctx.strokeStyle = skin.id === 'classic' ? 'rgba(255, 255, 255, 0.28)' : 'rgba(248, 250, 252, 0.30)';
   ctx.lineWidth = Math.max(0.95, bs * 0.032);
   ctx.beginPath();
   ctx.moveTo(ix0 + 0.8, iy1 - 0.8);
@@ -568,7 +588,7 @@ function renderBaseTileToContext(
   ctx.lineTo(ix1 - 0.8, iy0 + 0.8);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(9, 16, 42, 0.22)';
+  ctx.strokeStyle = skin.id === 'classic' ? 'rgba(10, 15, 35, 0.28)' : 'rgba(9, 16, 42, 0.22)';
   ctx.lineWidth = Math.max(0.9, bs * 0.028);
   ctx.beginPath();
   ctx.moveTo(ix1 - 0.8, iy0 + 1.2);
@@ -578,17 +598,17 @@ function renderBaseTileToContext(
 
   ctx.restore(); // end rounded-rect clip
 
-  // Crisp 1.35px dark navy outer contour separating adjacent blocks cleanly
+  // Crisp 1px dark hairline border separating neighboring same-color blocks cleanly
   drawRoundedRect(ctx, bx + 0.5, by + 0.5, bs - 1, bs - 1, radius);
-  ctx.strokeStyle = SHADOW_TOKENS.blockStroke;
-  ctx.lineWidth = 1.35;
+  ctx.strokeStyle = skin.id === 'classic' ? 'rgba(10, 15, 35, 0.38)' : SHADOW_TOKENS.blockStroke;
+  ctx.lineWidth = skin.id === 'classic' ? 1.0 : 1.35;
   ctx.stroke();
 }
 
 function getBlockCellPadding(size: number): number {
   return size >= 26
-    ? Math.max(2.0, size * SPACING_TOKENS.blockMarginRatio)
-    : Math.max(1.0, size * SPACING_TOKENS.blockMarginRatio);
+    ? Math.max(0.85, size * 0.025)
+    : Math.max(0.55, size * 0.025);
 }
 
 function getBakedTileSprite(size: number, colorIndex: number, skin: BlockSkin): HTMLCanvasElement | null {

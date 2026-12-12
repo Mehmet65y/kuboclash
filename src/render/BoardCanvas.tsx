@@ -83,27 +83,22 @@ function buildStaticBoardCache(
   ctx.fillStyle = SHADOW_TOKENS.boardDropShadow;
   ctx.fill();
 
-  // Sculpted physical 3D board frame with single 135-deg top-left rim light
+  // Clean dark-slate board frame with subtle contour
   drawRoundedRect(ctx, 0, 0, cssSize, cssSize - 3, RADIUS_TOKENS.board);
   ctx.fillStyle = theme.boardFrameOuter;
   ctx.fill();
   ctx.strokeStyle = theme.boardFrameBorder;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.0;
   ctx.stroke();
 
-  // 135-deg top-left key-light highlight along upper board bezel
-  drawRoundedRect(ctx, 3, 3, cssSize - 6, 12, RADIUS_TOKENS.card);
-  ctx.fillStyle = BOARD_GRID_TOKENS.bezelHighlight;
-  ctx.fill();
-
-  // Inner recessed tray well
-  drawRoundedRect(ctx, 8, 8, cssSize - 16, cssSize - 19, 15);
+  // Inner recessed dark tray well
+  drawRoundedRect(ctx, 7, 7, cssSize - 14, cssSize - 17, 13);
   ctx.fillStyle = theme.boardBg;
   ctx.fill();
 
   // Subtle 4x4 quadrant divider (8% opacity token)
   ctx.strokeStyle = BOARD_GRID_TOKENS.quadrantDivider;
-  ctx.lineWidth = 1.25;
+  ctx.lineWidth = 1.0;
   const mid = pad + boardInner / 2;
   ctx.beginPath();
   ctx.moveTo(mid, pad);
@@ -112,18 +107,18 @@ function buildStaticBoardCache(
   ctx.lineTo(pad + boardInner, mid);
   ctx.stroke();
 
-  // Pre-bake all 64 carved recessed sockets once per size/DPR/theme
-  const socketRadius = RADIUS_TOKENS.cell;
-  const bezelCatchColor = theme.cellBorder ?? 'rgba(186, 230, 253, 0.14)';
+  // Pre-bake all 64 clean recessed sockets with tight 1px spacing so blocks pop
+  const socketRadius = Math.min(4, RADIUS_TOKENS.cell);
+  const bezelCatchColor = theme.cellBorder ?? 'rgba(186, 230, 253, 0.09)';
 
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
       const x = pad + c * cellSize;
       const y = pad + r * cellSize;
-      const sx0 = x + 1.5;
-      const sy0 = y + 1.5;
-      const sw = cellSize - 3;
-      const sh = cellSize - 3;
+      const sx0 = x + 1.0;
+      const sy0 = y + 1.0;
+      const sw = cellSize - 2.0;
+      const sh = cellSize - 2.0;
 
       drawRoundedRect(ctx, sx0, sy0, sw, sh, socketRadius);
       ctx.fillStyle = theme.cellEmpty;
@@ -131,11 +126,11 @@ function buildStaticBoardCache(
 
       drawRoundedRect(
         ctx,
-        sx0 + 1.1,
-        sy0 + 1.9,
-        sw - 2.1,
-        sh - 2.9,
-        Math.max(4, socketRadius - 1.5)
+        sx0 + 0.9,
+        sy0 + 1.1,
+        sw - 1.8,
+        sh - 2.0,
+        Math.max(3, socketRadius - 1)
       );
       ctx.fillStyle = theme.cellEmptyInner;
       ctx.fill();
@@ -144,19 +139,19 @@ function buildStaticBoardCache(
       drawRoundedRect(ctx, sx0, sy0, sw, sh, socketRadius);
       ctx.clip();
       ctx.strokeStyle = BOARD_GRID_TOKENS.cellInnerShadow;
-      ctx.lineWidth = 2.1;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(sx0 + 0.8, sy0 + sh - 1.5);
-      ctx.lineTo(sx0 + 0.8, sy0 + 0.8);
-      ctx.lineTo(sx0 + sw - 1.5, sy0 + 0.8);
+      ctx.moveTo(sx0 + 0.7, sy0 + sh - 1.2);
+      ctx.lineTo(sx0 + 0.7, sy0 + 0.7);
+      ctx.lineTo(sx0 + sw - 1.2, sy0 + 0.7);
       ctx.stroke();
 
       ctx.strokeStyle = bezelCatchColor;
-      ctx.lineWidth = 1.05;
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.moveTo(sx0 + sw - 0.7, sy0 + 2.5);
-      ctx.lineTo(sx0 + sw - 0.7, sy0 + sh - 0.7);
-      ctx.lineTo(sx0 + 2.5, sy0 + sh - 0.7);
+      ctx.moveTo(sx0 + sw - 0.6, sy0 + 2.0);
+      ctx.lineTo(sx0 + sw - 0.6, sy0 + sh - 0.6);
+      ctx.lineTo(sx0 + 2.0, sy0 + sh - 0.6);
       ctx.stroke();
       ctx.restore();
     }

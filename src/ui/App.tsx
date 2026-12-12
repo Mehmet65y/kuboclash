@@ -202,8 +202,11 @@ const MainGameApp: React.FC = () => {
   useEffect(() => {
     applyGraphicsQuality(graphicsQuality);
   }, [graphicsQuality]);
-  const prevScreenRef = useRef<Screen>('home');
+  const prevScreenRef = useRef<Screen | null>(null);
   const screenTransitionClass = useMemo(() => {
+    if (prevScreenRef.current === null) {
+      return 'dir-instant';
+    }
     const prevIdx = NAV_TAB_INDEX[prevScreenRef.current];
     const nextIdx = NAV_TAB_INDEX[screen];
     if (prevIdx !== undefined && nextIdx !== undefined && prevIdx !== nextIdx) {

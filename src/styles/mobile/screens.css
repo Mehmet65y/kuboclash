@@ -522,6 +522,13 @@ select,
   animation: kcScreenEnter 220ms cubic-bezier(0.22, 1.18, 0.36, 1) both;
 }
 
+.screen-stage.dir-instant,
+.screen-stage.dir-instant .home-live-card,
+.lb-tab-stage,
+.lb-tab-stage .lb-row-btn {
+  animation: none;
+}
+
 /* Bottom navigation spring icon & active pill feel */
 .nav-item {
   transition: transform 110ms cubic-bezier(0.2, 1.35, 0.35, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);

@@ -361,9 +361,9 @@ export const ANIMATION_TOKENS: Record<AnimationEventKey, AnimationSpec> = {
 };
 
 export const VFX_BUDGET_TOKENS = {
-  maxParticles: 136,
-  particlesPerClearedCell: 5,
-  maxPopupCount: 4,
+  maxParticles: 48,
+  particlesPerClearedCell: 3,
+  maxPopupCount: 2,
   shakeBase: 4.5,
   shakePerCombo: 2.2,
   shakeMax: 15,
