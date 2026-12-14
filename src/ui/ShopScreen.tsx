@@ -14,14 +14,10 @@ import { PieceMini } from '../render/PieceMini';
 import { SKIN_PLACEMENT_SFX, sound } from '../render/audio';
 import { ThemePreviewBoard } from '../render/ThemePreviewBoard';
 import { billing, BillingProviderMode } from '../systems/billing';
-import { ABILITY_CATALOG, formatCountdown, PlayerProfile } from '../systems/economy';
-import { getDailyResetDate } from '../systems/dailyTournament';
+import { ABILITY_CATALOG, PlayerProfile } from '../systems/economy';
 import { DAILY_REWARDED_AD_LIMIT, REWARDED_AD_OFFERS, RewardedAdPlacement } from '../systems/rewardedAds';
 import {
   FIRST_PURCHASE_BONUS,
-  formatTRY,
-  getBundleSavingsPct,
-  getBundleSavingsTRY,
   getDailyFlashDealBundle,
   StoreBundle,
   TL_STORE_BUNDLES,
@@ -53,7 +49,6 @@ import {
   ShopCategoryArt,
   SoundOnIcon,
   SparkleMagicIcon,
-  TimerClockIcon,
   TreasureChestIcon,
   TrophyArt,
 } from './GameIcons';
@@ -217,10 +212,6 @@ function getLocalizedBundleSummary(
   return parts.slice(0, sliceCount).join(' • ') || bundle.highlights[0] || '';
 }
 
-function getDiscountBadgeText(language: AppLanguage, discountPct: number): string {
-  return language === 'tr' ? `-%${discountPct}` : `-${discountPct}%`;
-}
-
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   profile,
   language = 'en',
@@ -244,16 +235,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   const [previewSkin, setPreviewSkin] = useState<BlockSkin | null>(null);
   const [inspectBundle, setInspectBundle] = useState<StoreBundle | null>(null);
   const [watchingAd, setWatchingAd] = useState<RewardedAdPlacement | null>(null);
-  const [flashCountdown, setFlashCountdown] = useState(() =>
-    formatCountdown(getDailyResetDate().getTime() - Date.now())
-  );
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setFlashCountdown(formatCountdown(getDailyResetDate().getTime() - Date.now()));
-    }, 1000);
-    return () => clearInterval(id);
-  }, []);
 
   useEffect(() => {
     const onCloseLocalModal = (e: Event) => {
@@ -465,10 +446,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   (bundle.contents.skins?.length ?? 0) +
                   (bundle.contents.abilities ? 1 : 0) +
                   (bundle.contents.trophies ? 1 : 0);
-                const discountPct = getBundleSavingsPct(bundle);
-                const savingsTry = getBundleSavingsTRY(bundle);
-                const hasDiscountBadge =
-                  discountPct > 0 && !alreadyOwned && (isSpotlight || !bundle.badge?.includes('%'));
 
                 return (
                   <button
@@ -510,33 +487,29 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         </span>
                       ) : isSpotlight ? (
                         <span
-                          className="pack-badge tabular-nums"
+                          className="pack-badge"
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            maxWidth: hasDiscountBadge ? 'calc(100% - 64px)' : 'calc(100% - 14px)',
+                            maxWidth: 'calc(100% - 14px)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          <TimerClockIcon size={11} color="#451a03" />
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {t(language, 'shop_daily_deal')} • {flashCountdown}
-                          </span>
+                          {language === 'tr' ? 'Özel Paket' : 'Special Bundle'}
                         </span>
                       ) : bundle.badge ? (
                         <span
                           className="pack-badge"
                           style={{
-                            maxWidth: hasDiscountBadge ? 'calc(100% - 64px)' : 'calc(100% - 14px)',
+                            maxWidth: 'calc(100% - 14px)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {localizeShopBadge(language, bundle.badge)}
+                          {bundle.badge.includes('%')
+                            ? (language === 'tr' ? 'Avantaj Paketi' : 'Value Bundle')
+                            : localizeShopBadge(language, bundle.badge)}
                         </span>
                       ) : null}
 
@@ -567,29 +540,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         </div>
                       )}
 
-                      {hasDiscountBadge && (
-                        <span
-                          className="pack-discount-badge tabular-nums"
-                          style={{
-                            position: 'absolute',
-                            top: 7,
-                            right: 7,
-                            zIndex: 3,
-                            padding: '3px 7px',
-                            borderRadius: 999,
-                            fontSize: 10,
-                            fontWeight: 800,
-                            lineHeight: 1.15,
-                            background: 'linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)',
-                            border: '1.5px solid #fecaca',
-                            color: '#ffffff',
-                            boxShadow: '0 2px 0 #7f1d1d',
-                          }}
-                        >
-                          {getDiscountBadgeText(language, discountPct)}
-                        </span>
-                      )}
-
                       <span className="pack-preview-hint tabular-nums" style={{ marginLeft: 'auto', flexShrink: 0 }}>
                         <EyePreviewIcon size={12} /> {t(language, 'shop_view_contents', itemCount)}
                       </span>
@@ -611,20 +561,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                           >
                             {getLocalizedBundleName(language, bundle.id, bundle.name)}
                           </div>
-                          {isSpotlight && savingsTry > 0 && !alreadyOwned && (
-                            <span
-                              className="arcade-chip tabular-nums"
-                              style={{
-                                background: 'rgba(22, 163, 74, 0.14)',
-                                borderColor: 'rgba(22, 163, 74, 0.4)',
-                                color: '#15803d',
-                                flexShrink: 0,
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {t(language, 'shop_savings', formatTRY(savingsTry))}
-                            </span>
-                          )}
                         </div>
                         <div
                           className="pack-subtitle"
@@ -657,18 +593,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                               padding: isSpotlight ? '8px 12px' : '8px 8px',
                             }}
                           >
-                            {bundle.originalPriceTRY && (
-                              <span
-                                className="price-strike"
-                                style={{
-                                  fontSize: isSpotlight ? 11 : 10,
-                                  color: '#78350f',
-                                  opacity: 0.82,
-                                }}
-                              >
-                                {formatTRY(bundle.originalPriceTRY)}
-                              </span>
-                            )}
                             <span>{billing.getDisplayPrice(bundle)}</span>
                           </span>
                         )}
@@ -1007,7 +931,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              type="button"
               className="preview-close-btn"
+              style={{ minWidth: 44, minHeight: 44 }}
               onClick={() => setPreviewTheme(null)}
               aria-label={t(language, 'common_close')}
             >
@@ -1115,7 +1041,9 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <button
+              type="button"
               className="preview-close-btn"
+              style={{ minWidth: 44, minHeight: 44 }}
               onClick={() => setPreviewSkin(null)}
               aria-label={t(language, 'common_close')}
             >

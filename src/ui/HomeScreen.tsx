@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { resolveCuratedThemeId } from '../design/tokens';
 import { getLeagueForRating } from '../engine/scoring';
 import { formatCountdown, getWeeklyResetDate, PlayerProfile } from '../systems/economy';
-import { getDailyResetDate } from '../systems/dailyTournament';
-import { formatTRY, getBundleSavingsPct, getDailyFlashDealBundle, StoreBundle } from '../systems/storeBundles';
+import { formatTRY, getDailyFlashDealBundle, StoreBundle } from '../systems/storeBundles';
 import { canFreeSpinWheel } from '../systems/luckyWheel';
 import { getActivePotionBuffs, getTotalPotionCount } from '../systems/potions';
 import { canBreakPiggyBank, syncPiggyBankState } from '../systems/piggyBank';
@@ -77,21 +76,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [countdown, setCountdown] = useState(() =>
     formatCountdown(getWeeklyResetDate().getTime() - Date.now())
   );
-  const [flashCountdown, setFlashCountdown] = useState(() =>
-    formatCountdown(getDailyResetDate().getTime() - Date.now())
-  );
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      const now = Date.now();
-      setCountdown(formatCountdown(getWeeklyResetDate().getTime() - now));
-      setFlashCountdown(formatCountdown(getDailyResetDate().getTime() - now));
+      setCountdown(formatCountdown(getWeeklyResetDate().getTime() - Date.now()));
     }, 1000);
     return () => clearInterval(id);
   }, []);
 
   const flashDeal = getDailyFlashDealBundle(profile.purchasedBundles);
-  const flashSavingsPct = getBundleSavingsPct(flashDeal);
   const piggy = syncPiggyBankState(profile.piggyBank);
   const piggyReady = canBreakPiggyBank(piggy);
   const freeSpinReady = canFreeSpinWheel(profile.luckyWheel);
@@ -324,11 +317,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 className="home-rail-tile deal"
                 onClick={() => onOpenFlashDeal(flashDeal)}
-                aria-label={`${t(language, 'shop_daily_deal')}: ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${formatTRY(flashDeal.priceTRY)} • ${flashCountdown}`}
-                title={`${t(language, 'shop_daily_deal')} • ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${flashCountdown}`}
+                aria-label={`${language === 'tr' ? 'Özel Paket' : 'Special Bundle'}: ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${formatTRY(flashDeal.priceTRY)}`}
+                title={`${language === 'tr' ? 'Özel Paket' : 'Special Bundle'} • ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)}`}
               >
-                <span className="home-rail-pill deal tabular-nums">
-                  {flashSavingsPct > 0 ? `-%${flashSavingsPct}` : flashCountdown}
+                <span className="home-rail-pill deal">
+                  {language === 'tr' ? 'Özel' : 'Special'}
                 </span>
                 <ShopBagGameIcon size={22} color="#38BDF8" />
                 <span className="home-rail-tag tabular-nums">{formatTRY(flashDeal.priceTRY)}</span>

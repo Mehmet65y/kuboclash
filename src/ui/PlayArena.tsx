@@ -483,6 +483,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               leagueBadge: getLeagueForRating(live.opponentRating).badge,
               equippedCrown: live.opponentCrown,
               moveIntervalMs: 0,
+              isBot: false,
             }
           : rematchOpp ??
             matchOpponentForRating(vsRatingRef.current, {
@@ -581,6 +582,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           leagueBadge: getLeagueForRating(ev.opponent.vsRating).badge,
           equippedCrown: ev.opponent.equippedCrown,
           moveIntervalMs: 0,
+          isBot: false,
         });
         const initialGrid = createEmptyGrid();
         const playerRng = createRng(ev.seed);
@@ -1965,6 +1967,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           {(() => {
             const selfLeague = getLeagueForRating(profile.vsRating);
             const oppLeague = getLeagueForRating(vsOpponent.rating);
+            const isBotOpponent = Boolean(vsOpponent.isBot || !isLiveHumanMatch);
             const oppInDanger = oppScore >= vsTargetScore * 0.8 && !oppStuck;
             return (
               <div className="vs-bars">
@@ -2030,6 +2033,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                     </div>
                   )}
                   <div className="vs-player-rank-row is-right">
+                    {isBotOpponent && (
+                      <span
+                        className="rank-tag-pill"
+                        style={{
+                          background: 'rgba(245, 158, 11, 0.22)',
+                          border: '1px solid rgba(251, 191, 36, 0.7)',
+                          color: '#fde68a',
+                          fontSize: 9.5,
+                          fontWeight: 900,
+                          padding: '1px 5px',
+                          letterSpacing: '0.04em',
+                        }}
+                        title="Bot Rakip"
+                      >
+                        BOT
+                      </span>
+                    )}
                     <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
                     <LeagueShieldArt size={15} color={oppLeague.color} tierId={oppLeague.id} />
                   </div>
@@ -2447,6 +2467,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         const selfLeague = getLeagueForRating(profile.vsRating);
         const oppLeague = getLeagueForRating(vsOpponent.rating);
         const oppKnown = isLiveHumanMatch || vsBotRoomRef.current || !multiplayer.connected;
+        const isBotOpponent = Boolean(vsOpponent.isBot || !isLiveHumanMatch);
         return (
           <div className="modal-backdrop">
             <div className="modal-card modal-enter vault-modal">
@@ -2507,11 +2528,30 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 </div>
 
                 <div className={`vs-faceoff-card ${oppKnown ? 'enemy' : 'searching'}`}>
-                  <div className="score-label" style={{ color: oppKnown ? '#fed7aa' : '#7dd3fc' }}>RAKİP</div>
+                  <div className="score-label" style={{ color: oppKnown ? '#fed7aa' : '#7dd3fc' }}>
+                    {oppKnown && isBotOpponent ? 'BOT RAKİP' : 'RAKİP'}
+                  </div>
                   {oppKnown ? (
                     <>
                       <LeagueShieldArt size={34} color={oppLeague.color} tierId={oppLeague.id} />
-                      <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                        {isBotOpponent && (
+                          <span
+                            className="rank-tag-pill"
+                            style={{
+                              background: 'rgba(245, 158, 11, 0.22)',
+                              border: '1px solid rgba(251, 191, 36, 0.7)',
+                              color: '#fde68a',
+                              fontSize: 10,
+                              fontWeight: 900,
+                              padding: '2px 6px',
+                            }}
+                          >
+                            BOT
+                          </span>
+                        )}
+                      </div>
                       <div className="font-display" style={{ fontSize: 14.5, fontWeight: 700, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {vsOpponent.name}
                       </div>
@@ -2569,6 +2609,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       {mode === 'vs' && vsStage === 'finished' && vsResult && vsOpponent && (() => {
         const selfLeague = getLeagueForRating(profile.vsRating);
         const oppLeague = getLeagueForRating(vsOpponent.rating);
+        const isBotOpponent = Boolean(vsOpponent.isBot || !isLiveHumanMatch);
         return (
           <div className="modal-backdrop">
             <div className="modal-card modal-enter vault-modal">
@@ -2629,9 +2670,32 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   style={!vsResult.won && !vsResult.draw ? { borderColor: '#fde047', boxShadow: '0 5px 0 #b45309' } : undefined}
                 >
                   <div className="score-label" style={{ color: '#fed7aa' }}>
-                    {!vsResult.won && !vsResult.draw ? 'KAZANAN • RAKİP' : 'RAKİP'}
+                    {!vsResult.won && !vsResult.draw
+                      ? isBotOpponent
+                        ? 'KAZANAN • BOT RAKİP'
+                        : 'KAZANAN • RAKİP'
+                      : isBotOpponent
+                        ? 'BOT RAKİP'
+                        : 'RAKİP'}
                   </div>
-                  <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <RankTagPill league={oppLeague} crownId={vsOpponent.equippedCrown} compact />
+                    {isBotOpponent && (
+                      <span
+                        className="rank-tag-pill"
+                        style={{
+                          background: 'rgba(245, 158, 11, 0.22)',
+                          border: '1px solid rgba(251, 191, 36, 0.7)',
+                          color: '#fde68a',
+                          fontSize: 10,
+                          fontWeight: 900,
+                          padding: '2px 6px',
+                        }}
+                      >
+                        BOT
+                      </span>
+                    )}
+                  </div>
                   <div className="font-display vs-faceoff-name" style={{ fontSize: 13.5, fontWeight: 700 }}>
                     {vsOpponent.name}
                   </div>

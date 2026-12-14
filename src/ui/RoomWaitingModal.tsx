@@ -62,6 +62,8 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
   const hasGuest = Boolean(guest);
   const guestLeague = guest ? getLeagueForRating(guest.vsRating) : null;
   const hostLeague = getLeagueForRating(room.hostRating);
+  const isGuestBot = Boolean((guest as (LiveOpponentInfo & { isBot?: boolean }) | null)?.isBot || (guest && !liveConnected));
+  const isHostBot = Boolean((room as VsOpenRoom & { isBot?: boolean }).isBot || !liveConnected);
 
   const onlineSet = new Set(onlinePlayerIds.map((id) => id.toUpperCase()));
   const inMatchSet = new Set(inMatchPlayerIds.map((id) => id.toUpperCase()));
@@ -138,6 +140,22 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
                     <div style={{ textAlign: 'left', minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                         <span className="room-player-name">{guest.username}</span>
+                        {isGuestBot && (
+                          <span
+                            className="rank-tag-pill"
+                            style={{
+                              background: 'rgba(245, 158, 11, 0.22)',
+                              border: '1px solid rgba(251, 191, 36, 0.7)',
+                              color: '#fde68a',
+                              fontSize: 9.5,
+                              fontWeight: 900,
+                              padding: '1px 5px',
+                            }}
+                            title="Bot Rakip"
+                          >
+                            BOT
+                          </span>
+                        )}
                         <RankTagPill league={guestLeague} crownId={guest.equippedCrown} compact />
                       </div>
                       <div className="room-player-sub tabular-nums">{guestLeague.name} • {guest.vsRating} MMR</div>
@@ -180,6 +198,22 @@ export const RoomWaitingModal: React.FC<RoomWaitingModalProps> = ({
               <div style={{ textAlign: 'left' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                   <span className="room-player-name">{room.hostName}</span>
+                  {isHostBot && (
+                    <span
+                      className="rank-tag-pill"
+                      style={{
+                        background: 'rgba(245, 158, 11, 0.22)',
+                        border: '1px solid rgba(251, 191, 36, 0.7)',
+                        color: '#fde68a',
+                        fontSize: 9.5,
+                        fontWeight: 900,
+                        padding: '1px 5px',
+                      }}
+                      title="Bot Rakip"
+                    >
+                      BOT
+                    </span>
+                  )}
                   <RankTagPill league={hostLeague} compact />
                 </div>
                 <div className="room-player-sub tabular-nums">Oda Kurucusu • {room.hostRating} MMR</div>

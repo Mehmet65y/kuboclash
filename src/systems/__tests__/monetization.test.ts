@@ -2,12 +2,34 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Capacitor } from '@capacitor/core';
+import { RewardAdPluginEvents } from '@capacitor-community/admob';
+
+const admobMock = vi.hoisted(() => ({
+  initialize: vi.fn().mockResolvedValue(undefined),
+  requestConsentInfo: vi.fn().mockResolvedValue({ isConsentFormAvailable: false, status: 'NOT_REQUIRED' }),
+  showConsentForm: vi.fn().mockResolvedValue(undefined),
+  prepareRewardVideoAd: vi.fn().mockResolvedValue({ adUnitId: 'ca-app-pub-3940256099942544/5224354917' }),
+  showRewardVideoAd: vi.fn(),
+  addListener: vi.fn(),
+  showPrivacyOptionsForm: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('@capacitor-community/admob', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capacitor-community/admob')>();
+  return {
+    ...actual,
+    AdMob: admobMock,
+  };
+});
 import { BillingService, finishNativePurchase, loadStoredReceipts } from '../billing';
 import {
   claimRewardedAd,
   DAILY_REWARDED_AD_LIMIT,
   getRemainingRewardedAds,
   getTurkeyDateKey,
+  PROD_ADMOB_REWARDED_UNIT_ID,
+  resolveAdMobRewardedConfig,
+  TEST_ADMOB_REWARDED_UNIT_ID,
 } from '../rewardedAds';
 import { THEME_VFX_PROFILES } from '../../design/tokens';
 import { SKIN_PLACEMENT_SFX } from '../../render/audio';
@@ -373,5 +395,90 @@ describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
       playerId: 'native_player',
       restoreCheck: true,
     });
+  });
+
+  it('separates dev test AdMob unit ID from production AdMob unit ID and isTesting flag', () => {
+    const devConfig = resolveAdMobRewardedConfig({
+      DEV: true,
+      PROD: false,
+      VITE_ADMOB_REWARDED_ID: 'ca-app-pub-9999999999999999/1111111111',
+    });
+    expect(devConfig).toEqual({
+      adId: TEST_ADMOB_REWARDED_UNIT_ID,
+      isTesting: true,
+    });
+    expect(devConfig.adId).toBe('ca-app-pub-3940256099942544/5224354917');
+
+    const prodFallback = resolveAdMobRewardedConfig({
+      DEV: false,
+      PROD: true,
+    });
+    expect(prodFallback).toEqual({
+      adId: PROD_ADMOB_REWARDED_UNIT_ID,
+      isTesting: false,
+    });
+    expect(prodFallback.adId).toBe('ca-app-pub-4891546606059045/7236670103');
+
+    const prodOverride = resolveAdMobRewardedConfig({
+      DEV: false,
+      PROD: true,
+      VITE_ADMOB_REWARDED_ID: 'ca-app-pub-1234567890123456/9876543210',
+    });
+    expect(prodOverride).toEqual({
+      adId: 'ca-app-pub-1234567890123456/9876543210',
+      isTesting: false,
+    });
+  });
+
+  it('gates rewarded ad grants strictly on AdMob reward completion and denies dismiss/fail', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    Object.defineProperty(globalThis, 'window', {
+      value: {},
+      configurable: true,
+    });
+
+    admobMock.initialize.mockResolvedValue(undefined);
+    admobMock.requestConsentInfo.mockResolvedValue({
+      isConsentFormAvailable: false,
+      status: 'NOT_REQUIRED',
+    });
+    admobMock.prepareRewardVideoAd.mockResolvedValue({ adUnitId: TEST_ADMOB_REWARDED_UNIT_ID });
+
+    let rewardCallback: (() => void) | null = null;
+    admobMock.addListener.mockImplementation((eventName: string, cb: () => void) => {
+      if (eventName === RewardAdPluginEvents.Rewarded) {
+        rewardCallback = cb;
+      }
+      return Promise.resolve({ remove: vi.fn().mockResolvedValue(undefined) });
+    });
+
+    const day = new Date('2026-12-03T12:00:00Z');
+
+    // 1) User dismisses ad early without earning reward
+    admobMock.showRewardVideoAd.mockResolvedValueOnce({ type: '', amount: 0 });
+    const dismissed = await claimRewardedAd('daily_trophies', day);
+    expect(dismissed.granted).toBe(false);
+    expect(dismissed.mode).toBe('admob');
+    expect(dismissed.trophiesAwarded).toBe(0);
+    expect(getRemainingRewardedAds(day)).toBe(DAILY_REWARDED_AD_LIMIT);
+
+    // 2) Ad fails to show / rejects
+    admobMock.showRewardVideoAd.mockRejectedValueOnce(new Error('ad_closed_early'));
+    const failed = await claimRewardedAd('daily_trophies', day);
+    expect(failed.granted).toBe(false);
+    expect(failed.mode).toBe('admob');
+    expect(failed.trophiesAwarded).toBe(0);
+    expect(getRemainingRewardedAds(day)).toBe(DAILY_REWARDED_AD_LIMIT);
+
+    // 3) AdMob fires Rewarded event confirming completion
+    admobMock.showRewardVideoAd.mockImplementationOnce(async () => {
+      rewardCallback?.();
+      return { type: 'reward', amount: 1 };
+    });
+    const completed = await claimRewardedAd('daily_trophies', day);
+    expect(completed.granted).toBe(true);
+    expect(completed.mode).toBe('admob');
+    expect(completed.trophiesAwarded).toBe(10);
+    expect(getRemainingRewardedAds(day)).toBe(DAILY_REWARDED_AD_LIMIT - 1);
   });
 });

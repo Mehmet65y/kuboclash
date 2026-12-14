@@ -8,9 +8,6 @@ export { SAMPLE_PIECES };
 import { billing } from '../systems/billing';
 import { PlayerProfile } from '../systems/economy';
 import {
-  formatTRY,
-  getBundleSavingsPct,
-  getBundleSavingsTRY,
   StoreBundle,
 } from '../systems/storeBundles';
 import { BlockSkin, getBlockSkinById, getThemeById } from '../systems/themes';
@@ -59,14 +56,20 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
             </div>
             <div style={{ minWidth: 0 }}>
               <div className="vault-eyebrow">
-                {bundle.badge || 'PAKET İÇERİĞİ'}
+                {bundle.badge && !bundle.badge.includes('%') ? bundle.badge : 'ÖZEL PAKET'}
               </div>
               <h2 className="font-display vault-title" style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>
                 {bundle.name}
               </h2>
             </div>
           </div>
-          <button className="modal-inline-close" onClick={onClose} aria-label="Kapat">
+          <button
+            type="button"
+            className="modal-inline-close"
+            style={{ minWidth: 44, minHeight: 44 }}
+            onClick={onClose}
+            aria-label="Kapat"
+          >
             <CloseCrossIcon size={18} />
           </button>
         </div>
@@ -229,20 +232,18 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
             </button>
           ) : (
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {getBundleSavingsTRY(bundle) > 0 && (
-                <div
-                  className="tabular-nums"
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 800,
-                    color: '#86efac',
-                    textAlign: 'center',
-                  }}
-                >
-                  {formatTRY(getBundleSavingsTRY(bundle))} Tasarruf (-%{getBundleSavingsPct(bundle)}) • Anında Teslimat
-                </div>
-              )}
+              <div
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: '#cbd5e1',
+                  textAlign: 'center',
+                }}
+              >
+                {bundle.oneTimeOnly ? 'Tek Seferlik Özel Paket • Anında Teslimat' : 'Avantaj Paketi • Anında Teslimat'}
+              </div>
               <button
+                type="button"
                 className="btn-game btn-green tabular-nums"
                 style={{ width: '100%', minHeight: 48 }}
                 disabled={billingBusy}
@@ -254,6 +255,15 @@ export const BundleInspectorModal: React.FC<BundleInspectorModalProps> = ({
               >
                 <ShopBagGameIcon size={18} />
                 {billingBusy ? 'İşleniyor...' : `Satın Al • ${billing.getDisplayPrice(bundle)}`}
+              </button>
+              <button
+                type="button"
+                className="btn-game btn-slate"
+                style={{ width: '100%', minHeight: 44 }}
+                disabled={billingBusy}
+                onClick={onClose}
+              >
+                Kapat
               </button>
             </div>
           )}

@@ -86,6 +86,10 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
   const freeReady = canFreeSpinWheel(profile.luckyWheel);
   const totalPotions = getTotalPotionCount(profile);
   const dropRates = useMemo(() => getWheelDropRates(), []);
+  const totalWeight = useMemo(
+    () => WHEEL_WEDGES.reduce((sum, w) => sum + w.weight, 0),
+    []
+  );
 
   const clearTickTimers = () => {
     for (const id of tickTimersRef.current) {
@@ -291,8 +295,8 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
           </div>
         </div>
 
-        {/* Drop Rates / Loot Table */}
-        <div style={{ width: '100%', marginTop: 4 }}>
+        {/* Drop Rates / Odds Disclosure (visible before spinning or paying) */}
+        <div style={{ width: '100%', marginTop: 4 }} aria-label="Ödül Oranları">
           <div
             style={{
               display: 'flex',
@@ -311,14 +315,15 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
                 letterSpacing: '0.02em',
               }}
             >
-              Çarktan Neler Çıkabilir?
+              Ödül Oranları
             </h3>
-            <span style={{ fontSize: 11, color: '#93c5fd', fontWeight: 700 }}>
-              {dropRates.length} Ödül
+            <span className="tabular-nums" style={{ fontSize: 11, color: '#93c5fd', fontWeight: 700 }}>
+              {dropRates.length} Ödül • Toplam %100
             </span>
           </div>
           <div className="wheel-loot-grid">
-            {dropRates.map(({ wedge, percentage }) => {
+            {dropRates.map(({ wedge }) => {
+              const exactPct = totalWeight > 0 ? ((wedge.weight / totalWeight) * 100).toFixed(1) : '0.0';
               const rarityClass =
                 wedge.rarity && wedge.rarity !== 'common' ? wedge.rarity : '';
               return (
@@ -352,7 +357,7 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
                             : '#bae6fd',
                     }}
                   >
-                    %{percentage}
+                    %{exactPct}
                   </span>
                 </div>
               );

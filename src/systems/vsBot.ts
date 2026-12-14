@@ -12,6 +12,7 @@ export interface VsOpponentProfile {
   leagueBadge: string;
   equippedCrown?: string;
   moveIntervalMs: number;
+  isBot?: boolean;
 }
 
 const OPPONENT_NAMES = [
@@ -58,6 +59,7 @@ export function matchOpponentForRating(
     leagueBadge: league.badge,
     equippedCrown,
     moveIntervalMs,
+    isBot: true,
   };
 }
 

@@ -37,18 +37,50 @@ const STORAGE_KEY = 'kuboclash_rewarded_ads_v1';
 const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 export const DAILY_REWARDED_AD_LIMIT = 3;
 
-/** Official Google AdMob Android Rewarded Test Unit ID (override via VITE_ADMOB_REWARDED_ID for production) */
-export const DEFAULT_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
+/** Official Google AdMob Android Rewarded Test Unit ID (used in DEV builds) */
+export const TEST_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-3940256099942544/5224354917';
+/** Production AdMob Android Rewarded Unit ID fallback when VITE_ADMOB_REWARDED_ID is not set */
+export const PROD_ADMOB_REWARDED_UNIT_ID = 'ca-app-pub-4891546606059045/7236670103';
+/** @deprecated Use TEST_ADMOB_REWARDED_UNIT_ID or resolveAdMobRewardedConfig() */
+export const DEFAULT_ADMOB_REWARDED_UNIT_ID = TEST_ADMOB_REWARDED_UNIT_ID;
+
+export interface AdMobRewardedRuntimeConfig {
+  adId: string;
+  isTesting: boolean;
+}
+
+export interface AdMobEnvInput {
+  DEV?: boolean;
+  PROD?: boolean;
+  VITE_ADMOB_REWARDED_ID?: string;
+}
 
 let adMobInitPromise: Promise<void> | null = null;
 let rewardAdPreloaded = false;
 let rewardAdPreloadPromise: Promise<boolean> | null = null;
 
-function getConfiguredRewardedAdUnitId(): string {
-  return (
-    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_ADMOB_REWARDED_ID ||
-    DEFAULT_ADMOB_REWARDED_UNIT_ID
-  );
+/**
+ * Resolves the AdMob rewarded unit ID and testing flag strictly by build environment:
+ * - `DEV === true` (or non-PROD): Google official test unit ID with `isTesting: true`
+ * - `PROD === true`: `VITE_ADMOB_REWARDED_ID` or production unit ID with `isTesting: false`
+ */
+export function resolveAdMobRewardedConfig(
+  envOverride?: AdMobEnvInput
+): AdMobRewardedRuntimeConfig {
+  const metaEnv = (import.meta as unknown as { env?: AdMobEnvInput }).env;
+  const env = envOverride ?? metaEnv ?? {};
+  const isDev = Boolean(env.DEV) || !env.PROD;
+  if (isDev) {
+    return {
+      adId: TEST_ADMOB_REWARDED_UNIT_ID,
+      isTesting: true,
+    };
+  }
+  const prodId = env.VITE_ADMOB_REWARDED_ID?.trim() || PROD_ADMOB_REWARDED_UNIT_ID;
+  return {
+    adId: prodId,
+    isTesting: false,
+  };
 }
 
 /**
@@ -60,8 +92,7 @@ export async function initializeAdMobAndConsent(): Promise<void> {
   if (adMobInitPromise) return adMobInitPromise;
 
   adMobInitPromise = (async () => {
-    const adId = getConfiguredRewardedAdUnitId();
-    const isTesting = adId === DEFAULT_ADMOB_REWARDED_UNIT_ID;
+    const { isTesting } = resolveAdMobRewardedConfig();
 
     try {
       await AdMob.initialize({
@@ -97,10 +128,10 @@ export async function preloadRewardedAd(): Promise<boolean> {
 
   rewardAdPreloadPromise = (async () => {
     try {
-      const adId = getConfiguredRewardedAdUnitId();
+      const { adId, isTesting } = resolveAdMobRewardedConfig();
       await AdMob.prepareRewardVideoAd({
         adId,
-        isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
+        isTesting,
       });
       rewardAdPreloaded = true;
       return true;
@@ -224,7 +255,7 @@ export async function claimRewardedAd(
     let rewardHandle: { remove: () => Promise<void> } | null = null;
     try {
       await initializeAdMobAndConsent();
-      const adId = getConfiguredRewardedAdUnitId();
+      const { adId, isTesting } = resolveAdMobRewardedConfig();
       let earnedReward = false;
       rewardHandle = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
         earnedReward = true;
@@ -232,13 +263,14 @@ export async function claimRewardedAd(
       if (!rewardAdPreloaded) {
         await AdMob.prepareRewardVideoAd({
           adId,
-          isTesting: adId === DEFAULT_ADMOB_REWARDED_UNIT_ID,
+          isTesting,
         });
       }
       rewardAdPreloaded = false;
       const rewardItem = await AdMob.showRewardVideoAd();
       void preloadRewardedAd();
-      if (!earnedReward && (!rewardItem || rewardItem.amount <= 0)) {
+      const rewardConfirmed = earnedReward || (Boolean(rewardItem) && Number(rewardItem.amount) > 0);
+      if (!rewardConfirmed) {
         return {
           granted: false,
           mode: 'admob',
