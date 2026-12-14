@@ -151,6 +151,11 @@ export const de: TranslationDict = {
   reward_trophies_one: '+{0} Pokal',
   reward_trophies_other: '+{0} Pokale',
   reward_points_gained: 'Du hast {0} Punkte erzielt!',
+
+  ftue_step1_drag: 'Ziehe einen Block aufs Feld',
+  ftue_step2_clear: 'Reihe oder Spalte füllen zum Abräumen!',
+  ftue_skip: 'Überspringen',
+  ftue_done: 'Alles klar',
 };
 
 export const fr: TranslationDict = {
@@ -304,6 +309,11 @@ export const fr: TranslationDict = {
   reward_trophies_one: '+{0} Trophée',
   reward_trophies_other: '+{0} Trophées',
   reward_points_gained: 'Vous avez gagné {0} points !',
+
+  ftue_step1_drag: 'Glissez un bloc sur la grille',
+  ftue_step2_clear: 'Complétez une ligne ou colonne !',
+  ftue_skip: 'Passer',
+  ftue_done: 'Compris',
 };
 
 export const es: TranslationDict = {
@@ -457,6 +467,11 @@ export const es: TranslationDict = {
   reward_trophies_one: '+{0} Trofeo',
   reward_trophies_other: '+{0} Trofeos',
   reward_points_gained: '¡Has ganado {0} puntos!',
+
+  ftue_step1_drag: 'Arrastra un bloque al tablero',
+  ftue_step2_clear: '¡Completa una fila o columna!',
+  ftue_skip: 'Saltar',
+  ftue_done: 'Entendido',
 };
 
 export const pt: TranslationDict = {
@@ -610,4 +625,9 @@ export const pt: TranslationDict = {
   reward_trophies_one: '+{0} Troféu',
   reward_trophies_other: '+{0} Troféus',
   reward_points_gained: 'Você ganhou {0} pontos!',
+
+  ftue_step1_drag: 'Arraste um bloco para o tabuleiro',
+  ftue_step2_clear: 'Complete uma linha ou coluna!',
+  ftue_skip: 'Pular',
+  ftue_done: 'Entendi',
 };

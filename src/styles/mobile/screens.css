@@ -145,7 +145,12 @@ body:has(.modal-backdrop),
   }
 
   .home-side-rail {
-    gap: 8px;
+    gap: 12px;
+  }
+
+  .home-rail-tag {
+    font-size: 10.5px;
+    line-height: 1.12;
   }
 
   .home-live-card-text strong {
@@ -359,7 +364,7 @@ select,
   z-index: 0;
 }
 
-.theme-pack-art > :not(.theme-pack-img):not(.pack-badge):not(.pack-preview-hint):not(.shop-locked-chain-overlay):not(.bundle-artwork-safe-stage) {
+.theme-pack-art > :not(.theme-pack-img):not(.pack-badge):not(.pack-discount-badge):not(.pack-preview-hint):not(.shop-locked-chain-overlay):not(.bundle-artwork-safe-stage) {
   position: relative;
   z-index: 2;
 }
@@ -487,7 +492,9 @@ select,
 }
 
 .arena-showcase-title {
-  font-size: clamp(16px, 4.4vw, 20px);
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(14px, 3.8vw, 18px);
   font-weight: 700;
 }
 
@@ -545,6 +552,13 @@ select,
 .pack-title {
   font-size: 15px;
   font-weight: 700;
+}
+
+.pack-subtitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .lb-name {
@@ -756,7 +770,8 @@ select,
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  min-height: 62px;
+  padding: 7px 9px;
   border-radius: 18px;
   background: linear-gradient(180deg, #1e3a8a 0%, #111e42 100%);
   border: 2px solid rgba(96, 165, 250, 0.5);
@@ -1308,12 +1323,13 @@ select,
 @media (max-width: 375px), (max-height: 680px) {
   .vs-lobby-body,
   .vs-tab-stage {
-    gap: 7px;
+    gap: 6px;
   }
 
   .vs-tier-3d {
-    min-height: 92px;
-    padding: 7px 8px;
+    min-height: 84px;
+    padding: 6px 8px;
+    gap: 3px;
   }
 
   .vs-tier-score {
@@ -1327,6 +1343,35 @@ select,
   .vs-payout-badge {
     font-size: 12px;
     padding: 4px 8px;
+  }
+}
+
+@media (max-height: 680px) {
+  .vs-lobby-body {
+    padding-top: 6px;
+  }
+
+  .vs-hero-header {
+    min-height: 50px;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .vs-payout-row {
+    gap: 6px;
+  }
+
+  .vs-payout-summary {
+    padding: 4px 8px !important;
+  }
+
+  .vs-cta-stack {
+    gap: 5px !important;
+  }
+
+  .vs-cta-btn {
+    min-height: 46px;
+    padding: 10px 14px;
   }
 }
 

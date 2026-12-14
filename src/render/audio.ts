@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { haptics } from '../systems/haptics';
 import { BlockSkinStyle } from '../systems/themes';
 
 export type MusicMode = 'off' | 'calm' | 'versus';
@@ -342,7 +343,16 @@ class SoundEngine {
       }
     });
 
-    if (Capacitor.isNativePlatform()) {
+    let isNative = false;
+    try {
+      isNative =
+        typeof Capacitor !== 'undefined' &&
+        typeof Capacitor.isNativePlatform === 'function' &&
+        Capacitor.isNativePlatform();
+    } catch {
+      isNative = false;
+    }
+    if (isNative) {
       void import('@capacitor/app')
         .then(({ App }) => {
           void App.addListener('appStateChange', ({ isActive }) => {
@@ -462,7 +472,11 @@ class SoundEngine {
     this.sfxVolume = clamped;
     saveVolume('kuboclash_sfx_vol_v1', clamped);
     if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setValueAtTime(clamped, this.ctx.currentTime);
+      try {
+        this.sfxGain.gain.setValueAtTime(clamped, this.ctx.currentTime);
+      } catch {
+        // Ignore Web Audio errors in restricted/mocked environments
+      }
     }
   }
 
@@ -471,23 +485,31 @@ class SoundEngine {
     this.musicVolume = clamped;
     saveVolume('kuboclash_music_vol_v1', clamped);
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.musicGain.gain.setValueAtTime(clamped, this.ctx.currentTime);
+      try {
+        this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.musicGain.gain.setValueAtTime(this.musicEnabled ? clamped : 0, this.ctx.currentTime);
+      } catch {
+        // Ignore Web Audio errors in restricted/mocked environments
+      }
     }
   }
 
   private duckMusic(durationSec = 0.24) {
-    if (!this.ctx || !this.musicGain || !this.musicEnabled || this.musicVolume <= 0) return;
-    const now = this.ctx.currentTime;
-    const baseGain = this.musicVolume;
-    const duckGain = Math.max(0.0001, baseGain * 0.708); // -3 dB
-    const clampedDuration = Math.max(0.18, Math.min(0.3, durationSec));
-    const gainParam = this.musicGain.gain;
-    gainParam.cancelScheduledValues(now);
-    gainParam.setValueAtTime(Math.max(0.0001, gainParam.value), now);
-    gainParam.linearRampToValueAtTime(duckGain, now + 0.015);
-    gainParam.setValueAtTime(duckGain, now + clampedDuration * 0.45);
-    gainParam.linearRampToValueAtTime(baseGain, now + clampedDuration);
+    if (!this.enabled || !this.ctx || !this.musicGain || !this.musicEnabled || this.musicVolume <= 0) return;
+    try {
+      const now = this.ctx.currentTime;
+      const baseGain = this.musicVolume;
+      const duckGain = Math.max(0.0001, baseGain * 0.708); // -3 dB
+      const clampedDuration = Math.max(0.18, Math.min(0.3, durationSec));
+      const gainParam = this.musicGain.gain;
+      gainParam.cancelScheduledValues(now);
+      gainParam.setValueAtTime(Math.max(0.0001, gainParam.value), now);
+      gainParam.linearRampToValueAtTime(duckGain, now + 0.015);
+      gainParam.setValueAtTime(duckGain, now + clampedDuration * 0.45);
+      gainParam.linearRampToValueAtTime(baseGain, now + clampedDuration);
+    } catch {
+      // Ignore Web Audio errors in restricted/mocked environments
+    }
   }
 
   private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -535,6 +557,7 @@ class SoundEngine {
     gainPeak: number,
     delay = 0
   ) {
+    if (this.sfxVolume <= 0) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const releaseVoice = this.acquireSfxVoice(delay + duration);
@@ -572,14 +595,26 @@ class SoundEngine {
 
   public setMusicMode(mode: MusicMode) {
     if (this.musicFilter && this.ctx && (mode === 'calm' || mode === 'versus')) {
-      const targetHz = mode === 'versus' ? 2200 : 1500;
-      this.musicFilter.frequency.setTargetAtTime(targetHz, this.ctx.currentTime, 0.08);
+      try {
+        const targetHz = mode === 'versus' ? 2200 : 1500;
+        this.musicFilter.frequency.setTargetAtTime(targetHz, this.ctx.currentTime, 0.08);
+      } catch {
+        // Ignore Web Audio errors in restricted/mocked environments
+      }
     }
     if (this.musicMode === mode && (mode === 'off' || this.musicTimer !== null)) return;
     this.musicMode = mode;
-    if (this.musicTimer !== null) {
+    if (this.musicTimer !== null && typeof window !== 'undefined') {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
+    }
+    if (mode === 'off' && this.musicGain && this.ctx) {
+      try {
+        this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.musicGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      } catch {
+        // Ignore Web Audio errors in restricted/mocked environments
+      }
     }
     if (mode === 'off' || !this.musicEnabled || this.isBackgrounded || typeof window === 'undefined') return;
 
@@ -593,14 +628,32 @@ class SoundEngine {
   public setMusicEnabled(enabled: boolean) {
     this.musicEnabled = enabled;
     if (!enabled) {
-      if (this.musicTimer !== null) {
+      if (this.musicTimer !== null && typeof window !== 'undefined') {
         window.clearInterval(this.musicTimer);
         this.musicTimer = null;
       }
-    } else if (this.musicMode !== 'off') {
-      const mode = this.musicMode;
-      this.musicMode = 'off';
-      this.setMusicMode(mode);
+      if (this.musicGain && this.ctx) {
+        try {
+          this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+          this.musicGain.gain.setValueAtTime(0, this.ctx.currentTime);
+        } catch {
+          // Ignore Web Audio errors in restricted/mocked environments
+        }
+      }
+    } else {
+      if (this.musicGain && this.ctx) {
+        try {
+          this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+          this.musicGain.gain.setValueAtTime(this.musicVolume, this.ctx.currentTime);
+        } catch {
+          // Ignore Web Audio errors in restricted/mocked environments
+        }
+      }
+      if (this.musicMode !== 'off') {
+        const mode = this.musicMode;
+        this.musicMode = 'off';
+        this.setMusicMode(mode);
+      }
     }
   }
 
@@ -904,6 +957,7 @@ class SoundEngine {
     endFreq?: number,
     lowpassHz?: number
   ) {
+    if (this.sfxVolume <= 0) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const releaseVoice = this.acquireSfxVoice(delay + duration);
@@ -992,6 +1046,7 @@ class SoundEngine {
   }
 
   public playLineWave(linesCleared = 1, combo = 1) {
+    if (this.sfxVolume <= 0) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -1030,6 +1085,7 @@ class SoundEngine {
   }
 
   public playClear(linesCleared: number, combo: number) {
+    if (!this.enabled || this.sfxVolume <= 0) return;
     const safeCombo = Math.max(1, combo);
     const safeLines = Math.max(1, linesCleared);
 
@@ -1219,7 +1275,8 @@ class SoundEngine {
   }
 
   public vibrate(pattern: number | number[]) {
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    if (!haptics.enabled) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate(pattern);
       } catch {

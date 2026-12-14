@@ -40,7 +40,17 @@ class HapticsManager {
   }
 
   private getNativeHaptics() {
-    if (!Capacitor.isNativePlatform()) return Promise.resolve(null);
+    try {
+      if (
+        typeof Capacitor === 'undefined' ||
+        typeof Capacitor.isNativePlatform !== 'function' ||
+        !Capacitor.isNativePlatform()
+      ) {
+        return Promise.resolve(null);
+      }
+    } catch {
+      return Promise.resolve(null);
+    }
     if (!this.nativeModulePromise) {
       this.nativeModulePromise = import('@capacitor/haptics').catch(() => null);
     }
@@ -58,6 +68,7 @@ class HapticsManager {
   public async light() {
     if (!this.canFireImpact(45)) return;
     const mod = await this.getNativeHaptics();
+    if (!this.enabled) return;
     if (mod) {
       await mod.Haptics.impact({ style: mod.ImpactStyle.Light }).catch(() => {});
       return;
@@ -68,6 +79,7 @@ class HapticsManager {
   public async medium() {
     if (!this.canFireImpact(45)) return;
     const mod = await this.getNativeHaptics();
+    if (!this.enabled) return;
     if (mod) {
       await mod.Haptics.impact({ style: mod.ImpactStyle.Medium }).catch(() => {});
       return;
@@ -78,6 +90,7 @@ class HapticsManager {
   public async heavy() {
     if (!this.canFireImpact(55)) return;
     const mod = await this.getNativeHaptics();
+    if (!this.enabled) return;
     if (mod) {
       await mod.Haptics.impact({ style: mod.ImpactStyle.Heavy }).catch(() => {});
       return;
@@ -88,6 +101,7 @@ class HapticsManager {
   public async success() {
     if (!this.canFireImpact(55)) return;
     const mod = await this.getNativeHaptics();
+    if (!this.enabled) return;
     if (mod) {
       await mod.Haptics.notification({ type: mod.NotificationType.Success }).catch(() => {});
       return;
@@ -102,6 +116,7 @@ class HapticsManager {
     this.lastTickAt = now;
 
     const mod = await this.getNativeHaptics();
+    if (!this.enabled) return;
     if (mod) {
       await mod.Haptics.selectionChanged().catch(() => {});
       return;
@@ -110,7 +125,8 @@ class HapticsManager {
   }
 
   private vibrateWeb(pattern: number | number[]) {
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    if (!this.enabled) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate(pattern);
       } catch {

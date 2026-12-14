@@ -2081,8 +2081,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <span className="tutorial-step-pill">{tutorialStep}/2</span>
             <span>
               {tutorialStep === 1
-                ? 'Bloku tahtaya sürükle'
-                : 'Satırı veya sütunu doldur, patlat!'}
+                ? t(language, 'ftue_step1_drag')
+                : t(language, 'ftue_step2_clear')}
             </span>
           </div>
           <button
@@ -2095,7 +2095,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               onCompleteTutorial?.();
             }}
           >
-            {tutorialStep === 1 ? 'Geç' : 'Tamam'}
+            {tutorialStep === 1 ? t(language, 'ftue_skip') : t(language, 'ftue_done')}
           </button>
         </div>
       )}

@@ -167,8 +167,6 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
       <div
         className="vs-hero-header"
         style={{
-          minHeight: 62,
-          padding: '7px 9px',
           borderRadius: 16,
           gap: 8,
         }}
@@ -189,7 +187,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           style={{
             flex: 1,
             minWidth: 0,
-            minHeight: 46,
+            minHeight: 44,
             padding: 0,
             margin: 0,
             border: 'none',
@@ -283,12 +281,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                   key={tier.id}
                   type="button"
                   className={`vs-tier-card vs-tier-3d ${selected ? 'selected' : ''} ${locked ? 'is-locked' : ''} ${shaking ? 'is-shaking' : ''}`}
-                  style={{
-                    ...(selected && !locked ? { borderColor: tier.accent } : undefined),
-                    minHeight: 84,
-                    padding: '7px 8px',
-                    gap: 3,
-                  }}
+                  style={selected && !locked ? { borderColor: tier.accent } : undefined}
                   onClick={() => {
                     if (locked) {
                       setLockedShakeId(tier.id);
@@ -391,7 +384,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
                     key={opt.id}
                     type="button"
                     className={`font-display vs-mmr-seg-btn ${active ? 'active' : ''}`}
-                    style={{ minHeight: 40 }}
+                    style={{ minHeight: 44 }}
                     onClick={() => setMmrFilterId(opt.id)}
                   >
                     {shortLabel}
@@ -404,7 +397,7 @@ export const VsLobbyScreen: React.FC<VsLobbyScreenProps> = ({
           {/* Compact 1-line Duration / Multiplier & Payout Summary + Primary Battle CTA */}
           <div className="vs-cta-stack" style={{ gap: 6 }}>
             <div
-              className="tabular-nums"
+              className="vs-payout-summary tabular-nums"
               style={{
                 display: 'flex',
                 alignItems: 'center',

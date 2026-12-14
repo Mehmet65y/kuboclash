@@ -92,4 +92,20 @@ describe('i18n localization integrity', () => {
       }
     }
   });
+
+  it('localizes all FTUE onboarding coach keys across all 11 languages without raw keys', () => {
+    const ftueKeys: TranslationKey[] = [
+      'ftue_step1_drag',
+      'ftue_step2_clear',
+      'ftue_skip',
+      'ftue_done',
+    ];
+    for (const langOpt of SUPPORTED_LANGUAGES) {
+      for (const key of ftueKeys) {
+        const localized = t(langOpt.code, key);
+        expect(localized).not.toBe(key);
+        expect(localized.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
 });

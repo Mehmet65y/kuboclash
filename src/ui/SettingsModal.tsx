@@ -638,73 +638,77 @@ const SettingSliderCard: React.FC<SettingSliderCardProps> = ({
   offLabel,
   onToggle,
   onChangeVolume,
-}) => (
-  <div
-    style={{
-      width: '100%',
-      padding: '11px 12px',
-      borderRadius: 15,
-      border: '1px solid rgba(148, 163, 184, 0.18)',
-      background: 'rgba(15, 23, 42, 0.72)',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: 9,
-    }}
-  >
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={enabled}
+}) => {
+  const safeVolume = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
+  const volumePercent = Math.round(safeVolume * 100);
+  return (
+    <div
       style={{
         width: '100%',
-        padding: 0,
-        minHeight: 40,
-        border: 'none',
-        background: 'transparent',
+        padding: '11px 12px',
+        borderRadius: 15,
+        border: '1px solid rgba(148, 163, 184, 0.18)',
+        background: 'rgba(15, 23, 42, 0.72)',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 10,
-        cursor: 'pointer',
-        textAlign: 'start',
+        flexDirection: 'column',
+        gap: 9,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-        <div style={iconBoxStyle}>{icon}</div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>{title}</div>
-          <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>{subtitle}</div>
-        </div>
-      </div>
-      <SwitchPill enabled={enabled} label={enabled ? onLabel : offLabel} />
-    </button>
-
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingInlineStart: 4 }}>
-      <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, minWidth: 52 }}>
-        {volumeLabel}
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={Math.round(volume * 100)}
-        disabled={!enabled}
-        aria-label={`${title} ${volumeLabel}`}
-        onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
-        style={{ flex: 1, accentColor: accent, cursor: enabled ? 'pointer' : 'not-allowed' }}
-      />
-      <span
-        className="tabular-nums"
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={enabled}
         style={{
-          fontSize: 11.5,
-          fontWeight: 800,
-          color: enabled ? '#f8fafc' : '#64748b',
-          minWidth: 36,
-          textAlign: 'end',
+          width: '100%',
+          padding: 0,
+          minHeight: 40,
+          border: 'none',
+          background: 'transparent',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          cursor: 'pointer',
+          textAlign: 'start',
         }}
       >
-        {Math.round(volume * 100)}%
-      </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+          <div style={iconBoxStyle}>{icon}</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800, color: '#f8fafc' }}>{title}</div>
+            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>{subtitle}</div>
+          </div>
+        </div>
+        <SwitchPill enabled={enabled} label={enabled ? onLabel : offLabel} />
+      </button>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingInlineStart: 4 }}>
+        <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, minWidth: 52 }}>
+          {volumeLabel}
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={volumePercent}
+          disabled={!enabled}
+          aria-label={`${title} ${volumeLabel}`}
+          onChange={(e) => onChangeVolume(Number(e.target.value) / 100)}
+          style={{ flex: 1, accentColor: accent, cursor: enabled ? 'pointer' : 'not-allowed' }}
+        />
+        <span
+          className="tabular-nums"
+          style={{
+            fontSize: 11.5,
+            fontWeight: 800,
+            color: enabled ? '#f8fafc' : '#64748b',
+            minWidth: 36,
+            textAlign: 'end',
+          }}
+        >
+          {volumePercent}%
+        </span>
+      </div>
     </div>
-  </div>
-);
+  );
+};

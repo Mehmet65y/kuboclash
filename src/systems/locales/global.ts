@@ -151,6 +151,11 @@ export const ru: TranslationDict = {
   reward_trophies_one: '+{0} кубок',
   reward_trophies_other: '+{0} кубков',
   reward_points_gained: 'Вы набрали {0} очков!',
+
+  ftue_step1_drag: 'Перетащите блок на поле',
+  ftue_step2_clear: 'Заполните ряд или столбец!',
+  ftue_skip: 'Пропустить',
+  ftue_done: 'Понятно',
 };
 
 export const ar: TranslationDict = {
@@ -304,6 +309,11 @@ export const ar: TranslationDict = {
   reward_trophies_one: '+{0} كأس',
   reward_trophies_other: '+{0} كؤوس',
   reward_points_gained: 'حصلت على {0} نقطة!',
+
+  ftue_step1_drag: 'اسحب مكعباً إلى اللوحة',
+  ftue_step2_clear: 'املأ صفاً أو عموداً لمسحه!',
+  ftue_skip: 'تخطي',
+  ftue_done: 'حسناً',
 };
 
 export const ja: TranslationDict = {
@@ -457,6 +467,11 @@ export const ja: TranslationDict = {
   reward_trophies_one: '+{0} トロフィー',
   reward_trophies_other: '+{0} トロフィー',
   reward_points_gained: '{0} ポイント獲得！',
+
+  ftue_step1_drag: 'ブロックを盤面にドラッグ',
+  ftue_step2_clear: '縦か横1列を揃えて消そう！',
+  ftue_skip: 'スキップ',
+  ftue_done: '了解',
 };
 
 export const ko: TranslationDict = {
@@ -610,6 +625,11 @@ export const ko: TranslationDict = {
   reward_trophies_one: '+{0} 트로피',
   reward_trophies_other: '+{0} 트로피',
   reward_points_gained: '{0}점을 획득했습니다!',
+
+  ftue_step1_drag: '블록을 보드로 드래그하세요',
+  ftue_step2_clear: '가로 또는 세로 줄을 채워 없애세요!',
+  ftue_skip: '건너뛰기',
+  ftue_done: '확인',
 };
 
 export const zh: TranslationDict = {
@@ -762,4 +782,9 @@ export const zh: TranslationDict = {
   reward_trophies_one: '+{0} 奖杯',
   reward_trophies_other: '+{0} 奖杯',
   reward_points_gained: '你获得了 {0} 分！',
+
+  ftue_step1_drag: '将方块拖到棋盘上',
+  ftue_step2_clear: '填满整行或整列即可消除！',
+  ftue_skip: '跳过',
+  ftue_done: '知道了',
 };

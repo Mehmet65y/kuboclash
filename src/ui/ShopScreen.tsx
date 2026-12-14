@@ -467,6 +467,8 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   (bundle.contents.trophies ? 1 : 0);
                 const discountPct = getBundleSavingsPct(bundle);
                 const savingsTry = getBundleSavingsTRY(bundle);
+                const hasDiscountBadge =
+                  discountPct > 0 && !alreadyOwned && (isSpotlight || !bundle.badge?.includes('%'));
 
                 return (
                   <button
@@ -513,7 +515,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 4,
-                            maxWidth: 'calc(100% - 14px)',
+                            maxWidth: hasDiscountBadge ? 'calc(100% - 64px)' : 'calc(100% - 14px)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -528,7 +530,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         <span
                           className="pack-badge"
                           style={{
-                            maxWidth: 'calc(100% - 14px)',
+                            maxWidth: hasDiscountBadge ? 'calc(100% - 64px)' : 'calc(100% - 14px)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -565,12 +567,14 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         </div>
                       )}
 
-                      {discountPct > 0 && !alreadyOwned && (isSpotlight || !bundle.badge?.includes('%')) && (
+                      {hasDiscountBadge && (
                         <span
-                          className="tabular-nums"
+                          className="pack-discount-badge tabular-nums"
                           style={{
-                            position: 'relative',
-                            zIndex: 2,
+                            position: 'absolute',
+                            top: 7,
+                            right: 7,
+                            zIndex: 3,
                             padding: '3px 7px',
                             borderRadius: 999,
                             fontSize: 10,
@@ -580,7 +584,6 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                             border: '1.5px solid #fecaca',
                             color: '#ffffff',
                             boxShadow: '0 2px 0 #7f1d1d',
-                            flexShrink: 0,
                           }}
                         >
                           {getDiscountBadgeText(language, discountPct)}
@@ -624,6 +627,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                           )}
                         </div>
                         <div
+                          className="pack-subtitle"
                           style={{
                             fontSize: 11,
                             color: '#334e86',
@@ -631,7 +635,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                             marginTop: 2,
                             lineHeight: 1.28,
                             display: '-webkit-box',
-                            WebkitLineClamp: isSpotlight ? 2 : 1,
+                            WebkitLineClamp: 2,
                             WebkitBoxOrient: 'vertical',
                             overflow: 'hidden',
                           }}

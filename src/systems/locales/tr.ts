@@ -151,4 +151,9 @@ export const tr: TranslationDict = {
   reward_trophies_one: '+{0} Kupa',
   reward_trophies_other: '+{0} Kupa',
   reward_points_gained: '{0} puan kazandın!',
+
+  ftue_step1_drag: 'Bloku tahtaya sürükle',
+  ftue_step2_clear: 'Satırı veya sütunu doldur, patlat!',
+  ftue_skip: 'Geç',
+  ftue_done: 'Tamam',
 };

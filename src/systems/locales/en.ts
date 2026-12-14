@@ -151,4 +151,9 @@ export const en: TranslationDict = {
   reward_trophies_one: '+{0} Trophy',
   reward_trophies_other: '+{0} Trophies',
   reward_points_gained: 'You earned {0} points!',
+
+  ftue_step1_drag: 'Drag a block onto the board',
+  ftue_step2_clear: 'Fill a row or column to clear!',
+  ftue_skip: 'Skip',
+  ftue_done: 'Got it',
 };

@@ -190,6 +190,12 @@ export interface TranslationDict {
   reward_trophies_one: string;
   reward_trophies_other: string;
   reward_points_gained: string;
+
+  // FTUE Onboarding Coach
+  ftue_step1_drag: string;
+  ftue_step2_clear: string;
+  ftue_skip: string;
+  ftue_done: string;
 }
 
 export type TranslationKey = keyof TranslationDict;
