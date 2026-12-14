@@ -22,6 +22,9 @@ export default defineConfig({
           if (normalized.includes('/node_modules/@capacitor/')) {
             return 'capacitor-vendor';
           }
+          if (normalized.includes('/src/systems/locales/')) {
+            return 'locales';
+          }
           return undefined;
         },
       },

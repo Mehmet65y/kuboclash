@@ -21,7 +21,6 @@ import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
 import { evaluateAchievements, getCrownById } from '../systems/achievements';
-import { billing, BillingProviderMode, finishNativePurchase, RestorePurchasesResult } from '../systems/billing';
 import {
   claimClubChestReward,
   createCustomClub,
@@ -37,8 +36,6 @@ import {
 } from '../systems/liveEvents';
 import {
   ABILITY_CATALOG,
-  appendProcessedPurchaseToken,
-  hasProcessedPurchaseToken,
   loadProfile,
   normalizePlayerId,
   PlayerProfile,
@@ -81,8 +78,6 @@ import {
   RewardedAdPlacement,
 } from '../systems/rewardedAds';
 import {
-  FIRST_PURCHASE_BONUS,
-  KUBO_PASS_GOLD_BUNDLE,
   StoreBundle,
   TL_STORE_BUNDLES,
 } from '../systems/storeBundles';
@@ -90,7 +85,6 @@ import {
   BLOCK_SKINS,
   BlockSkinStyle,
   GAME_THEMES,
-  getBlockSkinById,
   getThemeById,
   preloadActiveTheme,
   prewarmShowcaseThemesIdle,
@@ -114,8 +108,6 @@ import type { DailyHubTab } from './DailyHubModal';
 import { HomeScreen } from './HomeScreen';
 import {
   addPiggyBankTrophies,
-  breakPiggyBank,
-  KUBO_PIGGY_BANK_BUNDLE,
 } from '../systems/piggyBank';
 import { applyLuckyWheelSpin, WheelWedge } from '../systems/luckyWheel';
 import {
@@ -124,14 +116,21 @@ import {
   getActiveTrophyMultiplier,
   PotionId,
 } from '../systems/potions';
-import type { RewardRevealItem, RewardRevealPayload } from './RewardRevealModal';
-import { LeaderboardScreen } from './LeaderboardScreen';
-import { PlayArena } from './PlayArena';
+import type { RewardRevealPayload } from './RewardRevealModal';
 import type { ProfileTab } from './ProfileModal';
 import type { ActiveRoomSession } from './RoomWaitingModal';
-import { ShopScreen, ShopTab } from './ShopScreen';
+import type { ShopTab } from './ShopScreen';
 import { StylePreviewScene } from './StylePreviewScene';
-import { VsLobbyScreen } from './VsLobbyScreen';
+import { useBillingFlow } from './app/useBillingFlow';
+
+const LeaderboardScreen = lazy(() =>
+  import('./LeaderboardScreen').then((m) => ({ default: m.LeaderboardScreen }))
+);
+const PlayArena = lazy(() => import('./PlayArena').then((m) => ({ default: m.PlayArena })));
+const ShopScreen = lazy(() => import('./ShopScreen').then((m) => ({ default: m.ShopScreen })));
+const VsLobbyScreen = lazy(() =>
+  import('./VsLobbyScreen').then((m) => ({ default: m.VsLobbyScreen }))
+);
 
 const ClubModal = lazy(() => import('./ClubModal').then((m) => ({ default: m.ClubModal })));
 const BundleInspectorModal = lazy(() =>
@@ -150,6 +149,7 @@ const ReviewPromptModal = lazy(() => import('./ReviewPromptModal').then((m) => (
 const SettingsModal = lazy(() => import('./SettingsModal').then((m) => ({ default: m.SettingsModal })));
 
 const prefetchModals = () => {
+  void import('./PlayArena');
   void import('./ClubModal');
   void import('./BundleInspectorModal');
   void import('./DailyHubModal');
@@ -266,8 +266,6 @@ const MainGameApp: React.FC = () => {
     }
     prevTrophiesRef.current = profile.trophies;
   }, [profile.trophies]);
-  const [billingMode, setBillingMode] = useState<BillingProviderMode>(() => billing.getMode());
-  const [billingBusy, setBillingBusy] = useState(false);
   const [homeFlashBundle, setHomeFlashBundle] = useState<StoreBundle | null>(null);
   const [remainingAds, setRemainingAds] = useState<number>(() => getRemainingRewardedAds());
   const [onlinePlayerIds, setOnlinePlayerIds] = useState<string[]>(
@@ -285,8 +283,6 @@ const MainGameApp: React.FC = () => {
   const screenStageRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<PlayerProfile>(profile);
   profileRef.current = profile;
-  const recoveryInFlightRef = useRef(false);
-  const lastRecoveryAtRef = useRef(0);
 
   const showToast = (msg: string, explicitTone?: 'success' | 'error' | 'warning') => {
     const normalized = msg.toLocaleLowerCase('tr-TR');
@@ -298,79 +294,28 @@ const MainGameApp: React.FC = () => {
     setToast({ message: msg, tone });
   };
 
+  const {
+    billingMode,
+    billingBusy,
+    handlePurchaseKuboPassGoldIap,
+    handleBreakPiggyBank,
+    handlePurchaseBundle,
+    handleRestorePurchases,
+  } = useBillingFlow({
+    profileRef,
+    setProfile,
+    showToast,
+    setRewardReveal,
+    setPiggyModalOpen,
+  });
+
   useEffect(() => {
-    void billing.initialize(TL_STORE_BUNDLES).then((mode) => setBillingMode(mode));
     void initializeAdMobAndConsent();
     if (initialLoad.seasonBadgeAwarded) {
       const b = initialLoad.seasonBadgeAwarded;
       showToast(`Yeni VS Sezonu! ${b.seasonLabel} ${b.leagueName} Rozeti +${b.rewardTrophies} Kupa kazandın!`);
     }
   }, [initialLoad]);
-
-  const runPendingPurchaseRecoveryRef = useRef<(force?: boolean) => Promise<void>>(async () => {});
-  runPendingPurchaseRecoveryRef.current = async (force = false) => {
-    if (!Capacitor.isNativePlatform()) return;
-    if (recoveryInFlightRef.current) return;
-    const now = Date.now();
-    if (!force && now - lastRecoveryAtRef.current < 5000) return;
-
-    recoveryInFlightRef.current = true;
-    lastRecoveryAtRef.current = now;
-    try {
-      const res = await billing.restorePurchases([
-        ...TL_STORE_BUNDLES,
-        KUBO_PIGGY_BANK_BUNDLE,
-        KUBO_PASS_GOLD_BUNDLE,
-      ]);
-      const { restoredOneTimeCount, restoredConsumableCount } = await deliverRestoredPurchases(
-        res,
-        profileRef.current.id
-      );
-      const total = restoredOneTimeCount + restoredConsumableCount;
-      if (total > 0) {
-        sound.playUnlock();
-        showToast(`${total} bekleyen satın alma hesabına tanımlandı!`);
-      }
-    } catch {
-      // Ignore transient recovery failures; next foreground/launch will retry
-    } finally {
-      recoveryInFlightRef.current = false;
-    }
-  };
-
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    let disposed = false;
-    let appListenerHandle: { remove: () => Promise<void> } | null = null;
-
-    void runPendingPurchaseRecoveryRef.current(true);
-
-    void import('@capacitor/app')
-      .then(({ App: CapApp }) =>
-        CapApp.addListener('appStateChange', ({ isActive }) => {
-          if (isActive) {
-            void runPendingPurchaseRecoveryRef.current(false);
-          }
-        })
-      )
-      .then((handle) => {
-        if (disposed) {
-          void handle.remove();
-        } else {
-          appListenerHandle = handle;
-        }
-      })
-      .catch(() => {
-        // Ignore if @capacitor/app plugin is unavailable
-      });
-
-    return () => {
-      disposed = true;
-      if (appListenerHandle) {
-        void appListenerHandle.remove();
-      }
-    };
-  }, []);
 
   // Global real-time multiplayer listener for live match launches, friend updates & room invites
   useEffect(() => {
@@ -820,52 +765,6 @@ const MainGameApp: React.FC = () => {
     });
   };
 
-  const handlePurchaseKuboPassGoldIap = async () => {
-    if (billingBusy) return;
-    setBillingBusy(true);
-    try {
-      const result = await billing.purchaseBundle(KUBO_PASS_GOLD_BUNDLE, profileRef.current.id);
-      if (result.status !== 'purchased') {
-        showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
-        return;
-      }
-      const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
-      const prev = profileRef.current;
-      if (!hasProcessedPurchaseToken(prev, tokenKey)) {
-        const synced = syncKuboPassState(prev.kuboPass);
-        const next = appendProcessedPurchaseToken(
-          {
-            ...prev,
-            trophies: prev.trophies + 50,
-            kuboPass: { ...synced, goldUnlocked: true },
-          },
-          tokenKey
-        );
-        saveProfile(next);
-        profileRef.current = next;
-        setProfile(next);
-      }
-      if (result.receipt) {
-        void finishNativePurchase(result.receipt, !KUBO_PASS_GOLD_BUNDLE.oneTimeOnly);
-      }
-      sound.playNewRecord();
-      void haptics.heavy();
-      setRewardReveal({
-        title: 'Altın Pass Açıldı!',
-        subtitle:
-          result.mode === 'google_play'
-            ? 'Google Play ile Altın Yol ve +50 Kupa hesabına tanımlandı!'
-            : 'Test Mağazası ile Altın Yol ve +50 Kupa hesabına tanımlandı!',
-        items: [
-          { kind: 'pass', label: 'Altın Pass Yolu' },
-          { kind: 'trophies', label: '+50 Anında Kupa' },
-        ],
-      });
-    } finally {
-      setBillingBusy(false);
-    }
-  };
-
   const handleClaimKuboPassTier = (tier: number, track: 'free' | 'gold') => {
     const res = claimKuboPassTier(profile, tier, track);
     if (!res) return;
@@ -1168,169 +1067,6 @@ const MainGameApp: React.FC = () => {
     showToast(`+1 ${item.name} eklendi!`);
   };
 
-  const applyBundleEntitlement = (bundle: StoreBundle, grantFirstBonus = false, tokenKey?: string) => {
-    const prev = profileRef.current;
-    if (tokenKey && hasProcessedPurchaseToken(prev, tokenKey)) {
-      return;
-    }
-    let updated: PlayerProfile;
-    if (bundle.oneTimeOnly && prev.purchasedBundles.includes(bundle.id)) {
-      updated = appendProcessedPurchaseToken(prev, tokenKey);
-    } else {
-      const nextThemes = Array.from(
-        new Set([...prev.unlockedThemes, ...(bundle.contents.themes ?? [])])
-      );
-      const nextSkins = Array.from(
-        new Set([...prev.unlockedBlockSkins, ...(bundle.contents.skins ?? [])])
-      );
-      const ab = bundle.contents.abilities ?? {};
-      const isFirstBonus = grantFirstBonus && prev.purchasedBundles.length === 0;
-      const bonusTrophies = isFirstBonus ? FIRST_PURCHASE_BONUS.trophies : 0;
-      const bonusBombs = isFirstBonus ? FIRST_PURCHASE_BONUS.bomb : 0;
-      const next: PlayerProfile = {
-        ...prev,
-        trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies,
-        unlockedThemes: nextThemes,
-        activeTheme: bundle.contents.themes?.[0] ?? prev.activeTheme,
-        unlockedBlockSkins: nextSkins,
-        activeBlockSkin: bundle.contents.skins?.[0] ?? prev.activeBlockSkin,
-        abilities: {
-          rotate: prev.abilities.rotate + (ab.rotate ?? 0),
-          hold: prev.abilities.hold + (ab.hold ?? 0),
-          reroll: prev.abilities.reroll + (ab.reroll ?? 0),
-          bomb: prev.abilities.bomb + (ab.bomb ?? 0) + bonusBombs,
-        },
-        purchasedBundles: Array.from(new Set([...prev.purchasedBundles, bundle.id])),
-      };
-      updated = appendProcessedPurchaseToken(next, tokenKey);
-    }
-    const { nextProfile, newlyUnlocked } = evaluateAchievements(updated);
-    if (newlyUnlocked.length > 0) {
-      sound.playUnlock();
-      showToast(`Başarım Açıldı: ${newlyUnlocked[0].title}!`);
-    }
-    saveProfile(nextProfile);
-    profileRef.current = nextProfile;
-    setProfile(nextProfile);
-  };
-
-  const deliverRestoredPurchases = async (
-    res: RestorePurchasesResult,
-    playerId: string
-  ): Promise<{ restoredOneTimeCount: number; restoredConsumableCount: number }> => {
-    const missingOneTimeIds = res.restoredBundleIds.filter(
-      (id) => !profileRef.current.purchasedBundles.includes(id)
-    );
-    for (const bundleId of missingOneTimeIds) {
-      const bundle = TL_STORE_BUNDLES.find((b) => b.id === bundleId);
-      if (bundle) applyBundleEntitlement(bundle);
-    }
-
-    for (const item of res.unacknowledgedOneTime) {
-      const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
-      const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
-        restoreCheck: true,
-      });
-      if (!verification.verified) continue;
-
-      applyBundleEntitlement(item.bundle, false, tokenKey);
-      saveProfile(profileRef.current);
-      void finishNativePurchase(item.receipt, false);
-    }
-
-    let restoredConsumableCount = 0;
-    for (const item of res.pendingConsumables) {
-      const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
-      if (hasProcessedPurchaseToken(profileRef.current, tokenKey)) {
-        void finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
-        continue;
-      }
-      const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
-        restoreCheck: true,
-      });
-      if (!verification.verified) continue;
-
-      if (item.bundle.id === KUBO_PIGGY_BANK_BUNDLE.id) {
-        const prev = profileRef.current;
-        if (!hasProcessedPurchaseToken(prev, tokenKey)) {
-          const broken = breakPiggyBank(prev);
-          const next = broken
-            ? appendProcessedPurchaseToken(broken.nextProfile, tokenKey)
-            : appendProcessedPurchaseToken(prev, tokenKey);
-          saveProfile(next);
-          profileRef.current = next;
-          setProfile(next);
-        }
-      } else if (item.bundle.id === KUBO_PASS_GOLD_BUNDLE.id) {
-        const prev = profileRef.current;
-        if (!hasProcessedPurchaseToken(prev, tokenKey)) {
-          const synced = syncKuboPassState(prev.kuboPass);
-          const next = appendProcessedPurchaseToken(
-            {
-              ...prev,
-              trophies: prev.trophies + 50,
-              kuboPass: { ...synced, goldUnlocked: true },
-            },
-            tokenKey
-          );
-          saveProfile(next);
-          profileRef.current = next;
-          setProfile(next);
-        }
-      } else {
-        applyBundleEntitlement(item.bundle, false, tokenKey);
-      }
-
-      restoredConsumableCount += 1;
-      void finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
-    }
-
-    return {
-      restoredOneTimeCount: missingOneTimeIds.length,
-      restoredConsumableCount,
-    };
-  };
-
-  const handleBreakPiggyBank = async () => {
-    if (billingBusy) return;
-    setBillingBusy(true);
-    try {
-      const result = await billing.purchaseBundle(KUBO_PIGGY_BANK_BUNDLE, profileRef.current.id);
-      if (result.status !== 'purchased') {
-        showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
-        return;
-      }
-      const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
-      const fallbackPayout = profileRef.current.piggyBank?.storedTrophies ?? 0;
-      let payoutAmount = 0;
-      const prev = profileRef.current;
-      if (!hasProcessedPurchaseToken(prev, tokenKey)) {
-        const broken = breakPiggyBank(prev);
-        if (broken) {
-          payoutAmount = broken.payout;
-          const next = appendProcessedPurchaseToken(broken.nextProfile, tokenKey);
-          saveProfile(next);
-          profileRef.current = next;
-          setProfile(next);
-        }
-      }
-      if (result.receipt) {
-        void finishNativePurchase(result.receipt, !KUBO_PIGGY_BANK_BUNDLE.oneTimeOnly);
-      }
-      const displayPayout = payoutAmount || fallbackPayout;
-      setPiggyModalOpen(false);
-      sound.playNewRecord();
-      void haptics.heavy();
-      setRewardReveal({
-        title: 'Altın Kumbara Kırıldı!',
-        subtitle: 'Biriktirdiğin tüm kupalar ana kasana aktarıldı!',
-        items: [{ kind: 'trophies', label: `+${displayPayout.toLocaleString('tr-TR')} Kupa` }],
-      });
-    } finally {
-      setBillingBusy(false);
-    }
-  };
-
   const handleSpinLuckyWheel = async (
     mode: 'free' | 'ad' | 'trophies'
   ): Promise<{ wedge: WheelWedge; wedgeIndex: number } | null> => {
@@ -1380,98 +1116,6 @@ const MainGameApp: React.FC = () => {
       showToast(res.message, 'success');
       return res.nextProfile;
     });
-  };
-
-  const handlePurchaseBundle = async (bundle: StoreBundle): Promise<boolean> => {
-    if (billingBusy) return false;
-    if (bundle.oneTimeOnly && profileRef.current.purchasedBundles.includes(bundle.id)) return false;
-    setBillingBusy(true);
-    try {
-      const result = await billing.purchaseBundle(bundle, profileRef.current.id);
-      if (result.status !== 'purchased') {
-        showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
-        return false;
-      }
-      const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
-      const isFirstPurchase = profileRef.current.purchasedBundles.length === 0;
-      sound.playNewRecord();
-      void haptics.heavy();
-      applyBundleEntitlement(bundle, true, tokenKey);
-      if (result.receipt) {
-        void finishNativePurchase(result.receipt, !bundle.oneTimeOnly);
-      }
-      const revealItems: RewardRevealItem[] = [];
-      for (const tId of bundle.contents.themes ?? []) {
-        revealItems.push({ kind: 'theme', label: `${getThemeById(tId).name} Teması` });
-      }
-      for (const sId of bundle.contents.skins ?? []) {
-        revealItems.push({ kind: 'skin', label: `${getBlockSkinById(sId).name} Blokları`, skinId: sId });
-      }
-      if (bundle.contents.abilities) {
-        for (const [abId, qty] of Object.entries(bundle.contents.abilities) as Array<[AbilityType, number]>) {
-          if (qty > 0) {
-            const label = ABILITY_CATALOG.find((a) => a.id === abId)?.name ?? abId;
-            revealItems.push({ kind: 'ability', label: `+${qty} ${label}`, ability: abId });
-          }
-        }
-      }
-      if (bundle.contents.trophies) {
-        revealItems.push({
-          kind: 'trophies',
-          label: `+${bundle.contents.trophies.toLocaleString('tr-TR')} Kupa`,
-        });
-      }
-      if (isFirstPurchase) {
-        revealItems.push({
-          kind: 'trophies',
-          label: `İlk Alışveriş Hediyesi: +${FIRST_PURCHASE_BONUS.trophies} Kupa`,
-        });
-        revealItems.push({
-          kind: 'ability',
-          label: `İlk Alışveriş: +${FIRST_PURCHASE_BONUS.bomb} Bomba`,
-          ability: 'bomb',
-        });
-      }
-      setRewardReveal({
-        title: `${bundle.name} Açıldı!`,
-        subtitle:
-          result.mode === 'google_play'
-            ? 'Google Play satın alımın hesabına tanımlandı.'
-            : 'Test Mağazası paketin hesabına tanımlandı!',
-        items: revealItems.length > 0 ? revealItems : [{ kind: 'trophies', label: bundle.name }],
-      });
-      return true;
-    } catch {
-      showToast('Satın alma sırasında bir hata oluştu.');
-      return false;
-    } finally {
-      setBillingBusy(false);
-    }
-  };
-
-  const handleRestorePurchases = async () => {
-    if (billingBusy) return;
-    setBillingBusy(true);
-    try {
-      const res = await billing.restorePurchases([
-        ...TL_STORE_BUNDLES,
-        KUBO_PIGGY_BANK_BUNDLE,
-        KUBO_PASS_GOLD_BUNDLE,
-      ]);
-      const { restoredOneTimeCount, restoredConsumableCount } = await deliverRestoredPurchases(
-        res,
-        profileRef.current.id
-      );
-      const totalRestored = restoredOneTimeCount + restoredConsumableCount;
-      if (totalRestored === 0) {
-        showToast('Tüm satın alımların zaten güncel.');
-        return;
-      }
-      sound.playUnlock();
-      showToast(`${totalRestored} paket başarıyla geri yüklendi!`);
-    } finally {
-      setBillingBusy(false);
-    }
   };
 
   const handleClaimRewardedAd = async (placement: RewardedAdPlacement) => {
@@ -1940,99 +1584,102 @@ const MainGameApp: React.FC = () => {
                 />
               )}
 
-              {screen === 'vs_lobby' && (
-                <VsLobbyScreen
-                  profile={profile}
-                  language={language}
-                  activeRoom={activeRoom}
-                  onOpenRoomModal={() => {
-                    sound.playClick();
-                    setRoomModalOpen(true);
-                  }}
-                  onCancelActiveRoom={handleCancelActiveRoom}
-                  onStartMatch={(cfg) => {
-                    sound.playClick();
-                    setVsMatchConfig(cfg);
-                    setScreen('vs');
-                  }}
-                  onOpenFriends={() => {
-                    setProfileInitialTab('friends');
-                    setProfileModalOpen(true);
-                  }}
-                  onOpenRankRoadmap={() => {
-                    sound.playClick();
-                    setRankModalOpen(true);
-                  }}
-                  onShowToast={showToast}
-                />
-              )}
+              <Suspense fallback={<ModalLoadingFallback />}>
+                {screen === 'vs_lobby' && (
+                  <VsLobbyScreen
+                    profile={profile}
+                    language={language}
+                    activeRoom={activeRoom}
+                    onOpenRoomModal={() => {
+                      sound.playClick();
+                      setRoomModalOpen(true);
+                    }}
+                    onCancelActiveRoom={handleCancelActiveRoom}
+                    onStartMatch={(cfg) => {
+                      sound.playClick();
+                      setVsMatchConfig(cfg);
+                      setScreen('vs');
+                    }}
+                    onOpenFriends={() => {
+                      setProfileInitialTab('friends');
+                      setProfileModalOpen(true);
+                    }}
+                    onOpenRankRoadmap={() => {
+                      sound.playClick();
+                      setRankModalOpen(true);
+                    }}
+                    onShowToast={showToast}
+                  />
+                )}
 
-              {screen === 'leaderboard' && (
-                <LeaderboardScreen
-                  profile={profile}
-                  language={language}
-                  onStartVs={() => {
-                    sound.playClick();
-                    setScreen('vs_lobby');
-                  }}
-                  onStartClassic={() => {
-                    sound.playClick();
-                    setActiveLiveEvent(null);
-                    setScreen('classic');
-                  }}
-                  onClaimDailyTournament={handleClaimDailyTournament}
-                  onOpenRankRoadmap={() => {
-                    sound.playClick();
-                    setRankModalOpen(true);
-                  }}
-                  onOpenClub={() => {
-                    sound.playClick();
-                    setClubModalOpen(true);
-                  }}
-                  onOpenProfileCrowns={() => {
-                    setProfileInitialTab('crowns');
-                    setProfileModalOpen(true);
-                  }}
-                  onOpenSelfProfile={() => {
-                    sound.playClick();
-                    setProfileInitialTab('overview');
-                    setProfileModalOpen(true);
-                  }}
-                  onAddFriend={handleAddLeaderboardFriend}
-                  onRemoveFriend={handleRemoveFriend}
-                />
-              )}
+                {screen === 'leaderboard' && (
+                  <LeaderboardScreen
+                    profile={profile}
+                    language={language}
+                    onStartVs={() => {
+                      sound.playClick();
+                      setScreen('vs_lobby');
+                    }}
+                    onStartClassic={() => {
+                      sound.playClick();
+                      setActiveLiveEvent(null);
+                      setScreen('classic');
+                    }}
+                    onClaimDailyTournament={handleClaimDailyTournament}
+                    onOpenRankRoadmap={() => {
+                      sound.playClick();
+                      setRankModalOpen(true);
+                    }}
+                    onOpenClub={() => {
+                      sound.playClick();
+                      setClubModalOpen(true);
+                    }}
+                    onOpenProfileCrowns={() => {
+                      setProfileInitialTab('crowns');
+                      setProfileModalOpen(true);
+                    }}
+                    onOpenSelfProfile={() => {
+                      sound.playClick();
+                      setProfileInitialTab('overview');
+                      setProfileModalOpen(true);
+                    }}
+                    onAddFriend={handleAddLeaderboardFriend}
+                    onRemoveFriend={handleRemoveFriend}
+                  />
+                )}
 
-              {screen === 'shop' && (
-                <ShopScreen
-                  profile={profile}
-                  language={language}
-                  initialTab={shopTab}
-                  onTabChange={setShopTab}
-                  onBuyOrEquipTheme={handleBuyOrEquipTheme}
-                  onBuyOrEquipSkin={handleBuyOrEquipSkin}
-                  onBuyAbility={handleBuyAbility}
-                  onPurchaseBundle={async (bundle) => {
-                    await handlePurchaseBundle(bundle);
-                  }}
-                  onRestorePurchases={handleRestorePurchases}
-                  onClaimRewardedAd={handleClaimRewardedAd}
-                  billingMode={billingMode}
-                  billingBusy={billingBusy}
-                  remainingAds={remainingAds}
-                  onTryTheme={(tId) => {
-                    sound.playClick();
-                    setTrialThemeId(tId);
-                    setScreen('theme_trial');
-                  }}
-                />
-              )}
+                {screen === 'shop' && (
+                  <ShopScreen
+                    profile={profile}
+                    language={language}
+                    initialTab={shopTab}
+                    onTabChange={setShopTab}
+                    onBuyOrEquipTheme={handleBuyOrEquipTheme}
+                    onBuyOrEquipSkin={handleBuyOrEquipSkin}
+                    onBuyAbility={handleBuyAbility}
+                    onPurchaseBundle={async (bundle) => {
+                      await handlePurchaseBundle(bundle);
+                    }}
+                    onRestorePurchases={handleRestorePurchases}
+                    onClaimRewardedAd={handleClaimRewardedAd}
+                    billingMode={billingMode}
+                    billingBusy={billingBusy}
+                    remainingAds={remainingAds}
+                    onTryTheme={(tId) => {
+                      sound.playClick();
+                      setTrialThemeId(tId);
+                      setScreen('theme_trial');
+                    }}
+                  />
+                )}
+              </Suspense>
             </div>
           )}
 
           {isInGame && (
             <div key={`${screen}-arena`} className="arena-stage">
-              <PlayArena
+              <Suspense fallback={<ModalLoadingFallback />}>
+                <PlayArena
                 key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${activeLiveEvent?.id ?? 'std'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
                 mode={screen === 'theme_trial' ? 'classic' : screen}
                 levelId={adventureLevelId}
@@ -2110,6 +1757,7 @@ const MainGameApp: React.FC = () => {
                 onShowToast={showToast}
                 onNextLevel={(nextId) => setAdventureLevelId(nextId)}
               />
+              </Suspense>
             </div>
           )}
         </div>

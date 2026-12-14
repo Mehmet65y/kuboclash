@@ -1,0 +1,577 @@
+:root {
+  --theme-image: url('/themes/classic-arena.webp');
+  --scrim-top: var(--kc-scrim-top, rgba(11, 20, 50, 0.32));
+  --scrim-bottom: var(--kc-scrim-bottom, rgba(9, 15, 38, 0.56));
+  --panel-bg: rgba(17, 29, 66, 0.92);
+  --panel-border: rgba(118, 165, 255, 0.34);
+  --panel-shadow: rgba(5, 10, 28, 0.75);
+  --accent: var(--kc-blue-bottom, #2563eb);
+  --accent2: var(--kc-gold-bottom, #f59e0b);
+  --text: #1A2B5C;
+  --muted: #52648E;
+
+  /* Warm Cream / Ivory ceramic game surfaces bridged to --kc-* single source of truth */
+  --cream-top: var(--kc-surface-cream-top, #FFFDF5);
+  --cream-bottom: var(--kc-surface-cream-bottom, #F3EAD8);
+  --cream-border: var(--kc-surface-cream-border, #D6C5A3);
+  --cream-lip: var(--kc-surface-cream-lip, #B09B76);
+  --cream-inset: var(--kc-surface-cream-inset, #E8DEC8);
+  --ink-dark: var(--kc-ink-dark, #1A2B5C);
+  --ink-mid: var(--kc-ink-mid, #52648E);
+  --chrome-top: #1e40af;
+  --chrome-bottom: #172554;
+  --chrome-border: #60a5fa;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  font-family: var(--kc-font-body, 'Nunito', 'Noto Sans Arabic', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', system-ui, -apple-system, 'Segoe UI', sans-serif);
+  color: var(--ink-dark);
+  background: var(--kc-royal-deep, #091436);
+  overscroll-behavior: none;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-display {
+  font-family: var(--kc-font-display, 'Baloo 2', 'Nunito', 'Noto Sans Arabic', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif);
+  font-weight: 700;
+  word-spacing: 0.08em;
+}
+
+/* Battery / Eco graphics mode */
+[data-graphics="eco"] .ambient-dot,
+[data-graphics="eco"] .btn-shine-sweep::after {
+  display: none !important;
+}
+[data-graphics="eco"] .modal-backdrop {
+  backdrop-filter: none !important;
+}
+
+/* RTL support for Arabic while keeping puzzle grid & numeric counters LTR */
+[dir="rtl"] .board-canvas-wrap,
+[dir="rtl"] .tray,
+[dir="rtl"] .tabular-nums {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.screen-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: kcScreenEnter var(--kc-anim-modal-enter-duration, 240ms) var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
+}
+
+@keyframes kcScreenEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.arena-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  animation: kcArenaEnter var(--kc-anim-modal-enter-duration, 260ms) var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
+}
+
+@keyframes kcArenaEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.tab-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: kcTabEnter 190ms var(--kc-anim-modal-enter-easing, cubic-bezier(0.2, 1.25, 0.35, 1)) both;
+}
+
+@keyframes kcTabEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Bold outlined game text utility */
+.game-stroke {
+  color: var(--kc-ink-on-dark, #f8fafc);
+  text-shadow: var(
+    --kc-text-stroke-shadow,
+    0 2.5px 0 rgba(12, 24, 62, 0.92),
+    -1.2px -1.2px 0 rgba(12, 24, 62, 0.85),
+    1.2px -1.2px 0 rgba(12, 24, 62, 0.85),
+    -1.2px 1.2px 0 rgba(12, 24, 62, 0.85),
+    1.2px 1.2px 0 rgba(12, 24, 62, 0.85)
+  );
+}
+
+button,
+.tray-slot,
+.hold-slot,
+.board-canvas {
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+.tray-slot,
+.tray-slot *,
+.hold-slot,
+.hold-slot *,
+.board-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Outer stage */
+.app-backdrop {
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background: radial-gradient(circle at 50% 0%, #1e3a8a 0%, #091128 70%);
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  position: relative;
+}
+
+/* Mobile Portrait Viewport:
+   - Menus keep KuboClash's signature vibrant Royal Blue backdrop
+   - Gameplay modes (Klasik, Macera, 1v1 VS, Trial) reveal the equipped Theme world */
+.phone-shell {
+  width: 100%;
+  max-width: 440px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  background-color: #1D4ED8;
+  background-image:
+    radial-gradient(circle at 50% 10%, rgba(147, 197, 253, 0.36) 0%, rgba(59, 130, 246, 0) 58%),
+    linear-gradient(180deg, #3B82F6 0%, #2563EB 52%, #1D4ED8 100%);
+  box-shadow: 0 0 60px rgba(12, 24, 62, 0.72);
+}
+
+.phone-shell.in-game {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  background-color: #102352;
+  background-image:
+    linear-gradient(180deg, var(--scrim-top) 0%, rgba(8, 15, 38, 0.08) 42%, var(--scrim-bottom) 100%),
+    var(--theme-image);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+/* Ambient Particles */
+.ambient-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  z-index: 1;
+}
+
+.ambient-dot {
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.ambient-layer.snow .ambient-dot {
+  background: var(--kc-ink-on-dark, #f8fafc);
+  opacity: 0.24;
+}
+
+.ambient-layer.embers .ambient-dot {
+  background: #fb923c;
+  opacity: 0.22;
+}
+
+.ambient-layer.bubbles .ambient-dot {
+  background: rgba(165, 243, 252, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  opacity: 0.25;
+}
+
+.ambient-layer.sparkles .ambient-dot,
+.ambient-layer.dust .ambient-dot {
+  background: #fef08a;
+  opacity: 0.22;
+}
+
+@keyframes fallSnow {
+  0% { transform: translateY(-20px) translateX(0); opacity: 0; }
+  15% { opacity: 0.8; }
+  85% { opacity: 0.65; }
+  100% { transform: translateY(880px) translateX(24px); opacity: 0; }
+}
+
+@keyframes riseEmber {
+  0% { transform: translateY(880px) scale(0.8); opacity: 0; }
+  20% { opacity: 0.9; }
+  85% { opacity: 0.5; }
+  100% { transform: translateY(-30px) translateX(-18px) scale(0.3); opacity: 0; }
+}
+
+@keyframes riseBubble {
+  0% { transform: translateY(880px) translateX(0); opacity: 0; }
+  20% { opacity: 0.7; }
+  85% { opacity: 0.55; }
+  100% { transform: translateY(-30px) translateX(14px); opacity: 0; }
+}
+
+@keyframes floatSparkle {
+  0%, 100% { transform: translateY(0) scale(0.6); opacity: 0; }
+  50% { transform: translateY(-26px) scale(1.1); opacity: 0.7; }
+}
+
+.shell-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ==========================================
+   GLOSSY JELLY 3D GAME BUTTONS (Royal Match / Brawl Stars)
+   ========================================== */
+.btn-game {
+  position: relative;
+  overflow: hidden;
+  min-height: var(--kc-touch-min, 44px);
+  border-radius: var(--kc-radius-button, 14px);
+  font-family: var(--kc-font-display, 'Baloo 2', 'Nunito', sans-serif);
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kc-space-8, 8px);
+  transition:
+    transform var(--kc-anim-button-press-duration, 85ms) var(--kc-anim-button-press-easing, cubic-bezier(0.2, 0.8, 0.3, 1)),
+    box-shadow var(--kc-anim-button-press-duration, 85ms) var(--kc-anim-button-press-easing, cubic-bezier(0.2, 0.8, 0.3, 1)),
+    filter 0.12s var(--kc-anim-button-press-easing, cubic-bezier(0.2, 0.8, 0.3, 1));
+}
+
+/* Signature silky specular curve (toned down to avoid glare) */
+.btn-game::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  right: 8px;
+  height: 40%;
+  border-radius: 12px 12px 24px 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.08) 100%);
+  pointer-events: none;
+}
+
+.btn-game:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.btn-game:disabled {
+  opacity: 0.92;
+  cursor: not-allowed;
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%) !important;
+  border-color: #cbd5e1 !important;
+  color: #f8fafc !important;
+  text-shadow: 0 1px 0 rgba(15, 23, 42, 0.42) !important;
+  box-shadow: 0 3px 0 #475569 !important;
+}
+
+.btn-gold {
+  padding: 11px 18px;
+  font-size: 15px;
+  color: #451a03;
+  border: 2px solid #fef08a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+  background: linear-gradient(180deg, var(--kc-gold-top, #fde047) 0%, var(--kc-gold-bottom, #f59e0b) 100%);
+  box-shadow: var(--kc-shadow-btn-gold, inset 0 2px 0 rgba(254, 249, 195, 0.8), 0 5px 0 #b45309, 0 10px 18px rgba(9, 16, 42, 0.36));
+}
+
+.btn-gold:active:not(:disabled) {
+  box-shadow: var(--kc-shadow-btn-pressed, 0 2px 0 #b45309, 0 3px 8px rgba(9, 16, 42, 0.25));
+}
+
+.btn-green {
+  padding: 13px 20px;
+  font-size: 17px;
+  color: var(--kc-ink-on-dark, #f8fafc);
+  border: 2px solid #86efac;
+  text-shadow: 0 1.5px 0 #14532d;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  box-shadow: var(--kc-shadow-btn-emerald, inset 0 2px 0 rgba(187, 247, 208, 0.72), 0 5px 0 #14532d, 0 10px 18px rgba(9, 16, 42, 0.36));
+}
+
+.btn-green:active:not(:disabled) {
+  box-shadow: var(--kc-shadow-btn-pressed, 0 2px 0 #15803d, 0 4px 10px rgba(9, 16, 42, 0.25));
+}
+
+.btn-battle {
+  padding: 16px 22px;
+  font-size: 20px;
+  color: var(--kc-ink-on-dark, #f8fafc);
+  border: 2.5px solid #fde68a;
+  text-shadow: 0 2.5px 0 #7c2d12, -1.2px -1.2px 0 #7c2d12, 1.2px -1.2px 0 #7c2d12, -1.2px 1.2px 0 #7c2d12, 1.2px 1.2px 0 #7c2d12;
+  background: linear-gradient(180deg, #fbbf24 0%, #f97316 55%, #ea580c 100%);
+  box-shadow: 0 6px 0 #9a3412, 0 14px 24px rgba(9, 16, 42, 0.42);
+}
+
+.btn-battle:active:not(:disabled) {
+  box-shadow: var(--kc-shadow-btn-pressed, 0 2px 0 #9a3412, 0 6px 12px rgba(9, 16, 42, 0.35));
+}
+
+.btn-blue {
+  padding: 12px 18px;
+  font-size: 15px;
+  color: var(--kc-ink-on-dark, #f8fafc);
+  border: 2px solid #93c5fd;
+  text-shadow: 0 1.5px 0 #1e3a8a;
+  background: linear-gradient(180deg, var(--kc-blue-top, #38bdf8) 0%, var(--kc-blue-bottom, #2563eb) 100%);
+  box-shadow: var(--kc-shadow-btn-royal, inset 0 2px 0 rgba(186, 230, 253, 0.65), 0 5px 0 #1d4ed8, 0 10px 18px rgba(9, 16, 42, 0.36));
+}
+
+.btn-blue:active:not(:disabled) {
+  box-shadow: var(--kc-shadow-btn-pressed, 0 2px 0 #1e40af, 0 4px 8px rgba(9, 16, 42, 0.25));
+}
+
+.btn-slate {
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--kc-ink-dark, #1A2B5C);
+  border: 2px solid var(--kc-surface-slate-border, #D6C5A3);
+  background: linear-gradient(180deg, var(--kc-surface-slate-top, #FFFDF5) 0%, var(--kc-surface-slate-bottom, #F3EAD8) 100%);
+  box-shadow: var(--kc-shadow-card-resting, 0 4px 0 #B09B76);
+}
+
+.btn-slate::before {
+  opacity: 0.65;
+}
+
+.btn-danger {
+  padding: 11px 16px;
+  font-size: 14px;
+  color: var(--kc-ink-on-dark, #f8fafc);
+  border: 2px solid #fecaca;
+  text-shadow: 0 1.5px 0 #7f1d1d;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  box-shadow: 0 5px 0 #991b1b, 0 8px 16px rgba(9, 16, 42, 0.34);
+}
+
+.btn-danger:active:not(:disabled) {
+  box-shadow: 0 2px 0 #991b1b, 0 4px 8px rgba(9, 16, 42, 0.28);
+}
+
+/* ==========================================
+   ROYAL BLUE SCULPTED TOP GAME BAR
+   ========================================== */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  gap: 10px;
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+  border-bottom: 3px solid #0f172a;
+  box-shadow: 0 4px 14px rgba(8, 15, 38, 0.38), inset 0 1px 0 rgba(191, 219, 254, 0.4);
+}
+
+.player-chip {
+  min-height: var(--kc-touch-min, 44px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  border-radius: var(--kc-radius-card, 18px);
+  background: linear-gradient(180deg, #dce6f7 0%, #c2d3ee 100%);
+  border: 2px solid #93c5fd;
+  box-shadow: 0 3px 0 #1e3a8a;
+  color: var(--ink-dark);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.player-chip:active {
+  transform: translateY(2px);
+}
+
+.player-chip-name {
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.1;
+  text-align: left;
+  color: var(--ink-dark);
+}
+
+.player-chip-league {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #2563eb;
+  text-align: left;
+}
+
+.pill-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trophy-pill {
+  min-height: var(--kc-touch-min, 44px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: var(--kc-radius-card, 18px);
+  background: linear-gradient(180deg, #422006 0%, #271202 100%);
+  border: 2px solid #facc15;
+  box-shadow: 0 3px 0 #1c0b01, inset 0 1px 0 rgba(254, 240, 138, 0.35);
+  color: #fef08a;
+  font-family: var(--kc-font-display, 'Baloo 2', 'Nunito', sans-serif);
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.trophy-pill:active {
+  transform: translateY(2px) scale(0.97);
+}
+
+.trophy-pill.is-bumping {
+  animation: trophyBumpPop 0.36s cubic-bezier(0.2, 1.35, 0.35, 1);
+}
+
+@keyframes trophyBumpPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.13); box-shadow: 0 3px 0 #1c0b01, 0 0 14px rgba(250, 204, 21, 0.6); }
+  100% { transform: scale(1); }
+}
+
+.circle-btn {
+  width: var(--kc-touch-min, 44px);
+  height: var(--kc-touch-min, 44px);
+  min-width: var(--kc-touch-min, 44px);
+  min-height: var(--kc-touch-min, 44px);
+  border-radius: var(--kc-radius-button, 14px);
+  border: 2px solid #93c5fd;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  box-shadow: 0 4px 0 #1e3a8a, inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+  color: var(--kc-ink-on-dark, #f8fafc);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform var(--kc-anim-button-press-duration, 85ms) var(--kc-anim-button-press-easing, cubic-bezier(0.2, 0.8, 0.3, 1));
+}
+
+.circle-btn.muted {
+  border-color: #94a3b8;
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  box-shadow: 0 4px 0 #1e293b, inset 0 1.5px 0 rgba(255, 255, 255, 0.25);
+  color: #e2e8f0;
+}
+
+.circle-btn:active {
+  transform: translateY(2px);
+}
+
+/* ==========================================
+   WARM CREAM CERAMIC GAME PANELS
+   ========================================== */
+.screen-body {
+  flex: 1;
+  padding: 12px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.game-panel,
+.studio-panel {
+  border-radius: var(--kc-radius-panel, 24px);
+  padding: var(--kc-space-16, 16px);
+  background: linear-gradient(180deg, var(--kc-surface-slate-top, #FFFDF5) 0%, var(--kc-surface-slate-bottom, #F3EAD8) 100%);
+  border: 2.5px solid var(--kc-surface-slate-border, #D6C5A3);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    var(--kc-shadow-card-raised, 0 6px 0 #B09B76, 0 16px 32px rgba(12, 24, 62, 0.34));
+  color: var(--kc-ink-dark, #1A2B5C);
+}
+
+/* Section heading directly on Royal Blue backdrop */
+.stage-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.stage-section-title {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--kc-ink-on-dark, #f8fafc);
+  text-shadow: 0 1.5px 0 rgba(12, 24, 62, 0.85);
+}
+
+.stage-section-sub {
+  font-size: 11px;
+  font-weight: 800;
+  color: #dbeafe;
+  text-shadow: 0 1px 2px rgba(9, 17, 40, 0.7);
+}
+
