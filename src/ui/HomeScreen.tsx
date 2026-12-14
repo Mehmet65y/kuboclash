@@ -40,6 +40,7 @@ import {
 interface HomeScreenProps {
   profile: PlayerProfile;
   language?: AppLanguage;
+  totalRuns?: number;
   onStartClassic: () => void;
   onStartAdventure: () => void;
   onOpenLeaderboard: () => void;
@@ -58,6 +59,7 @@ interface HomeScreenProps {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   profile,
   language = 'en',
+  totalRuns,
   onStartClassic,
   onStartAdventure,
   onOpenLeaderboard,
@@ -113,6 +115,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const liveEvent = getActiveLiveEvent();
   const liveEventProg = syncLiveEventState(profile.liveEventState);
 
+  const computedTotalRuns =
+    totalRuns ??
+    (profile.bestClassicScore > 0 ? 1 : 0) +
+      profile.vsWins +
+      profile.vsLosses +
+      profile.completedLevels.length;
+  const unlockDailyAndAdventure = computedTotalRuns >= 1 || profile.ftueCompleted;
+  const unlockWheelAndPass = computedTotalRuns >= 2;
+  const unlockVeteranFeatures = computedTotalRuns >= 3;
+
   return (
     <div className="home-stage">
       {/* Zone 1: Compact Header (Crest + Wordmark) */}
@@ -134,53 +146,59 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Zone 2: Center Showcase Framed by 54px Side Rails */}
       <div className="home-center-arena">
         {/* Left Rail (max 3 squircle tiles 52x52px) */}
-        <div className="home-side-rail home-side-rail--left">
-          <button
-            type="button"
-            className="home-rail-tile pass"
-            onClick={onOpenKuboPass}
-            aria-label={`${t(language, 'home_pass')} ${kuboPassLevel}/${KUBO_PASS_MAX_TIER}`}
-            title={`${t(language, 'home_pass')} ${kuboPassLevel}/${KUBO_PASS_MAX_TIER}`}
-          >
-            {claimablePass > 0 && (
-              <span className="home-rail-badge tabular-nums">{claimablePass}</span>
+        {unlockDailyAndAdventure && (
+          <div className="home-side-rail home-side-rail--left">
+            {unlockWheelAndPass && (
+              <button
+                type="button"
+                className="home-rail-tile pass"
+                onClick={onOpenKuboPass}
+                aria-label={`${t(language, 'home_pass')} ${kuboPassLevel}/${KUBO_PASS_MAX_TIER}`}
+                title={`${t(language, 'home_pass')} ${kuboPassLevel}/${KUBO_PASS_MAX_TIER}`}
+              >
+                {claimablePass > 0 && (
+                  <span className="home-rail-badge tabular-nums">{claimablePass}</span>
+                )}
+                <CrownTierIcon size={22} color="#451A03" />
+                <span className="home-rail-tag tabular-nums">
+                  {kuboPassLevel}/{KUBO_PASS_MAX_TIER}
+                </span>
+              </button>
             )}
-            <CrownTierIcon size={22} color="#451A03" />
-            <span className="home-rail-tag tabular-nums">
-              {kuboPassLevel}/{KUBO_PASS_MAX_TIER}
-            </span>
-          </button>
 
-          <button
-            type="button"
-            className="home-rail-tile"
-            onClick={onOpenDailyHub}
-            aria-label={t(language, 'home_daily')}
-            title={t(language, 'home_daily')}
-          >
-            {claimableDaily > 0 && (
-              <span className="home-rail-badge tabular-nums">{claimableDaily}</span>
+            <button
+              type="button"
+              className="home-rail-tile"
+              onClick={onOpenDailyHub}
+              aria-label={t(language, 'home_daily')}
+              title={t(language, 'home_daily')}
+            >
+              {claimableDaily > 0 && (
+                <span className="home-rail-badge tabular-nums">{claimableDaily}</span>
+              )}
+              <CalendarGiftIcon size={22} color="#38BDF8" />
+              <span className="home-rail-tag">{t(language, 'home_daily')}</span>
+            </button>
+
+            {unlockVeteranFeatures && (
+              <button
+                type="button"
+                className="home-rail-tile"
+                onClick={onOpenClub}
+                title={club ? club.name : t(language, 'home_club_action')}
+                aria-label={
+                  club
+                    ? `${t(language, 'home_club')}: ${club.name}`
+                    : `${t(language, 'home_club')} — ${t(language, 'home_club_action')}`
+                }
+              >
+                {clubChestReady && <span className="home-rail-alert-dot" aria-hidden="true" />}
+                <UsersDuoIcon size={22} color="#7DD3FC" />
+                <span className="home-rail-tag">{t(language, 'home_club')}</span>
+              </button>
             )}
-            <CalendarGiftIcon size={22} color="#38BDF8" />
-            <span className="home-rail-tag">{t(language, 'home_daily')}</span>
-          </button>
-
-          <button
-            type="button"
-            className="home-rail-tile"
-            onClick={onOpenClub}
-            title={club ? club.name : t(language, 'home_club_action')}
-            aria-label={
-              club
-                ? `${t(language, 'home_club')}: ${club.name}`
-                : `${t(language, 'home_club')} — ${t(language, 'home_club_action')}`
-            }
-          >
-            {clubChestReady && <span className="home-rail-alert-dot" aria-hidden="true" />}
-            <UsersDuoIcon size={22} color="#7DD3FC" />
-            <span className="home-rail-tag">{t(language, 'home_club')}</span>
-          </button>
-        </div>
+          </div>
+        )}
 
         {/* Center Showcase Pedestal */}
         <div className="arena-showcase-pedestal">
@@ -267,53 +285,57 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
 
         {/* Right Rail (max 3 squircle tiles 52x52px) */}
-        <div className="home-side-rail home-side-rail--right">
-          <button
-            type="button"
-            className="home-rail-tile event"
-            onClick={onStartLiveEvent}
-            title={`${liveEvent.badgeText} — ${liveEvent.title}`}
-            aria-label={`${liveEvent.title}${!liveEventProg.milestoneClaimed ? ` (+${liveEvent.rewardTrophies})` : ''}`}
-          >
-            {!liveEventProg.milestoneClaimed && (
-              <span className="home-rail-pill gold tabular-nums">+{liveEvent.rewardTrophies}</span>
+        {unlockDailyAndAdventure && (
+          <div className="home-side-rail home-side-rail--right">
+            {unlockVeteranFeatures && (
+              <button
+                type="button"
+                className="home-rail-tile event"
+                onClick={onStartLiveEvent}
+                title={`${liveEvent.badgeText} — ${liveEvent.title}`}
+                aria-label={`${liveEvent.title}${!liveEventProg.milestoneClaimed ? ` (+${liveEvent.rewardTrophies})` : ''}`}
+              >
+                {!liveEventProg.milestoneClaimed && (
+                  <span className="home-rail-pill gold tabular-nums">+{liveEvent.rewardTrophies}</span>
+                )}
+                <FlameStreakIcon size={22} color={liveEvent.accent} />
+                <span className="home-rail-tag">{liveEvent.title}</span>
+              </button>
             )}
-            <FlameStreakIcon size={22} color={liveEvent.accent} />
-            <span className="home-rail-tag">{liveEvent.title}</span>
-          </button>
 
-          {onOpenLuckyWheel && (
-            <button
-              type="button"
-              className="home-rail-tile event"
-              onClick={onOpenLuckyWheel}
-              title={t(language, 'home_lucky_wheel')}
-              aria-label={t(language, 'home_lucky_wheel')}
-            >
-              {freeSpinReady && (
-                <span className="home-rail-pill free">{t(language, 'home_free_tag')}</span>
-              )}
-              <SparkleMagicIcon size={22} color="#FDE047" />
-              <span className="home-rail-tag">{t(language, 'home_lucky_wheel')}</span>
-            </button>
-          )}
+            {unlockWheelAndPass && onOpenLuckyWheel && (
+              <button
+                type="button"
+                className="home-rail-tile event"
+                onClick={onOpenLuckyWheel}
+                title={t(language, 'home_lucky_wheel')}
+                aria-label={t(language, 'home_lucky_wheel')}
+              >
+                {freeSpinReady && (
+                  <span className="home-rail-pill free">{t(language, 'home_free_tag')}</span>
+                )}
+                <SparkleMagicIcon size={22} color="#FDE047" />
+                <span className="home-rail-tag">{t(language, 'home_lucky_wheel')}</span>
+              </button>
+            )}
 
-          {onOpenFlashDeal && (
-            <button
-              type="button"
-              className="home-rail-tile deal"
-              onClick={() => onOpenFlashDeal(flashDeal)}
-              aria-label={`${t(language, 'shop_daily_deal')}: ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${formatTRY(flashDeal.priceTRY)} • ${flashCountdown}`}
-              title={`${t(language, 'shop_daily_deal')} • ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${flashCountdown}`}
-            >
-              <span className="home-rail-pill deal tabular-nums">
-                {flashSavingsPct > 0 ? `-%${flashSavingsPct}` : flashCountdown}
-              </span>
-              <ShopBagGameIcon size={22} color="#38BDF8" />
-              <span className="home-rail-tag tabular-nums">{formatTRY(flashDeal.priceTRY)}</span>
-            </button>
-          )}
-        </div>
+            {unlockVeteranFeatures && onOpenFlashDeal && (
+              <button
+                type="button"
+                className="home-rail-tile deal"
+                onClick={() => onOpenFlashDeal(flashDeal)}
+                aria-label={`${t(language, 'shop_daily_deal')}: ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${formatTRY(flashDeal.priceTRY)} • ${flashCountdown}`}
+                title={`${t(language, 'shop_daily_deal')} • ${getLocalizedBundleName(language, flashDeal.id, flashDeal.name)} • ${flashCountdown}`}
+              >
+                <span className="home-rail-pill deal tabular-nums">
+                  {flashSavingsPct > 0 ? `-%${flashSavingsPct}` : flashCountdown}
+                </span>
+                <ShopBagGameIcon size={22} color="#38BDF8" />
+                <span className="home-rail-tag tabular-nums">{formatTRY(flashDeal.priceTRY)}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Zone 3: Thumb-Zone Play Deck */}
@@ -323,41 +345,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {t(language, 'home_classic_play')}
         </button>
 
-        <div className="home-secondary-deck">
-          <button
-            type="button"
-            className="mode-tile-adventure home-adventure-tile"
-            onClick={onStartAdventure}
-          >
-            <span className="home-adventure-tile-left">
-              <SparkleMagicIcon size={18} color="#FEF08A" />
-              <span className="mode-tile-title">{t(language, 'home_adventure')}</span>
-            </span>
-            <span className="home-adventure-tile-right">
-              <span className="mode-tile-sub tabular-nums">
-                {profile.completedLevels.length}/{ADVENTURE_LEVELS.length}
-              </span>
-              <ChevronRightIcon size={16} color="#E0F2FE" />
-            </span>
-          </button>
-
-          {onOpenInventory && (
+        {unlockDailyAndAdventure && (
+          <div className="home-secondary-deck">
             <button
               type="button"
-              className="home-inventory-squircle"
-              onClick={onOpenInventory}
-              aria-label={`Envanter: ${totalPotions} İksir${activeBuffCount > 0 ? ` • ${activeBuffCount} AKTİF` : ''}`}
-              title={`${totalPotions} İksir${activeBuffCount > 0 ? ` • ${activeBuffCount} AKTİF` : ''}`}
+              className="mode-tile-adventure home-adventure-tile"
+              onClick={onStartAdventure}
             >
-              {(activeBuffCount > 0 || totalPotions > 0) && (
-                <span className={`home-inventory-badge tabular-nums${activeBuffCount > 0 ? ' is-active' : ''}`}>
-                  {activeBuffCount > 0 ? `${activeBuffCount} AKTİF` : `×${totalPotions}`}
+              <span className="home-adventure-tile-left">
+                <SparkleMagicIcon size={18} color="#FEF08A" />
+                <span className="mode-tile-title">{t(language, 'home_adventure')}</span>
+              </span>
+              <span className="home-adventure-tile-right">
+                <span className="mode-tile-sub tabular-nums">
+                  {profile.completedLevels.length}/{ADVENTURE_LEVELS.length}
                 </span>
-              )}
-              <Backpack3DIcon size={26} />
+                <ChevronRightIcon size={16} color="#E0F2FE" />
+              </span>
             </button>
-          )}
-        </div>
+
+            {onOpenInventory && (
+              <button
+                type="button"
+                className="home-inventory-squircle"
+                onClick={onOpenInventory}
+                aria-label={`Envanter: ${totalPotions} İksir${activeBuffCount > 0 ? ` • ${activeBuffCount} AKTİF` : ''}`}
+                title={`${totalPotions} İksir${activeBuffCount > 0 ? ` • ${activeBuffCount} AKTİF` : ''}`}
+              >
+                {(activeBuffCount > 0 || totalPotions > 0) && (
+                  <span className={`home-inventory-badge tabular-nums${activeBuffCount > 0 ? ' is-active' : ''}`}>
+                    {activeBuffCount > 0 ? `${activeBuffCount} AKTİF` : `×${totalPotions}`}
+                  </span>
+                )}
+                <Backpack3DIcon size={26} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

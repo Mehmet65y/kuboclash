@@ -203,8 +203,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   eventRemainingRef.current = eventRemaining;
   const eventEndTimeMsRef = useRef<number | null>(null);
   const [tutorialStep, setTutorialStep] = useState<0 | 1 | 2>(() =>
-    mode === 'classic' && !trialThemeId && !profile.tutorialCompleted ? 1 : 0
+    mode === 'classic' && !trialThemeId && !profile.ftueCompleted && !profile.tutorialCompleted ? 1 : 0
   );
+  const [ftueHintVisible, setFtueHintVisible] = useState(false);
+  const onCompleteTutorialRef = useRef(onCompleteTutorial);
+  onCompleteTutorialRef.current = onCompleteTutorial;
   const [shareBusy, setShareBusy] = useState(false);
 
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -270,6 +273,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     | { kind: 'adventure_win'; earnedTrophies: number; stars: 1 | 2 | 3 }
     | { kind: 'adventure_lose'; outOfMoves?: boolean }
   >(null);
+  const [deadlockNotice, setDeadlockNotice] = useState<string | null>(null);
+  const [endModalCollapsed, setEndModalCollapsed] = useState(false);
+  const deadlockDelayTimerRef = useRef<number | null>(null);
 
   const scoreRef = useRef(score);
   scoreRef.current = score;
@@ -412,6 +418,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         window.clearTimeout(oppEmoteReplyTimerRef.current);
         oppEmoteReplyTimerRef.current = null;
       }
+      if (deadlockDelayTimerRef.current) {
+        window.clearTimeout(deadlockDelayTimerRef.current);
+        deadlockDelayTimerRef.current = null;
+      }
+      setDeadlockNotice(null);
+      setEndModalCollapsed(false);
       setVsRescuesLeft(1);
       setVsEliminated(false);
       setVsRescueBanner(null);
@@ -438,6 +450,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setIceBrokenTotal(0);
       setMovesUsed(0);
       setGoldFeverTurns(0);
+      setFtueHintVisible(false);
       const initialEventDuration = liveEvent?.durationSeconds ?? 0;
       eventRemainingRef.current = initialEventDuration;
       eventEndTimeMsRef.current = initialEventDuration > 0 ? Date.now() + initialEventDuration * 1000 : null;
@@ -517,6 +530,19 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     },
     [mode, level, activeMmrFilter, vsConfig, vsTotalSeconds, liveEvent, profile.bestClassicScore]
   );
+
+  useEffect(() => {
+    setEndModalCollapsed(false);
+  }, [endState]);
+
+  useEffect(() => {
+    return () => {
+      if (deadlockDelayTimerRef.current) {
+        window.clearTimeout(deadlockDelayTimerRef.current);
+        deadlockDelayTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Run only once per PlayArena mount (App.tsx keys PlayArena by mode/level/room)
   // so finishing a VS match and updating profile.vsRating NEVER auto-restarts a new match!
@@ -888,6 +914,62 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     return previewClear(grid, drag.piece, hoverCoord.r, hoverCoord.c);
   }, [drag, hoverCoord, grid]);
 
+  // FTUE 2-second idle ghost hint before first placement & 60-second auto-complete cap
+  useEffect(() => {
+    if (
+      mode !== 'classic' ||
+      isTrialMode ||
+      tutorialStep !== 1 ||
+      movesUsed > 0 ||
+      Boolean(drag) ||
+      Boolean(endState) ||
+      pauseOpen
+    ) {
+      setFtueHintVisible(false);
+      return;
+    }
+    const hintTimer = window.setTimeout(() => {
+      setFtueHintVisible(true);
+    }, 2000);
+    return () => window.clearTimeout(hintTimer);
+  }, [mode, isTrialMode, tutorialStep, movesUsed, drag, endState, pauseOpen]);
+
+  const isTutorialActive = tutorialStep > 0;
+  useEffect(() => {
+    if (mode !== 'classic' || isTrialMode || !isTutorialActive) {
+      return;
+    }
+    const autoCompleteTimer = window.setTimeout(() => {
+      setTutorialStep(0);
+      setFtueHintVisible(false);
+      onCompleteTutorialRef.current?.();
+    }, 60000);
+    return () => window.clearTimeout(autoCompleteTimer);
+  }, [isTutorialActive, isTrialMode, mode]);
+
+  const ftueGhost = useMemo(() => {
+    if (!ftueHintVisible || tutorialStep === 0 || mode !== 'classic' || isTrialMode || drag) {
+      return null;
+    }
+    let best: { piece: Piece; coord: Coord; preview: ReturnType<typeof previewClear>; score: number } | null = null;
+    for (const piece of tray) {
+      if (!piece) continue;
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          if (!canPlacePiece(grid, piece, r, c)) continue;
+          const preview = previewClear(grid, piece, r, c);
+          const clearCount = preview.rows.length + preview.cols.length;
+          const centerDist = Math.abs(r + piece.height / 2 - GRID_SIZE / 2) + Math.abs(c + piece.width / 2 - GRID_SIZE / 2);
+          const candidateScore = clearCount * 100 - centerDist;
+          if (!best || candidateScore > best.score) {
+            best = { piece, coord: { r, c }, preview, score: candidateScore };
+          }
+        }
+      }
+    }
+    return best ? { piece: best.piece, coord: best.coord, preview: best.preview } : null;
+  }, [ftueHintVisible, tutorialStep, mode, isTrialMode, drag, tray, grid]);
+
   const checkAdventureVictory = useCallback(
     (newScore: number, newLines: number, newIceBroken: number, nextGrid: Grid, usedMoves: number): boolean => {
       if (mode !== 'adventure' || !level) return false;
@@ -920,36 +1002,34 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         initSession();
         return;
       }
-      if (mode === 'classic') {
-        sound.playLose();
-        effectSeqRef.current += 1;
-        setEffectEvent({
-          id: effectSeqRef.current,
-          clearedCoords: [],
-          bombExplosions: [],
-          prismChains: [],
-          shake: true,
-          gameOver: true,
-        });
-        const earnedTrophies = calculateClassicTrophies(currentScore);
-        const isNewRecord = currentScore > previousBestRef.current && currentScore > 0;
-        setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
-        reportSessionOnce('classic', currentScore);
-        onClassicFinish(currentScore, earnedTrophies);
-      } else {
-        sound.playLose();
-        effectSeqRef.current += 1;
-        setEffectEvent({
-          id: effectSeqRef.current,
-          clearedCoords: [],
-          bombExplosions: [],
-          prismChains: [],
-          shake: true,
-          gameOver: true,
-        });
-        reportSessionOnce('adventure', currentScore, false);
-        setEndState({ kind: 'adventure_lose' });
-      }
+      if (deadlockDelayTimerRef.current !== null) return;
+
+      sound.playLose();
+      effectSeqRef.current += 1;
+      setEffectEvent({
+        id: effectSeqRef.current,
+        clearedCoords: [],
+        bombExplosions: [],
+        prismChains: [],
+        shake: true,
+        gameOver: true,
+      });
+      setDeadlockNotice('Hamle Kalmadı!');
+
+      deadlockDelayTimerRef.current = window.setTimeout(() => {
+        deadlockDelayTimerRef.current = null;
+        setDeadlockNotice(null);
+        if (mode === 'classic') {
+          const earnedTrophies = calculateClassicTrophies(currentScore);
+          const isNewRecord = currentScore > previousBestRef.current && currentScore > 0;
+          setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
+          reportSessionOnce('classic', currentScore);
+          onClassicFinish(currentScore, earnedTrophies);
+        } else {
+          reportSessionOnce('adventure', currentScore, false);
+          setEndState({ kind: 'adventure_lose' });
+        }
+      }, 1100);
     },
     [isTrialMode, initSession, mode, reportSessionOnce, onClassicFinish]
   );
@@ -1000,11 +1080,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         sound.playUnlock();
       }
 
-      if (tutorialStep === 1) {
-        setTutorialStep(2);
-      } else if (tutorialStep === 2 && (linesCleared > 0 || nextMoves >= 3)) {
-        setTutorialStep(0);
-        onCompleteTutorial?.();
+      if (tutorialStep > 0) {
+        setFtueHintVisible(false);
+        if (linesCleared > 0 || nextMoves >= 2) {
+          setTutorialStep(0);
+          onCompleteTutorial?.();
+        } else if (tutorialStep === 1) {
+          setTutorialStep(2);
+        }
       }
 
       const nextVisual = getStreakTierVisual(breakdown.newStreak);
@@ -1204,6 +1287,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       }
 
       if (mode === 'adventure' && level?.maxMoves && nextMoves >= level.maxMoves) {
+        if (deadlockDelayTimerRef.current !== null) return true;
         sound.playLose();
         effectSeqRef.current += 1;
         setEffectEvent({
@@ -1214,8 +1298,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           shake: true,
           gameOver: true,
         });
-        reportSessionOnce('adventure', nextScore, false);
-        setEndState({ kind: 'adventure_lose', outOfMoves: true });
+        setDeadlockNotice('Hamle Hakkı Bitti!');
+        deadlockDelayTimerRef.current = window.setTimeout(() => {
+          deadlockDelayTimerRef.current = null;
+          setDeadlockNotice(null);
+          reportSessionOnce('adventure', nextScore, false);
+          setEndState({ kind: 'adventure_lose', outOfMoves: true });
+        }, 1100);
         return true;
       }
 
@@ -1346,7 +1435,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     if (dragRef.current) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const piece = tray[idx];
-    if (!piece || endState || vsStage !== 'playing') return;
+    if (!piece || endState || deadlockNotice || vsStage !== 'playing') return;
 
     if (activeAbility === 'rotate') {
       const rotated = rotatePiece90(piece);
@@ -1403,7 +1492,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   };
 
   const handleAbilityClick = (type: AbilityType) => {
-    if (mode === 'vs' || endState) return;
+    if (mode === 'vs' || endState || deadlockNotice) return;
     if (profile.abilities[type] <= 0) return;
 
     if (type === 'reroll') {
@@ -1985,15 +2074,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         </div>
       )}
 
-      {/* First-Time Interactive 2-Step Onboarding Coach */}
-      {tutorialStep > 0 && !endState && !pauseOpen && (
+      {/* First-Time Interactive 2-Step Onboarding Coach (Zero-Text-Wall) */}
+      {mode === 'classic' && !isTrialMode && tutorialStep > 0 && !endState && !pauseOpen && (
         <div className="tutorial-coach-strip" role="status">
           <div className="tutorial-coach-text">
             <span className="tutorial-step-pill">{tutorialStep}/2</span>
             <span>
               {tutorialStep === 1
-                ? 'Alttaki bir parçayı sürükleyip 8×8 tahtaya bırak!'
-                : 'Tam satır/sütun sil! 3 hamlelik Seri Kalkanı kombonu korur.'}
+                ? 'Bloku tahtaya sürükle'
+                : 'Satırı veya sütunu doldur, patlat!'}
             </span>
           </div>
           <button
@@ -2002,6 +2091,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             onClick={() => {
               sound.playClick();
               setTutorialStep(0);
+              setFtueHintVisible(false);
               onCompleteTutorial?.();
             }}
           >
@@ -2012,6 +2102,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       {/* 8x8 Canvas Board */}
       <div className="board-wrap" ref={boardWrapRef}>
+        {deadlockNotice && (
+          <div className="game-over-pending-banner" role="status" aria-live="polite">
+            {deadlockNotice}
+          </div>
+        )}
         {tutorialStep === 1 && !drag && !endState && (
           <div className="tutorial-floating-hand" aria-hidden="true">
             <HandGuideIcon size={34} />
@@ -2021,9 +2116,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           grid={grid}
           theme={theme}
           skin={skin}
-          hoverPiece={drag?.piece ?? null}
-          hoverCoord={hoverCoord}
-          clearPreview={clearPreview}
+          hoverPiece={drag?.piece ?? ftueGhost?.piece ?? null}
+          hoverCoord={hoverCoord ?? ftueGhost?.coord ?? null}
+          clearPreview={clearPreview ?? ftueGhost?.preview ?? null}
           bombTargetMode={activeAbility === 'bomb'}
           bombHoverCoord={bombHoverCoord}
           effectEvent={effectEvent}
@@ -2278,6 +2373,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 style={{ flex: 1, minHeight: 48, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
+                  if (mode === 'classic' && scoreRef.current > 0 && !sessionReportedRef.current && !isTrialMode) {
+                    reportSessionOnce('classic', scoreRef.current);
+                    onClassicFinish(scoreRef.current, calculateClassicTrophies(scoreRef.current));
+                  }
                   initSession(false);
                 }}
               >
@@ -2288,8 +2387,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 style={{ flex: 1, minHeight: 48, fontSize: 13 }}
                 onClick={() => {
                   sound.playClick();
-                  if (mode === 'classic' && scoreRef.current > 0) {
+                  if (mode === 'classic' && scoreRef.current > 0 && !sessionReportedRef.current && !isTrialMode) {
                     reportSessionOnce('classic', scoreRef.current);
+                    onClassicFinish(scoreRef.current, calculateClassicTrophies(scoreRef.current));
                   }
                   setPauseOpen(false);
                   onBack();
@@ -2675,9 +2775,24 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       })()}
 
       {/* Classic / Adventure End Modal */}
-      {endState && (
+      {endState &&
+        !((endState.kind === 'classic_over' || endState.kind === 'adventure_lose') && endModalCollapsed) && (
         <div className="modal-backdrop">
           <div className="modal-card modal-enter">
+            {(endState.kind === 'classic_over' || endState.kind === 'adventure_lose') && (
+              <button
+                type="button"
+                className="modal-collapse-board-btn"
+                onClick={() => {
+                  sound.playClick();
+                  setEndModalCollapsed(true);
+                }}
+                title="Tahtayı Gör"
+                aria-label="Tahtayı Gör"
+              >
+                <CloseCrossIcon size={18} />
+              </button>
+            )}
             {endState.kind === 'classic_over' && endState.isNewRecord && (
               <div className="new-record-ribbon">
                 <CrownTierIcon size={16} color="#451a03" /> YENİ REKOR!
@@ -2831,6 +2946,54 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           </div>
         </div>
       )}
+      {endState &&
+        (endState.kind === 'classic_over' || endState.kind === 'adventure_lose') &&
+        endModalCollapsed && (
+          <div className="game-over-collapsed-dock" role="region" aria-label="Oyun Sonu Özeti">
+            <div className="game-over-collapsed-summary">
+              <span className="game-over-collapsed-title">
+                {endState.kind === 'adventure_lose' && endState.outOfMoves
+                  ? 'Hamle Hakkı Bitti'
+                  : 'Hamle Kalmadı'}
+              </span>
+              <span className="game-over-collapsed-score tabular-nums">
+                {score.toLocaleString('tr-TR')} Puan
+              </span>
+            </div>
+            <div className="game-over-collapsed-actions">
+              <GameButton
+                variant={endState.kind === 'classic_over' && endState.isNewRecord ? 'gold' : 'green'}
+                className="game-over-dock-btn"
+                onClick={() => {
+                  sound.playClick();
+                  initSession(false);
+                }}
+              >
+                <RefreshTrayIcon size={15} /> Tekrar Oyna
+              </GameButton>
+              <GameButton
+                variant="blue"
+                className="game-over-dock-btn"
+                onClick={() => {
+                  sound.playClick();
+                  setEndModalCollapsed(false);
+                }}
+              >
+                Özeti Aç
+              </GameButton>
+              <GameButton
+                variant="slate"
+                className="game-over-dock-btn"
+                onClick={() => {
+                  sound.playClick();
+                  onBack();
+                }}
+              >
+                Ana Menü
+              </GameButton>
+            </div>
+          </div>
+        )}
       {/* Quick Ability Restock Sheet (0-Stock Contextual Conversion) */}
       {restockAbility && mode !== 'vs' && (() => {
         const meta = ABILITY_CATALOG.find((a) => a.id === restockAbility);

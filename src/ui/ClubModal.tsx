@@ -29,7 +29,25 @@ interface ClubModalProps {
   onCreateClub: (name: string) => void;
   onLeaveClub: () => void;
   onClaimChest: () => void;
+  onUpdateClub?: (patch: {
+    name?: string;
+    motto?: string;
+    emblemColor?: string;
+    minTrophies?: number;
+    joinPolicy?: 'open' | 'approval';
+  }) => void;
+  onKickMember?: (memberId: string) => void;
 }
+
+const CLUB_EMBLEM_COLORS = ['#2563EB', '#F59E0B', '#10B981', '#E11D48', '#8B5CF6'] as const;
+const CLUB_MIN_TROPHY_OPTIONS = [0, 250, 500, 1000] as const;
+
+type ClubWithMeta = NonNullable<ReturnType<typeof syncClubState>> & {
+  motto?: string;
+  emblemColor?: string;
+  minTrophies?: number;
+  joinPolicy?: 'open' | 'approval';
+};
 
 export const ClubModal: React.FC<ClubModalProps> = ({
   profile,
@@ -38,12 +56,22 @@ export const ClubModal: React.FC<ClubModalProps> = ({
   onCreateClub,
   onLeaveClub,
   onClaimChest,
+  onUpdateClub,
+  onKickMember,
 }) => {
   const [clubNameInput, setClubNameInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [browseTab, setBrowseTab] = useState<'join' | 'create'>('join');
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [editingClub, setEditingClub] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editMotto, setEditMotto] = useState('');
+  const [editColor, setEditColor] = useState<string>(CLUB_EMBLEM_COLORS[0]);
+  const [editJoinPolicy, setEditJoinPolicy] = useState<'open' | 'approval'>('open');
+  const [editMinTrophies, setEditMinTrophies] = useState<number>(0);
   const club = syncClubState(profile.club, profile);
+  const clubMeta = club as ClubWithMeta | null;
+  const isLeader = Boolean(club?.members.some((m) => m.isPlayer && m.role === 'Başkan'));
 
   useEffect(() => {
     if (!confirmLeave) return;
@@ -53,6 +81,7 @@ export const ClubModal: React.FC<ClubModalProps> = ({
 
   useEffect(() => {
     setConfirmLeave(false);
+    setEditingClub(false);
   }, [club?.id]);
   const totalLines = getClubTotalLines(club);
   const chestReady = isClubChestReady(club);
@@ -75,7 +104,18 @@ export const ClubModal: React.FC<ClubModalProps> = ({
         {/* AAA Dark Sapphire Club Vault Header */}
         <div className="vault-header">
           <div className="vault-title-cluster">
-            <div className="vault-emblem-badge blue">
+            <div
+              className="vault-emblem-badge blue"
+              style={
+                clubMeta?.emblemColor
+                  ? {
+                      background: clubMeta.emblemColor,
+                      borderColor: clubMeta.emblemColor,
+                      boxShadow: `0 4px 14px ${clubMeta.emblemColor}66`,
+                    }
+                  : undefined
+              }
+            >
               {club ? (
                 <ClubCrestArt size={28} clubId={club.id} />
               ) : (
@@ -89,11 +129,39 @@ export const ClubModal: React.FC<ClubModalProps> = ({
               <h2 className="vault-title font-display">
                 {club ? club.name : 'KUBO KULÜBÜ'}
               </h2>
+              {clubMeta?.motto && (
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#cbd5e1', marginTop: 2, lineHeight: 1.3 }}>
+                  {clubMeta.motto}
+                </div>
+              )}
             </div>
           </div>
-          <button type="button" className="vault-close-btn" onClick={onClose} aria-label="Kapat">
-            <CloseCrossIcon size={18} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            {club && isLeader && (
+              <GameButton
+                variant={editingClub ? 'slate' : 'gold'}
+                style={{ padding: '6px 10px', fontSize: 11.5 }}
+                onClick={() => {
+                  sound.playClick();
+                  if (!editingClub) {
+                    setEditName(club.name);
+                    setEditMotto(clubMeta?.motto ?? '');
+                    setEditColor(clubMeta?.emblemColor ?? CLUB_EMBLEM_COLORS[0]);
+                    setEditJoinPolicy(clubMeta?.joinPolicy ?? 'open');
+                    setEditMinTrophies(clubMeta?.minTrophies ?? 0);
+                    setEditingClub(true);
+                  } else {
+                    setEditingClub(false);
+                  }
+                }}
+              >
+                {editingClub ? 'Vazgeç' : 'Kulübü Düzenle'}
+              </GameButton>
+            )}
+            <button type="button" className="vault-close-btn" onClick={onClose} aria-label="Kapat">
+              <CloseCrossIcon size={18} />
+            </button>
+          </div>
         </div>
 
         {!club ? (
@@ -256,6 +324,174 @@ export const ClubModal: React.FC<ClubModalProps> = ({
           </>
         ) : (
           <>
+            {isLeader && editingClub && (
+              <div
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                  padding: '12px 14px',
+                  marginBottom: 10,
+                  borderRadius: 14,
+                  background: 'rgba(15, 23, 42, 0.72)',
+                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  textAlign: 'left',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label htmlFor="club-edit-name" className="club-name-label">
+                    Kulüp Adı (3–24 karakter)
+                  </label>
+                  <input
+                    id="club-edit-name"
+                    type="text"
+                    className="club-name-input"
+                    minLength={3}
+                    maxLength={24}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label htmlFor="club-edit-motto" className="club-name-label">
+                    Kulüp Sloganı / Açıklama (en fazla 60 karakter)
+                  </label>
+                  <input
+                    id="club-edit-motto"
+                    type="text"
+                    className="club-name-input"
+                    maxLength={60}
+                    placeholder="Kulüp sloganı veya kısa açıklama..."
+                    value={editMotto}
+                    onChange={(e) => setEditMotto(e.target.value)}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span className="club-name-label">Arma Rengi</span>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {CLUB_EMBLEM_COLORS.map((color) => {
+                      const selected = editColor === color;
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          aria-label={`Arma rengi ${color}`}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            sound.playClick();
+                            setEditColor(color);
+                          }}
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: '50%',
+                            background: color,
+                            border: selected ? '3px solid #ffffff' : '2px solid rgba(255,255,255,0.28)',
+                            boxShadow: selected ? `0 0 0 2px ${color}` : 'none',
+                            cursor: 'pointer',
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span className="club-name-label">Katılım Türü</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {(
+                      [
+                        { id: 'open', label: 'Herkese Açık' },
+                        { id: 'approval', label: 'Onaylı' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = editJoinPolicy === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setEditJoinPolicy(opt.id);
+                          }}
+                          style={{
+                            flex: 1,
+                            padding: '6px 10px',
+                            borderRadius: 9,
+                            border: active ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.3)',
+                            background: active ? 'rgba(56, 189, 248, 0.22)' : 'rgba(15, 23, 42, 0.5)',
+                            color: active ? '#f8fafc' : '#cbd5e1',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span className="club-name-label">Min. Kupa</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {CLUB_MIN_TROPHY_OPTIONS.map((trophies) => {
+                      const active = editMinTrophies === trophies;
+                      return (
+                        <button
+                          key={trophies}
+                          type="button"
+                          onClick={() => {
+                            sound.playClick();
+                            setEditMinTrophies(trophies);
+                          }}
+                          className="tabular-nums"
+                          style={{
+                            flex: 1,
+                            padding: '6px 8px',
+                            borderRadius: 9,
+                            border: active ? '1px solid #facc15' : '1px solid rgba(148, 163, 184, 0.3)',
+                            background: active ? 'rgba(250, 204, 21, 0.2)' : 'rgba(15, 23, 42, 0.5)',
+                            color: active ? '#fef08a' : '#cbd5e1',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {trophies}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <GameButton
+                  variant="green"
+                  disabled={editName.trim().length < 3 || editName.trim().length > 24}
+                  style={{ width: '100%', padding: '9px 14px', fontSize: 13.5 }}
+                  onClick={() => {
+                    const trimmedName = editName.trim();
+                    if (trimmedName.length < 3 || trimmedName.length > 24) return;
+                    sound.playClick();
+                    onUpdateClub?.({
+                      name: trimmedName,
+                      motto: editMotto.trim().slice(0, 60),
+                      emblemColor: editColor,
+                      minTrophies: editMinTrophies,
+                      joinPolicy: editJoinPolicy,
+                    });
+                    setEditingClub(false);
+                  }}
+                >
+                  Kaydet
+                </GameButton>
+              </div>
+            )}
+
             {/* 3D Shared Team Chest Vault Stage */}
             <div className={`club-chest-vault ${chestReady ? 'ready' : ''}`}>
               <div className="club-chest-top">
@@ -341,10 +577,52 @@ export const ClubModal: React.FC<ClubModalProps> = ({
                       <span className="club-member-lines tabular-nums">
                         {m.weeklyLines} İlerleme
                       </span>
+                      {isLeader && onKickMember && !m.isPlayer && (
+                        <button
+                          type="button"
+                          aria-label={`${m.username} adlı üyeyi at`}
+                          onClick={() => {
+                            sound.playClick();
+                            onKickMember(m.id);
+                          }}
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(248, 113, 113, 0.55)',
+                            background: 'rgba(220, 38, 38, 0.85)',
+                            color: '#ffffff',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          At
+                        </button>
+                      )}
                     </div>
                   );
                 })}
             </div>
+
+            {club.members.length === 1 && (
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: '9px 11px',
+                  borderRadius: 10,
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: '#bae6fd',
+                  textAlign: 'center',
+                  lineHeight: 1.4,
+                }}
+              >
+                Kulübün hazır! Kulüp kodunu (<strong>{club.code}</strong>) arkadaşlarınla paylaşarak takımını büyüt.
+              </div>
+            )}
 
             <div className="club-footer-row">
               <span style={{ fontSize: 11.5, fontWeight: 800, color: '#cbd5e1' }}>

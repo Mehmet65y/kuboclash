@@ -82,6 +82,7 @@ export interface PlayerProfile {
   country: 'TR' | 'GLOBAL';
   trophies: number;
   bestClassicScore: number;
+  classicGamesPlayed?: number;
   weeklyBestScore: number;
   weeklyPeriodId: string;
   weeklyFirstCount: number;
@@ -479,6 +480,12 @@ export function loadProfile(): {
           ? parsed.lastDailyClaimEpochMs
           : undefined,
       maxSeenDateKey: typeof parsed.maxSeenDateKey === 'string' ? parsed.maxSeenDateKey : undefined,
+      classicGamesPlayed:
+        typeof parsed.classicGamesPlayed === 'number' &&
+        Number.isFinite(parsed.classicGamesPlayed) &&
+        parsed.classicGamesPlayed >= 0
+          ? Math.floor(parsed.classicGamesPlayed)
+          : undefined,
       abilities: {
         ...defaults.abilities,
         ...(parsed.abilities ?? {}),

@@ -666,18 +666,39 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       {tab === 'global' && (
         <div
           className="game-panel"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '11px 14px' }}
         >
-          <div>
-            <div className="font-display" style={{ fontSize: 17, fontWeight: 700, color: '#0f172a' }}>
-              Global Kalıcı Liderlik
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div className="font-display" style={{ fontSize: 17, fontWeight: 700, color: '#0f172a' }}>
+                Global Kalıcı Liderlik
+              </div>
+              <div style={{ fontSize: 12, color: '#334e86', fontWeight: 700, lineHeight: 1.35 }}>
+                Sıralama Ölçütü: <strong>En Yüksek Tek Oyun Rekoru</strong> (Klasik) • Birikimli puan değil, tek oyundaki en iyi skorun yarışır.
+              </div>
             </div>
-            <div style={{ fontSize: 12, color: '#334e86', fontWeight: 700 }}>
-              Hiç sıfırlanmaz • Tüm zamanların en yüksek Klasik rekorları
+            <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#b45309', flexShrink: 0 }}>
+              {selfRank !== null ? `#${selfRank}` : '—'}
             </div>
           </div>
-          <div className="font-display tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#b45309' }}>
-            {selfRank !== null ? `#${selfRank}` : '—'}
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '7px 10px',
+              borderRadius: 10,
+              background: 'rgba(15, 23, 42, 0.05)',
+              border: '1px solid rgba(15, 23, 42, 0.08)',
+            }}
+          >
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: '#334e86' }}>
+              Senin Tek Oyun Rekorun
+            </span>
+            <span className="font-display tabular-nums" style={{ fontSize: 15.5, fontWeight: 700, color: '#0f172a' }}>
+              {profile.bestClassicScore.toLocaleString('tr-TR')} Puan
+            </span>
           </div>
         </div>
       )}

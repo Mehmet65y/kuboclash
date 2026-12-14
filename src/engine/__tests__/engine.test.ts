@@ -515,4 +515,38 @@ describe('KuboClash core engine', () => {
     expect(oobRes.placedCells).toBe(0);
     expect(oobRes.nextGrid[0][0].filled).toBe(true);
   });
+
+  it('maintains tray fairness across 150 randomized board states from 1/64 to 63/64 occupancy', () => {
+    const rng = createRng(20260414);
+
+    for (let i = 0; i < 150; i++) {
+      const grid = createEmptyGrid();
+      const targetFilled = 1 + (i % 63); // 1/64 .. 63/64 occupancy
+
+      // Deterministic Fisher-Yates shuffle of all 64 board coordinates
+      const coords: Array<[number, number]> = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          coords.push([r, c]);
+        }
+      }
+      for (let idx = coords.length - 1; idx > 0; idx--) {
+        const swapIdx = rng.nextInt(idx + 1);
+        const tmp = coords[idx];
+        coords[idx] = coords[swapIdx];
+        coords[swapIdx] = tmp;
+      }
+
+      for (let k = 0; k < targetFilled; k++) {
+        const [r, c] = coords[k];
+        grid[r][c] = { filled: true, colorIndex: k % 7, special: 'none' };
+      }
+
+      const tray = generateTray(grid, rng, { strictSeeded: false, allowSpecials: true });
+      expect(tray).toHaveLength(3);
+      expect(canAnyPieceFit(grid, tray)).toBe(true);
+      const largeCount = tray.filter((p) => p.cells.length >= 5).length;
+      expect(largeCount).toBeLessThanOrEqual(1);
+    }
+  });
 });

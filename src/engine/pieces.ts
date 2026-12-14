@@ -123,12 +123,37 @@ export interface TrayOptions {
   strictSeeded?: boolean;
 }
 
+function canDefFit(grid: Grid, def: ShapeDef): boolean {
+  let maxR = 0;
+  let maxC = 0;
+  const cells: ShapeCell[] = def.cells.map(([r, c]) => {
+    if (r > maxR) maxR = r;
+    if (c > maxC) maxC = c;
+    return { r, c };
+  });
+  const probe: Piece = {
+    id: 'chk',
+    shapeId: def.id,
+    cells,
+    colorIndex: 0,
+    width: maxC + 1,
+    height: maxR + 1,
+  };
+  return findFirstPlacement(grid, probe) !== null;
+}
+
 /**
  * Generates a 3-piece tray.
- * - In Classic/Adventure mode (strictSeeded=false): uses a fair-play solver
- *   that ensures the player gets solvable waves whenever space exists (no rigged death!).
- * - In VS mode (strictSeeded=true): uses pure seeded weighted draws with controlled
- *   piece size balance so both players get identical trays on every turn.
+ *
+ * Fairness Invariant:
+ * - Classic/Adventure (`strictSeeded = false`): Whenever at least one shape in `SHAPE_CATALOG`
+ *   can fit on `grid` (`fittingDefs.length > 0`), Slot 0 is guaranteed to be drawn from
+ *   `fittingDefs` so `canAnyPieceFit(grid, tray)` is always `true` (no rigged/unwinnable waves).
+ *   Crowded boards (`occupancy >= 0.45`) never lock out small pieces on Slots 1-2.
+ * - All modes (`strictSeeded` true or false): At most one large (`>= 5` cells) piece is allowed
+ *   per 3-piece tray (`largeCount >= 1` caps subsequent slots to `<= 4` cells).
+ * - VS (`strictSeeded = true`): Uses pure seeded weighted draws independent of individual board
+ *   state so both opponents always receive the exact same 3-piece sequence.
  */
 export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = {}): Piece[] {
   const allowSpecials = options.allowSpecials ?? false;
@@ -177,10 +202,7 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
   }
   const occupancy = filled / 64;
 
-  const fittingDefs = SHAPE_CATALOG.filter((def) => {
-    const testPiece = buildPiece(def, 0, undefined, 'chk');
-    return findFirstPlacement(grid, testPiece) !== null;
-  });
+  const fittingDefs = SHAPE_CATALOG.filter((def) => canDefFit(grid, def));
 
   const tray: Piece[] = [];
   let largeCount = 0;
@@ -194,14 +216,9 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
         pool = fittingDefs;
       }
     } else {
-      let basePool = largeCount >= 1
-        ? SHAPE_CATALOG.filter((s) => s.cells.length <= 5)
+      pool = largeCount >= 1
+        ? SHAPE_CATALOG.filter((s) => s.cells.length <= 4)
         : SHAPE_CATALOG;
-      if (occupancy >= 0.45 && rng.next() < 0.6) {
-        const challenging = basePool.filter((d) => d.cells.length >= 4);
-        if (challenging.length > 0) basePool = challenging;
-      }
-      pool = basePool;
     }
 
     const chosenDef = pickWeightedShape(rng, pool);

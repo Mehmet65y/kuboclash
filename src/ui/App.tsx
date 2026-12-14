@@ -189,14 +189,21 @@ const MainGameApp: React.FC = () => {
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     return evaluateAchievements(initialLoad.profile).nextProfile;
   });
-  const [screen, setScreen] = useState<Screen>(() =>
-    !initialLoad.profile.ftueCompleted &&
-    initialLoad.profile.bestClassicScore === 0 &&
-    initialLoad.profile.vsWins === 0 &&
-    initialLoad.profile.vsLosses === 0
-      ? 'classic'
-      : 'home'
-  );
+  const [screen, setScreen] = useState<Screen>('home');
+  const isLegacyVeteran =
+    profile.club != null ||
+    (profile.kuboPass?.xp ?? 0) >= 120 ||
+    (Boolean(profile.ftueCompleted) &&
+      profile.bestClassicScore >= 1000 &&
+      profile.classicGamesPlayed === undefined);
+  const classicCount =
+    profile.classicGamesPlayed ?? (profile.bestClassicScore > 0 ? 1 : 0);
+  const computedRuns =
+    classicCount +
+    profile.vsWins +
+    profile.vsLosses +
+    profile.completedLevels.length;
+  const totalRuns = isLegacyVeteran ? Math.max(3, computedRuns) : computedRuns;
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [language, setLanguage] = useState<AppLanguage>(() => loadLanguage());
@@ -988,7 +995,7 @@ const MainGameApp: React.FC = () => {
     const boostedScore = Math.round(score * scoreMult);
     const isNewRecord = boostedScore > profile.bestClassicScore && boostedScore >= 300;
     const nextGames =
-      (profile.bestClassicScore > 0 ? 1 : 0) +
+      (profile.classicGamesPlayed ?? (profile.bestClassicScore > 0 ? 1 : 0)) +
       profile.vsWins +
       profile.vsLosses +
       profile.completedLevels.length +
@@ -1003,6 +1010,7 @@ const MainGameApp: React.FC = () => {
         const base = {
           ...prev,
           ftueCompleted: true,
+          classicGamesPlayed: (prev.classicGamesPlayed ?? (prev.bestClassicScore > 0 ? 1 : 0)) + 1,
           trophies: prev.trophies + boostedTrophies,
           bestClassicScore: Math.max(prev.bestClassicScore, finalBoostedScore),
           weeklyBestScore: Math.max(prev.weeklyBestScore, finalBoostedScore),
@@ -1011,7 +1019,7 @@ const MainGameApp: React.FC = () => {
       },
       true
     );
-    if (isNewRecord && shouldPromptReview({ totalGamesPlayed: nextGames, happyMoment: 'new_record' })) {
+    if (isNewRecord && nextGames >= 2 && shouldPromptReview({ totalGamesPlayed: nextGames, happyMoment: 'new_record' })) {
       markReviewPromptShown();
       window.setTimeout(() => setReviewModalOpen(true), 700);
     }
@@ -1083,15 +1091,17 @@ const MainGameApp: React.FC = () => {
       },
       true
     );
+    const nextVsGames =
+      (profile.bestClassicScore > 0 ? 1 : 0) +
+      profile.vsWins +
+      profile.vsLosses +
+      profile.completedLevels.length +
+      1;
     if (
       reward.won &&
+      nextVsGames >= 2 &&
       shouldPromptReview({
-        totalGamesPlayed:
-          (profile.bestClassicScore > 0 ? 1 : 0) +
-          profile.vsWins +
-          profile.vsLosses +
-          profile.completedLevels.length +
-          1,
+        totalGamesPlayed: nextVsGames,
         happyMoment: 'vs_win',
       })
     ) {
@@ -1868,6 +1878,7 @@ const MainGameApp: React.FC = () => {
                 <HomeScreen
                   profile={profile}
                   language={language}
+                  totalRuns={totalRuns}
                   onStartClassic={() => {
                     sound.playClick();
                     setActiveLiveEvent(null);
