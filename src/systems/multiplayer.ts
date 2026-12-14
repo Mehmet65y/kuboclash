@@ -120,6 +120,7 @@ class MultiplayerClient {
   private reconnectAttempts = 0;
   private manualDisconnect = false;
   private lastProfile: PlayerProfile | null = null;
+  private sessionTokens = new Map<string, { token: string; expiresAt: number }>();
 
   public connected = false;
   public presence: PresenceSnapshot | null = null;
@@ -502,11 +503,78 @@ class MultiplayerClient {
     }
   }
 
-  public async submitClassicScore(profile: PlayerProfile, score: number): Promise<void> {
+  private static readonly SESSION_TOKEN_TTL_MS = 14 * 60 * 1000;
+  private static readonly SESSION_REFRESH_BUFFER_MS = 60 * 1000;
+
+  private decodeTokenExpiry(token: string): number {
+    const fallback = Date.now() + MultiplayerClient.SESSION_TOKEN_TTL_MS;
     try {
-      await fetch(`${getApiBase()}/api/leaderboard/submit`, {
+      const parts = token.split('.');
+      const payloadSegment = parts.length === 3 ? parts[1] : parts.length === 2 ? parts[0] : null;
+      if (!payloadSegment) return fallback;
+      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const jsonStr =
+        typeof atob === 'function'
+          ? atob(padded)
+          : typeof Buffer !== 'undefined'
+            ? Buffer.from(padded, 'base64').toString('utf8')
+            : '';
+      if (!jsonStr) return fallback;
+      const payload = JSON.parse(jsonStr) as { exp?: unknown };
+      if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+        return payload.exp < 1e12 ? payload.exp * 1000 : payload.exp;
+      }
+    } catch {
+      // Ignore malformed token payload and use client TTL fallback
+    }
+    return fallback;
+  }
+
+  private async getSessionToken(playerId: string, forceRefresh = false): Promise<string | null> {
+    if (!playerId) return null;
+    if (!forceRefresh) {
+      const cached = this.sessionTokens.get(playerId);
+      if (cached && cached.expiresAt - Date.now() > MultiplayerClient.SESSION_REFRESH_BUFFER_MS) {
+        return cached.token;
+      }
+    }
+    this.sessionTokens.delete(playerId);
+    try {
+      const res = await fetch(`${getApiBase()}/api/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId }),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => null)) as {
+        token?: string;
+        sessionToken?: string;
+        session?: string;
+      } | null;
+      const token = data?.token ?? data?.sessionToken ?? data?.session ?? null;
+      if (typeof token === 'string' && token.length > 0) {
+        this.sessionTokens.set(playerId, {
+          token,
+          expiresAt: this.decodeTokenExpiry(token),
+        });
+        return token;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  public async submitClassicScore(profile: PlayerProfile, score: number): Promise<void> {
+    const postScore = async (sessionToken: string | null) => {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (sessionToken) {
+        headers['X-Kubo-Session'] = sessionToken;
+      }
+      return fetch(`${getApiBase()}/api/leaderboard/submit`, {
+        method: 'POST',
+        headers,
         body: JSON.stringify({
           playerId: profile.id,
           username: profile.username,
@@ -514,6 +582,18 @@ class MultiplayerClient {
           score,
         }),
       });
+    };
+
+    try {
+      const sessionToken = await this.getSessionToken(profile.id);
+      const res = await postScore(sessionToken);
+      if (res.status === 401) {
+        this.sessionTokens.delete(profile.id);
+        const freshToken = await this.getSessionToken(profile.id, true);
+        if (freshToken) {
+          await postScore(freshToken);
+        }
+      }
     } catch {
       // Offline fallback: score is already persisted locally
     }

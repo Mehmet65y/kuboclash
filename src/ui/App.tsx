@@ -21,19 +21,29 @@ import { getLeagueForRating } from '../engine/scoring';
 import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
 import { evaluateAchievements, getCrownById } from '../systems/achievements';
-import { billing, BillingProviderMode } from '../systems/billing';
+import { billing, BillingProviderMode, finishNativePurchase, RestorePurchasesResult } from '../systems/billing';
 import {
   claimClubChestReward,
   createCustomClub,
   joinPresetClub,
+  kickClubMember,
   recordClubLines,
+  updateCustomClubSettings,
 } from '../systems/clubSystem';
 import {
   getActiveLiveEvent,
   LiveEventSpec,
   recordLiveEventResult,
 } from '../systems/liveEvents';
-import { ABILITY_CATALOG, loadProfile, normalizePlayerId, PlayerProfile, saveProfile } from '../systems/economy';
+import {
+  ABILITY_CATALOG,
+  appendProcessedPurchaseToken,
+  hasProcessedPurchaseToken,
+  loadProfile,
+  normalizePlayerId,
+  PlayerProfile,
+  saveProfile,
+} from '../systems/economy';
 import {
   claimDailyAllQuestsChest,
   claimDailyQuestReward,
@@ -266,6 +276,10 @@ const MainGameApp: React.FC = () => {
   const [invitedFriendIds, setInvitedFriendIds] = useState<string[]>([]);
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const screenStageRef = useRef<HTMLDivElement | null>(null);
+  const profileRef = useRef<PlayerProfile>(profile);
+  profileRef.current = profile;
+  const recoveryInFlightRef = useRef(false);
+  const lastRecoveryAtRef = useRef(0);
 
   const showToast = (msg: string, explicitTone?: 'success' | 'error' | 'warning') => {
     const normalized = msg.toLocaleLowerCase('tr-TR');
@@ -285,6 +299,71 @@ const MainGameApp: React.FC = () => {
       showToast(`Yeni VS Sezonu! ${b.seasonLabel} ${b.leagueName} Rozeti +${b.rewardTrophies} Kupa kazandın!`);
     }
   }, [initialLoad]);
+
+  const runPendingPurchaseRecoveryRef = useRef<(force?: boolean) => Promise<void>>(async () => {});
+  runPendingPurchaseRecoveryRef.current = async (force = false) => {
+    if (!Capacitor.isNativePlatform()) return;
+    if (recoveryInFlightRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastRecoveryAtRef.current < 5000) return;
+
+    recoveryInFlightRef.current = true;
+    lastRecoveryAtRef.current = now;
+    try {
+      const res = await billing.restorePurchases([
+        ...TL_STORE_BUNDLES,
+        KUBO_PIGGY_BANK_BUNDLE,
+        KUBO_PASS_GOLD_BUNDLE,
+      ]);
+      const { restoredOneTimeCount, restoredConsumableCount } = await deliverRestoredPurchases(
+        res,
+        profileRef.current.id
+      );
+      const total = restoredOneTimeCount + restoredConsumableCount;
+      if (total > 0) {
+        sound.playUnlock();
+        showToast(`${total} bekleyen satın alma hesabına tanımlandı!`);
+      }
+    } catch {
+      // Ignore transient recovery failures; next foreground/launch will retry
+    } finally {
+      recoveryInFlightRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let disposed = false;
+    let appListenerHandle: { remove: () => Promise<void> } | null = null;
+
+    void runPendingPurchaseRecoveryRef.current(true);
+
+    void import('@capacitor/app')
+      .then(({ App: CapApp }) =>
+        CapApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) {
+            void runPendingPurchaseRecoveryRef.current(false);
+          }
+        })
+      )
+      .then((handle) => {
+        if (disposed) {
+          void handle.remove();
+        } else {
+          appListenerHandle = handle;
+        }
+      })
+      .catch(() => {
+        // Ignore if @capacitor/app plugin is unavailable
+      });
+
+    return () => {
+      disposed = true;
+      if (appListenerHandle) {
+        void appListenerHandle.remove();
+      }
+    };
+  }, []);
 
   // Global real-time multiplayer listener for live match launches, friend updates & room invites
   useEffect(() => {
@@ -663,6 +742,32 @@ const MainGameApp: React.FC = () => {
     showToast('Kulüpten ayrıldın.');
   };
 
+  const handleUpdateClub = (patch: {
+    name?: string;
+    motto?: string;
+    emblemColor?: string;
+    minTrophies?: number;
+    joinPolicy?: 'open' | 'approval';
+  }) => {
+    updateProfile((prev) => {
+      const updated = updateCustomClubSettings(prev.club, prev.id, patch);
+      if (!updated) return prev;
+      sound.playClick();
+      showToast('Kulüp ayarları güncellendi!');
+      return { ...prev, club: updated };
+    });
+  };
+
+  const handleKickClubMember = (memberId: string) => {
+    updateProfile((prev) => {
+      const updated = kickClubMember(prev.club, prev.id, memberId);
+      if (!updated) return prev;
+      sound.playClick();
+      showToast('Üye kulüpten çıkarıldı.');
+      return { ...prev, club: updated };
+    });
+  };
+
   const handleClaimClubChest = () => {
     const res = claimClubChestReward(profile);
     if (!res) return;
@@ -712,19 +817,30 @@ const MainGameApp: React.FC = () => {
     if (billingBusy) return;
     setBillingBusy(true);
     try {
-      const result = await billing.purchaseBundle(KUBO_PASS_GOLD_BUNDLE, profile.id);
+      const result = await billing.purchaseBundle(KUBO_PASS_GOLD_BUNDLE, profileRef.current.id);
       if (result.status !== 'purchased') {
         showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
         return;
       }
-      setProfile((prev) => {
+      const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
+      const prev = profileRef.current;
+      if (!hasProcessedPurchaseToken(prev, tokenKey)) {
         const synced = syncKuboPassState(prev.kuboPass);
-        return {
-          ...prev,
-          trophies: prev.trophies + 50,
-          kuboPass: { ...synced, goldUnlocked: true },
-        };
-      });
+        const next = appendProcessedPurchaseToken(
+          {
+            ...prev,
+            trophies: prev.trophies + 50,
+            kuboPass: { ...synced, goldUnlocked: true },
+          },
+          tokenKey
+        );
+        saveProfile(next);
+        profileRef.current = next;
+        setProfile(next);
+      }
+      if (result.receipt) {
+        void finishNativePurchase(result.receipt, !KUBO_PASS_GOLD_BUNDLE.oneTimeOnly);
+      }
       sound.playNewRecord();
       void haptics.heavy();
       setRewardReveal({
@@ -868,26 +984,28 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleClassicFinish = (score: number, earnedTrophies: number) => {
-    const isNewRecord = score > profile.bestClassicScore && score >= 300;
+    const scoreMult = getActiveScoreMultiplier(profile);
+    const boostedScore = Math.round(score * scoreMult);
+    const isNewRecord = boostedScore > profile.bestClassicScore && boostedScore >= 300;
     const nextGames =
       (profile.bestClassicScore > 0 ? 1 : 0) +
       profile.vsWins +
       profile.vsLosses +
       profile.completedLevels.length +
       1;
-    void multiplayer.submitClassicScore(profile, score);
+    void multiplayer.submitClassicScore(profile, boostedScore);
     updateProfile(
       (prev) => {
         const trophyMult = getActiveTrophyMultiplier(prev);
-        const scoreMult = getActiveScoreMultiplier(prev);
+        const prevScoreMult = getActiveScoreMultiplier(prev);
         const boostedTrophies = Math.round(earnedTrophies * trophyMult);
-        const boostedScore = Math.round(score * scoreMult);
+        const finalBoostedScore = Math.round(score * prevScoreMult);
         const base = {
           ...prev,
           ftueCompleted: true,
           trophies: prev.trophies + boostedTrophies,
-          bestClassicScore: Math.max(prev.bestClassicScore, boostedScore),
-          weeklyBestScore: Math.max(prev.weeklyBestScore, boostedScore),
+          bestClassicScore: Math.max(prev.bestClassicScore, finalBoostedScore),
+          weeklyBestScore: Math.max(prev.weeklyBestScore, finalBoostedScore),
         };
         return addPiggyBankTrophies(base, score >= 500 ? 18 : 10).nextProfile;
       },
@@ -1040,57 +1158,163 @@ const MainGameApp: React.FC = () => {
     showToast(`+1 ${item.name} eklendi!`);
   };
 
-  const applyBundleEntitlement = (bundle: StoreBundle, grantFirstBonus = false) => {
-    updateProfile(
-      (prev) => {
-        const nextThemes = Array.from(
-          new Set([...prev.unlockedThemes, ...(bundle.contents.themes ?? [])])
-        );
-        const nextSkins = Array.from(
-          new Set([...prev.unlockedBlockSkins, ...(bundle.contents.skins ?? [])])
-        );
-        const ab = bundle.contents.abilities ?? {};
-        const bonusTrophies = grantFirstBonus ? FIRST_PURCHASE_BONUS.trophies : 0;
-        const bonusBombs = grantFirstBonus ? FIRST_PURCHASE_BONUS.bomb : 0;
-        return {
-          ...prev,
-          trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies,
-          unlockedThemes: nextThemes,
-          activeTheme: bundle.contents.themes?.[0] ?? prev.activeTheme,
-          unlockedBlockSkins: nextSkins,
-          activeBlockSkin: bundle.contents.skins?.[0] ?? prev.activeBlockSkin,
-          abilities: {
-            rotate: prev.abilities.rotate + (ab.rotate ?? 0),
-            hold: prev.abilities.hold + (ab.hold ?? 0),
-            reroll: prev.abilities.reroll + (ab.reroll ?? 0),
-            bomb: prev.abilities.bomb + (ab.bomb ?? 0) + bonusBombs,
-          },
-          purchasedBundles: Array.from(new Set([...prev.purchasedBundles, bundle.id])),
-        };
-      },
-      true
+  const applyBundleEntitlement = (bundle: StoreBundle, grantFirstBonus = false, tokenKey?: string) => {
+    const prev = profileRef.current;
+    if (tokenKey && hasProcessedPurchaseToken(prev, tokenKey)) {
+      return;
+    }
+    let updated: PlayerProfile;
+    if (bundle.oneTimeOnly && prev.purchasedBundles.includes(bundle.id)) {
+      updated = appendProcessedPurchaseToken(prev, tokenKey);
+    } else {
+      const nextThemes = Array.from(
+        new Set([...prev.unlockedThemes, ...(bundle.contents.themes ?? [])])
+      );
+      const nextSkins = Array.from(
+        new Set([...prev.unlockedBlockSkins, ...(bundle.contents.skins ?? [])])
+      );
+      const ab = bundle.contents.abilities ?? {};
+      const isFirstBonus = grantFirstBonus && prev.purchasedBundles.length === 0;
+      const bonusTrophies = isFirstBonus ? FIRST_PURCHASE_BONUS.trophies : 0;
+      const bonusBombs = isFirstBonus ? FIRST_PURCHASE_BONUS.bomb : 0;
+      const next: PlayerProfile = {
+        ...prev,
+        trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies,
+        unlockedThemes: nextThemes,
+        activeTheme: bundle.contents.themes?.[0] ?? prev.activeTheme,
+        unlockedBlockSkins: nextSkins,
+        activeBlockSkin: bundle.contents.skins?.[0] ?? prev.activeBlockSkin,
+        abilities: {
+          rotate: prev.abilities.rotate + (ab.rotate ?? 0),
+          hold: prev.abilities.hold + (ab.hold ?? 0),
+          reroll: prev.abilities.reroll + (ab.reroll ?? 0),
+          bomb: prev.abilities.bomb + (ab.bomb ?? 0) + bonusBombs,
+        },
+        purchasedBundles: Array.from(new Set([...prev.purchasedBundles, bundle.id])),
+      };
+      updated = appendProcessedPurchaseToken(next, tokenKey);
+    }
+    const { nextProfile, newlyUnlocked } = evaluateAchievements(updated);
+    if (newlyUnlocked.length > 0) {
+      sound.playUnlock();
+      showToast(`Başarım Açıldı: ${newlyUnlocked[0].title}!`);
+    }
+    saveProfile(nextProfile);
+    profileRef.current = nextProfile;
+    setProfile(nextProfile);
+  };
+
+  const deliverRestoredPurchases = async (
+    res: RestorePurchasesResult,
+    playerId: string
+  ): Promise<{ restoredOneTimeCount: number; restoredConsumableCount: number }> => {
+    const missingOneTimeIds = res.restoredBundleIds.filter(
+      (id) => !profileRef.current.purchasedBundles.includes(id)
     );
+    for (const bundleId of missingOneTimeIds) {
+      const bundle = TL_STORE_BUNDLES.find((b) => b.id === bundleId);
+      if (bundle) applyBundleEntitlement(bundle);
+    }
+
+    for (const item of res.unacknowledgedOneTime) {
+      const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
+      const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
+        restoreCheck: true,
+      });
+      if (!verification.verified) continue;
+
+      applyBundleEntitlement(item.bundle, false, tokenKey);
+      saveProfile(profileRef.current);
+      void finishNativePurchase(item.receipt, false);
+    }
+
+    let restoredConsumableCount = 0;
+    for (const item of res.pendingConsumables) {
+      const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
+      if (hasProcessedPurchaseToken(profileRef.current, tokenKey)) {
+        void finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
+        continue;
+      }
+      const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
+        restoreCheck: true,
+      });
+      if (!verification.verified) continue;
+
+      if (item.bundle.id === KUBO_PIGGY_BANK_BUNDLE.id) {
+        const prev = profileRef.current;
+        if (!hasProcessedPurchaseToken(prev, tokenKey)) {
+          const broken = breakPiggyBank(prev);
+          const next = broken
+            ? appendProcessedPurchaseToken(broken.nextProfile, tokenKey)
+            : appendProcessedPurchaseToken(prev, tokenKey);
+          saveProfile(next);
+          profileRef.current = next;
+          setProfile(next);
+        }
+      } else if (item.bundle.id === KUBO_PASS_GOLD_BUNDLE.id) {
+        const prev = profileRef.current;
+        if (!hasProcessedPurchaseToken(prev, tokenKey)) {
+          const synced = syncKuboPassState(prev.kuboPass);
+          const next = appendProcessedPurchaseToken(
+            {
+              ...prev,
+              trophies: prev.trophies + 50,
+              kuboPass: { ...synced, goldUnlocked: true },
+            },
+            tokenKey
+          );
+          saveProfile(next);
+          profileRef.current = next;
+          setProfile(next);
+        }
+      } else {
+        applyBundleEntitlement(item.bundle, false, tokenKey);
+      }
+
+      restoredConsumableCount += 1;
+      void finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
+    }
+
+    return {
+      restoredOneTimeCount: missingOneTimeIds.length,
+      restoredConsumableCount,
+    };
   };
 
   const handleBreakPiggyBank = async () => {
     if (billingBusy) return;
     setBillingBusy(true);
     try {
-      const result = await billing.purchaseBundle(KUBO_PIGGY_BANK_BUNDLE, profile.id);
+      const result = await billing.purchaseBundle(KUBO_PIGGY_BANK_BUNDLE, profileRef.current.id);
       if (result.status !== 'purchased') {
         showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
         return;
       }
-      const broken = breakPiggyBank(profile);
-      if (!broken) return;
-      setProfile(broken.nextProfile);
+      const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
+      const fallbackPayout = profileRef.current.piggyBank?.storedTrophies ?? 0;
+      let payoutAmount = 0;
+      const prev = profileRef.current;
+      if (!hasProcessedPurchaseToken(prev, tokenKey)) {
+        const broken = breakPiggyBank(prev);
+        if (broken) {
+          payoutAmount = broken.payout;
+          const next = appendProcessedPurchaseToken(broken.nextProfile, tokenKey);
+          saveProfile(next);
+          profileRef.current = next;
+          setProfile(next);
+        }
+      }
+      if (result.receipt) {
+        void finishNativePurchase(result.receipt, !KUBO_PIGGY_BANK_BUNDLE.oneTimeOnly);
+      }
+      const displayPayout = payoutAmount || fallbackPayout;
       setPiggyModalOpen(false);
       sound.playNewRecord();
       void haptics.heavy();
       setRewardReveal({
         title: 'Altın Kumbara Kırıldı!',
         subtitle: 'Biriktirdiğin tüm kupalar ana kasana aktarıldı!',
-        items: [{ kind: 'trophies', label: `+${broken.payout.toLocaleString('tr-TR')} Kupa` }],
+        items: [{ kind: 'trophies', label: `+${displayPayout.toLocaleString('tr-TR')} Kupa` }],
       });
     } finally {
       setBillingBusy(false);
@@ -1108,13 +1332,14 @@ const MainGameApp: React.FC = () => {
         return null;
       }
     }
-    const spun = applyLuckyWheelSpin(profile, mode);
+    const spun = applyLuckyWheelSpin(profileRef.current, mode);
     if (!spun) {
       showToast('Çevirme hakkı veya kupa yetersiz.');
       return null;
     }
+    // Persist wheel spin reward immediately so closing during animation never loses it
+    setProfile(spun.nextProfile);
     window.setTimeout(() => {
-      setProfile(spun.nextProfile);
       setWheelModalOpen(false);
       sound.playNewRecord();
       void haptics.heavy();
@@ -1149,18 +1374,22 @@ const MainGameApp: React.FC = () => {
 
   const handlePurchaseBundle = async (bundle: StoreBundle): Promise<boolean> => {
     if (billingBusy) return false;
-    if (bundle.oneTimeOnly && profile.purchasedBundles.includes(bundle.id)) return false;
-    const isFirstPurchase = profile.purchasedBundles.length === 0;
+    if (bundle.oneTimeOnly && profileRef.current.purchasedBundles.includes(bundle.id)) return false;
     setBillingBusy(true);
     try {
-      const result = await billing.purchaseBundle(bundle, profile.id);
+      const result = await billing.purchaseBundle(bundle, profileRef.current.id);
       if (result.status !== 'purchased') {
         showToast(result.errorMessage ?? 'Satın alma iptal edildi.');
         return false;
       }
+      const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
+      const isFirstPurchase = profileRef.current.purchasedBundles.length === 0;
       sound.playNewRecord();
       void haptics.heavy();
-      applyBundleEntitlement(bundle, isFirstPurchase);
+      applyBundleEntitlement(bundle, true, tokenKey);
+      if (result.receipt) {
+        void finishNativePurchase(result.receipt, !bundle.oneTimeOnly);
+      }
       const revealItems: RewardRevealItem[] = [];
       for (const tId of bundle.contents.themes ?? []) {
         revealItems.push({ kind: 'theme', label: `${getThemeById(tId).name} Teması` });
@@ -1214,18 +1443,22 @@ const MainGameApp: React.FC = () => {
     if (billingBusy) return;
     setBillingBusy(true);
     try {
-      const res = await billing.restorePurchases(TL_STORE_BUNDLES);
-      const missing = res.restoredBundleIds.filter((id) => !profile.purchasedBundles.includes(id));
-      if (missing.length === 0) {
+      const res = await billing.restorePurchases([
+        ...TL_STORE_BUNDLES,
+        KUBO_PIGGY_BANK_BUNDLE,
+        KUBO_PASS_GOLD_BUNDLE,
+      ]);
+      const { restoredOneTimeCount, restoredConsumableCount } = await deliverRestoredPurchases(
+        res,
+        profileRef.current.id
+      );
+      const totalRestored = restoredOneTimeCount + restoredConsumableCount;
+      if (totalRestored === 0) {
         showToast('Tüm satın alımların zaten güncel.');
         return;
       }
-      for (const bundleId of missing) {
-        const bundle = TL_STORE_BUNDLES.find((b) => b.id === bundleId);
-        if (bundle) applyBundleEntitlement(bundle);
-      }
       sound.playUnlock();
-      showToast(`${missing.length} paket başarıyla geri yüklendi!`);
+      showToast(`${totalRestored} paket başarıyla geri yüklendi!`);
     } finally {
       setBillingBusy(false);
     }
@@ -1933,6 +2166,8 @@ const MainGameApp: React.FC = () => {
             onCreateClub={handleCreateClub}
             onLeaveClub={handleLeaveClub}
             onClaimChest={handleClaimClubChest}
+            onUpdateClub={handleUpdateClub}
+            onKickMember={handleKickClubMember}
           />
         )}
 

@@ -19,9 +19,22 @@ export interface BillingPurchaseResult {
   errorMessage?: string;
 }
 
+export interface PendingConsumableRestore {
+  bundle: StoreBundle;
+  receipt: BillingReceipt;
+}
+
 export interface RestorePurchasesResult {
   mode: BillingProviderMode;
   restoredBundleIds: string[];
+  pendingConsumables: PendingConsumableRestore[];
+  unacknowledgedOneTime: Array<{ bundle: StoreBundle; receipt: BillingReceipt }>;
+}
+
+export interface VerifyReceiptResult {
+  verified: boolean;
+  rejected?: boolean;
+  errorMessage?: string;
 }
 
 interface NativeBillingPlugin {
@@ -29,11 +42,24 @@ interface NativeBillingPlugin {
     products?: Array<{ productId: string; localizedPrice: string }>;
   }>;
   purchaseProduct?: (opts: { productId: string; consumable: boolean }) => Promise<{
+    productId?: string;
     orderId: string;
+    purchaseToken: string;
+    purchaseState?: string;
+    acknowledged?: boolean;
+  }>;
+  finishPurchase?: (opts: { purchaseToken: string; consumable: boolean }) => Promise<{
+    ok: boolean;
     purchaseToken: string;
   }>;
   restorePurchases?: () => Promise<{
     productIds: string[];
+    purchases?: Array<{
+      productId: string;
+      orderId: string;
+      purchaseToken: string;
+      acknowledged?: boolean;
+    }>;
   }>;
 }
 
@@ -89,12 +115,48 @@ export function saveStoredReceipt(receipt: BillingReceipt): void {
   }
 }
 
+export async function finishNativePurchase(
+  receipt: BillingReceipt,
+  consumable: boolean
+): Promise<boolean> {
+  if (receipt.mode !== 'google_play' || !receipt.purchaseToken) {
+    return receipt.mode === 'sandbox';
+  }
+  const native = getNativeBillingPlugin();
+  if (!native?.finishPurchase) {
+    return false;
+  }
+  try {
+    const res = await native.finishPurchase({
+      purchaseToken: receipt.purchaseToken,
+      consumable,
+    });
+    return res?.ok !== false;
+  } catch {
+    return false;
+  }
+}
+
+const VERIFY_TIMEOUT_MS = 8000;
+
+function isLocalDevWebSandbox(): boolean {
+  if (Capacitor.isNativePlatform()) return false;
+  return Boolean((import.meta as unknown as { env?: Record<string, unknown> }).env?.DEV);
+}
+
 export class BillingService {
   private localizedPrices = new Map<string, string>();
   private initialized = false;
 
   getMode(): BillingProviderMode {
+    if (Capacitor.isNativePlatform()) {
+      return 'google_play';
+    }
     return getNativeBillingPlugin() ? 'google_play' : 'sandbox';
+  }
+
+  getProviderMode(): BillingProviderMode {
+    return this.getMode();
   }
 
   async initialize(bundles: readonly StoreBundle[] = TL_STORE_BUNDLES): Promise<BillingProviderMode> {
@@ -103,7 +165,7 @@ export class BillingService {
 
     const native = getNativeBillingPlugin();
     if (!native?.getProducts) {
-      return 'sandbox';
+      return this.getMode();
     }
 
     try {
@@ -117,7 +179,7 @@ export class BillingService {
       }
       return 'google_play';
     } catch {
-      return 'sandbox';
+      return this.getMode();
     }
   }
 
@@ -127,6 +189,14 @@ export class BillingService {
 
   async purchaseBundle(bundle: StoreBundle, playerId: string): Promise<BillingPurchaseResult> {
     const native = getNativeBillingPlugin();
+    if (Capacitor.isNativePlatform() && !native?.purchaseProduct) {
+      return {
+        status: 'error',
+        mode: 'google_play',
+        errorMessage: 'Google Play Billing eklentisi hazır değil.',
+      };
+    }
+
     if (native?.purchaseProduct) {
       try {
         const res = await native.purchaseProduct({
@@ -141,8 +211,15 @@ export class BillingService {
           purchasedAt: Date.now(),
           mode: 'google_play',
         };
+        const verification = await this.verifyReceiptWithServer(receipt, playerId);
+        if (!verification.verified) {
+          return {
+            status: 'error',
+            mode: 'google_play',
+            errorMessage: verification.errorMessage ?? 'Satın alma sunucu tarafından doğrulanamadı.',
+          };
+        }
         saveStoredReceipt(receipt);
-        void this.verifyReceiptWithServer(receipt, playerId);
         return { status: 'purchased', mode: 'google_play', receipt };
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Satın alma iptal edildi';
@@ -155,7 +232,7 @@ export class BillingService {
       }
     }
 
-    // Controlled Web / Local Dev Sandbox Checkout
+    // Controlled Web / Local Dev Sandbox Checkout (never allowed on native)
     const receipt: BillingReceipt = {
       orderId: `SANDBOX-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`,
       bundleId: bundle.id,
@@ -164,12 +241,20 @@ export class BillingService {
       purchasedAt: Date.now(),
       mode: 'sandbox',
     };
+    const verification = await this.verifyReceiptWithServer(receipt, playerId);
+    if (!verification.verified) {
+      return {
+        status: 'error',
+        mode: 'sandbox',
+        errorMessage: verification.errorMessage ?? 'Satın alma sunucu tarafından doğrulanamadı.',
+      };
+    }
     saveStoredReceipt(receipt);
-    void this.verifyReceiptWithServer(receipt, playerId);
     return { status: 'purchased', mode: 'sandbox', receipt };
   }
 
   async restorePurchases(bundles: readonly StoreBundle[] = TL_STORE_BUNDLES): Promise<RestorePurchasesResult> {
+    const bundleBySku = new Map(bundles.map((b) => [b.playProductId, b]));
     const oneTimeBySku = new Map(
       bundles.filter((b) => b.oneTimeOnly).map((b) => [b.playProductId, b.id])
     );
@@ -178,10 +263,58 @@ export class BillingService {
     if (native?.restorePurchases) {
       try {
         const res = await native.restorePurchases();
-        const restored = (res.productIds ?? [])
-          .map((sku) => oneTimeBySku.get(sku))
-          .filter((id): id is string => Boolean(id));
-        return { mode: 'google_play', restoredBundleIds: Array.from(new Set(restored)) };
+        const restoredOneTime = new Set<string>();
+        const pendingConsumables: PendingConsumableRestore[] = [];
+        const unacknowledgedOneTime: Array<{ bundle: StoreBundle; receipt: BillingReceipt }> = [];
+        const seenConsumableTokens = new Set<string>();
+        const seenOneTimeTokens = new Set<string>();
+
+        for (const p of res.purchases ?? []) {
+          const bundle = bundleBySku.get(p.productId);
+          if (!bundle) continue;
+          if (bundle.oneTimeOnly) {
+            restoredOneTime.add(bundle.id);
+            if (p.acknowledged === false && p.purchaseToken && !seenOneTimeTokens.has(p.purchaseToken)) {
+              seenOneTimeTokens.add(p.purchaseToken);
+              unacknowledgedOneTime.push({
+                bundle,
+                receipt: {
+                  orderId: p.orderId ?? '',
+                  bundleId: bundle.id,
+                  playProductId: bundle.playProductId,
+                  purchaseToken: p.purchaseToken,
+                  purchasedAt: Date.now(),
+                  mode: 'google_play',
+                },
+              });
+            }
+          } else if (p.purchaseToken && !seenConsumableTokens.has(p.purchaseToken)) {
+            seenConsumableTokens.add(p.purchaseToken);
+            pendingConsumables.push({
+              bundle,
+              receipt: {
+                orderId: p.orderId ?? '',
+                bundleId: bundle.id,
+                playProductId: bundle.playProductId,
+                purchaseToken: p.purchaseToken,
+                purchasedAt: Date.now(),
+                mode: 'google_play',
+              },
+            });
+          }
+        }
+
+        for (const sku of res.productIds ?? []) {
+          const id = oneTimeBySku.get(sku);
+          if (id) restoredOneTime.add(id);
+        }
+
+        return {
+          mode: 'google_play',
+          restoredBundleIds: Array.from(restoredOneTime),
+          pendingConsumables,
+          unacknowledgedOneTime,
+        };
       } catch {
         // Fall through to local receipt recovery
       }
@@ -191,20 +324,90 @@ export class BillingService {
     const restored = receipts
       .map((r) => oneTimeBySku.get(r.playProductId))
       .filter((id): id is string => Boolean(id));
-    return { mode: this.getMode(), restoredBundleIds: Array.from(new Set(restored)) };
+    return {
+      mode: this.getMode(),
+      restoredBundleIds: Array.from(new Set(restored)),
+      pendingConsumables: [],
+      unacknowledgedOneTime: [],
+    };
   }
 
-  private async verifyReceiptWithServer(receipt: BillingReceipt, playerId: string): Promise<void> {
-    if (typeof fetch !== 'function') return;
+  async verifyReceiptWithServer(
+    receipt: BillingReceipt,
+    playerId: string,
+    options?: { restoreCheck?: boolean }
+  ): Promise<VerifyReceiptResult> {
+    const allowOfflineDevSandbox = isLocalDevWebSandbox() && receipt.mode === 'sandbox';
+    if (typeof fetch !== 'function') {
+      return allowOfflineDevSandbox
+        ? { verified: true }
+        : { verified: false, errorMessage: 'Doğrulama servisi kullanılamıyor.' };
+    }
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS)
+      : null;
+
     try {
       const apiBase = getBillingApiBase();
-      await fetch(`${apiBase}/api/billing/verify`, {
+      const res = await fetch(`${apiBase}/api/billing/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId, receipt }),
+        body: JSON.stringify({
+          playerId,
+          receipt,
+          restoreCheck: Boolean(options?.restoreCheck),
+        }),
+        signal: controller?.signal,
       });
+
+      const data = (await res.json().catch(() => null)) as {
+        verified?: boolean;
+        error?: string;
+        message?: string;
+      } | null;
+
+      if (res.status === 403 || res.status === 409) {
+        return {
+          verified: false,
+          rejected: true,
+          errorMessage: data?.error ?? data?.message ?? 'Satın alma doğrulanamadı.',
+        };
+      }
+
+      if (res.ok && data?.verified === true) {
+        return { verified: true };
+      }
+
+      if (res.ok) {
+        return {
+          verified: false,
+          rejected: true,
+          errorMessage: data?.error ?? data?.message ?? 'Satın alma doğrulanamadı.',
+        };
+      }
+
+      if (allowOfflineDevSandbox) {
+        return { verified: true };
+      }
+
+      return {
+        verified: false,
+        errorMessage: data?.error ?? data?.message ?? 'Satın alma doğrulanamadı.',
+      };
     } catch {
-      // Offline play supported; server verification retries when online
+      if (allowOfflineDevSandbox) {
+        return { verified: true };
+      }
+      return {
+        verified: false,
+        errorMessage: 'Satın alma sunucuya doğrulanamadı.',
+      };
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 }

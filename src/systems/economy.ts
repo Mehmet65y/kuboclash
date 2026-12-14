@@ -121,6 +121,9 @@ export interface PlayerProfile {
   unlockedCrowns: string[];
   equippedCrown: string | null;
   purchasedBundles: string[];
+  processedPurchaseTokens?: string[];
+  lastDailyClaimEpochMs?: number;
+  maxSeenDateKey?: string;
   friends: FriendRecord[];
   pastSeasonBadges: SeasonRankBadge[];
   soundEnabled: boolean;
@@ -130,6 +133,29 @@ export interface PlayerProfile {
 const STORAGE_KEY = 'kuboclash_profile_v1';
 const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const PLAYER_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const MAX_PROCESSED_PURCHASE_TOKENS = 100;
+
+export function hasProcessedPurchaseToken(
+  profile: Pick<PlayerProfile, 'processedPurchaseTokens'>,
+  token: string | undefined | null
+): boolean {
+  if (!token) return false;
+  return Array.isArray(profile.processedPurchaseTokens) && profile.processedPurchaseTokens.includes(token);
+}
+
+export function appendProcessedPurchaseToken(
+  profile: PlayerProfile,
+  token: string | undefined | null
+): PlayerProfile {
+  if (!token) return profile;
+  const existing = Array.isArray(profile.processedPurchaseTokens) ? profile.processedPurchaseTokens : [];
+  const next = [...existing.filter((t) => t !== token), token].slice(-MAX_PROCESSED_PURCHASE_TOKENS);
+  return {
+    ...profile,
+    processedPurchaseTokens: next,
+  };
+}
 
 /** Generates a human-friendly unique player ID such as "KC-7F4A29" */
 export function generatePlayerId(): string {
@@ -443,6 +469,16 @@ export function loadProfile(): {
       completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
       unlockedCrowns: Array.isArray(parsed.unlockedCrowns) ? parsed.unlockedCrowns : [],
       purchasedBundles: Array.isArray(parsed.purchasedBundles) ? parsed.purchasedBundles : [],
+      processedPurchaseTokens: Array.isArray(parsed.processedPurchaseTokens)
+        ? parsed.processedPurchaseTokens
+            .filter((t): t is string => typeof t === 'string' && t.length > 0)
+            .slice(-MAX_PROCESSED_PURCHASE_TOKENS)
+        : undefined,
+      lastDailyClaimEpochMs:
+        typeof parsed.lastDailyClaimEpochMs === 'number' && Number.isFinite(parsed.lastDailyClaimEpochMs)
+          ? parsed.lastDailyClaimEpochMs
+          : undefined,
+      maxSeenDateKey: typeof parsed.maxSeenDateKey === 'string' ? parsed.maxSeenDateKey : undefined,
       abilities: {
         ...defaults.abilities,
         ...(parsed.abilities ?? {}),

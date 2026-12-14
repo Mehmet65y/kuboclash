@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultProfile } from '../economy';
+import {
+  appendProcessedPurchaseToken,
+  createDefaultProfile,
+  hasProcessedPurchaseToken,
+} from '../economy';
+import {
+  claimDailyAllQuestsChest,
+  claimDailyQuestReward,
+  claimLoginStreakReward,
+  getQuestsForDay,
+  getTodayDayKey,
+  recordDailyGameplayEvent,
+} from '../dailyQuests';
 import {
   addPiggyBankTrophies,
   breakPiggyBank,
@@ -173,5 +185,85 @@ describe('Kubo Kumbara (Piggy Bank) & Şans Çarkı (Lucky Wheel)', () => {
     expect(formatRemainingBuff((29 * 60 + 15) * 1000)).toBe('29dk 15sn');
     expect(formatRemainingBuff(45 * 1000)).toBe('45sn');
     expect(formatRemainingBuff(0)).toBe('0sn');
+  });
+
+  it('deduplicates KUBO_PIGGY_BANK_BUNDLE delivery via processedPurchaseTokens and caps at 100 tokens', () => {
+    const base = addPiggyBankTrophies(createDefaultProfile(), 350).nextProfile;
+    const token = 'gp_piggy_token_abc123';
+
+    expect(hasProcessedPurchaseToken(base, token)).toBe(false);
+    expect(hasProcessedPurchaseToken(base, '')).toBe(false);
+
+    // First delivery breaks piggy bank and records token
+    const broken = breakPiggyBank(base);
+    expect(broken).not.toBeNull();
+    expect(broken!.payout).toBeGreaterThanOrEqual(350);
+    const delivered = appendProcessedPurchaseToken(broken!.nextProfile, token);
+    expect(delivered.trophies).toBe(base.trophies + broken!.payout);
+    expect(delivered.piggyBank?.storedTrophies).toBe(0);
+    expect(hasProcessedPurchaseToken(delivered, token)).toBe(true);
+
+    // Duplicate delivery with same token is blocked
+    const refilled = addPiggyBankTrophies(delivered, 200).nextProfile;
+    expect(hasProcessedPurchaseToken(refilled, token)).toBe(true);
+    const maybeDuplicate = hasProcessedPurchaseToken(refilled, token) ? refilled : breakPiggyBank(refilled)!.nextProfile;
+    expect(maybeDuplicate.trophies).toBe(delivered.trophies);
+    expect(maybeDuplicate.piggyBank?.storedTrophies).toBe(200);
+
+    // Token list caps at 100 entries, keeping the most recent tokens
+    let capped = delivered;
+    for (let i = 0; i < 120; i++) {
+      capped = appendProcessedPurchaseToken(capped, `tok_${i}`);
+    }
+    expect(capped.processedPurchaseTokens?.length).toBe(100);
+    expect(hasProcessedPurchaseToken(capped, token)).toBe(false);
+    expect(hasProcessedPurchaseToken(capped, 'tok_119')).toBe(true);
+  });
+
+  it('blocks backward clock tampering for daily login streak and daily quest chest', () => {
+    const day2 = new Date('2026-12-10T12:00:00Z');
+    const day1Past = new Date('2026-12-09T12:00:00Z');
+
+    let profile = createDefaultProfile();
+    const claimDay2 = claimLoginStreakReward(profile, day2);
+    expect(claimDay2).not.toBeNull();
+    profile = claimDay2!.nextProfile;
+
+    // Complete all quests and claim the daily chest on day2
+    const quests = getQuestsForDay(getTodayDayKey(day2));
+    profile = recordDailyGameplayEvent(
+      profile,
+      { mode: 'classic', score: 2500, linesCleared: 15, maxStreak: 5 },
+      day2
+    ).nextProfile;
+    profile = recordDailyGameplayEvent(
+      profile,
+      { mode: 'vs', score: 1200, linesCleared: 4, maxStreak: 2, won: true },
+      day2
+    ).nextProfile;
+    profile = recordDailyGameplayEvent(
+      profile,
+      { mode: 'vs', score: 1200, linesCleared: 4, maxStreak: 2, won: true },
+      day2
+    ).nextProfile;
+    profile = recordDailyGameplayEvent(
+      profile,
+      { mode: 'adventure', score: 800, linesCleared: 5, maxStreak: 3, won: true },
+      day2
+    ).nextProfile;
+
+    for (const q of quests) {
+      const res = claimDailyQuestReward(profile, q.id, day2);
+      expect(res).not.toBeNull();
+      profile = res!.nextProfile;
+    }
+    const chestRes = claimDailyAllQuestsChest(profile, day2);
+    expect(chestRes).not.toBeNull();
+    profile = chestRes!.nextProfile;
+
+    // Tamper clock backwards to day1Past: cannot re-claim streak or re-trigger daily chest
+    expect(claimLoginStreakReward(profile, day1Past)).toBeNull();
+    expect(claimDailyAllQuestsChest(profile, day1Past)).toBeNull();
+    expect(claimDailyQuestReward(profile, quests[0].id, day1Past)).toBeNull();
   });
 });

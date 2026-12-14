@@ -11,6 +11,8 @@ export interface DailyProgressState {
   questProgress: Record<string, number>;
   claimedQuestIds: string[];
   dailyChestClaimed: boolean;
+  maxSeenDateKey?: string;
+  claimedStreakDates?: string[];
 }
 
 export interface StreakDayReward {
@@ -161,6 +163,16 @@ export function getYesterdayDayKey(now = new Date()): string {
   return getTodayDayKey(new Date(now.getTime() - 86_400_000));
 }
 
+function getPreviousDayKey(dayKey: string): string {
+  const [y, m, d] = dayKey.split('-').map((part) => Number(part));
+  if (!y || !m || !d) return dayKey;
+  const prev = new Date(Date.UTC(y, m - 1, d) - 86_400_000);
+  const py = prev.getUTCFullYear();
+  const pm = String(prev.getUTCMonth() + 1).padStart(2, '0');
+  const pd = String(prev.getUTCDate()).padStart(2, '0');
+  return `${py}-${pm}-${pd}`;
+}
+
 function hashDayKey(dayKey: string): number {
   let h = 2166136261;
   for (let i = 0; i < dayKey.length; i++) {
@@ -186,6 +198,7 @@ export function createInitialDailyState(now = new Date()): DailyProgressState {
     questProgress: {},
     claimedQuestIds: [],
     dailyChestClaimed: false,
+    claimedStreakDates: [],
   };
 }
 
@@ -193,11 +206,36 @@ export function syncDailyState(
   state: DailyProgressState | undefined,
   now = new Date()
 ): DailyProgressState {
-  const today = getTodayDayKey(now);
-  const yesterday = getYesterdayDayKey(now);
+  const rawToday = getTodayDayKey(now);
   if (!state) {
     return createInitialDailyState(now);
   }
+
+  const claimedDates = Array.isArray(state.claimedStreakDates)
+    ? state.claimedStreakDates.filter((d): d is string => typeof d === 'string' && d.length > 0)
+    : [];
+  const hasActivity = Boolean(
+    state.maxSeenDateKey ||
+      state.lastStreakClaimDay ||
+      claimedDates.length > 0 ||
+      state.dailyChestClaimed ||
+      (Array.isArray(state.claimedQuestIds) && state.claimedQuestIds.length > 0) ||
+      (state.questProgress && Object.keys(state.questProgress).length > 0)
+  );
+
+  const candidates = [state.maxSeenDateKey, state.lastStreakClaimDay, ...claimedDates];
+  if (hasActivity && state.dayKey) {
+    candidates.push(state.dayKey);
+  }
+  const maxSeen = candidates.filter((d): d is string => Boolean(d)).sort().pop();
+  // Guard against backward clock tampering: never regress dayKey before maxSeenDateKey
+  const today = maxSeen && rawToday < maxSeen ? maxSeen : rawToday;
+  const yesterday = getPreviousDayKey(today);
+  const nextMaxSeen = hasActivity
+    ? maxSeen && maxSeen > today
+      ? maxSeen
+      : today
+    : state.maxSeenDateKey;
 
   let loginStreak = Math.max(0, Math.min(7, Math.floor(state.loginStreak || 0)));
   const lastClaim = state.lastStreakClaimDay ?? null;
@@ -219,6 +257,8 @@ export function syncDailyState(
       questProgress: {},
       claimedQuestIds: [],
       dailyChestClaimed: false,
+      maxSeenDateKey: nextMaxSeen,
+      claimedStreakDates: claimedDates.slice(-30),
     };
   }
 
@@ -229,12 +269,15 @@ export function syncDailyState(
     questProgress: { ...(state.questProgress ?? {}) },
     claimedQuestIds: Array.isArray(state.claimedQuestIds) ? [...state.claimedQuestIds] : [],
     dailyChestClaimed: Boolean(state.dailyChestClaimed),
+    maxSeenDateKey: nextMaxSeen,
+    claimedStreakDates: claimedDates.slice(-30),
   };
 }
 
 export function canClaimStreakToday(state: DailyProgressState, now = new Date()): boolean {
   const synced = syncDailyState(state, now);
-  return synced.lastStreakClaimDay !== synced.dayKey;
+  const claimedDates = synced.claimedStreakDates ?? [];
+  return synced.lastStreakClaimDay !== synced.dayKey && !claimedDates.includes(synced.dayKey);
 }
 
 export function getNextStreakDayNumber(state: DailyProgressState, now = new Date()): number {
@@ -249,8 +292,18 @@ export function claimLoginStreakReward(
   profile: PlayerProfile,
   now = new Date()
 ): { nextProfile: PlayerProfile; reward: StreakDayReward } | null {
+  if (
+    typeof profile.lastDailyClaimEpochMs === 'number' &&
+    Number.isFinite(profile.lastDailyClaimEpochMs) &&
+    now.getTime() < profile.lastDailyClaimEpochMs
+  ) {
+    return null;
+  }
   const synced = syncDailyState(profile.dailyState, now);
-  if (synced.lastStreakClaimDay === synced.dayKey) return null;
+  const claimedDates = synced.claimedStreakDates ?? [];
+  if (synced.lastStreakClaimDay === synced.dayKey || claimedDates.includes(synced.dayKey)) {
+    return null;
+  }
 
   const dayNumber = (synced.loginStreak % 7) + 1;
   const reward = DAILY_STREAK_REWARDS[dayNumber - 1];
@@ -259,10 +312,18 @@ export function claimLoginStreakReward(
     nextAbilities[reward.ability] = (nextAbilities[reward.ability] ?? 0) + reward.abilityCount;
   }
 
+  const nextMaxSeen =
+    synced.maxSeenDateKey && synced.maxSeenDateKey > synced.dayKey
+      ? synced.maxSeenDateKey
+      : synced.dayKey;
+  const nextClaimedDates = Array.from(new Set([...claimedDates, synced.dayKey])).slice(-30);
+
   const nextDaily: DailyProgressState = {
     ...synced,
     loginStreak: dayNumber,
     lastStreakClaimDay: synced.dayKey,
+    maxSeenDateKey: nextMaxSeen,
+    claimedStreakDates: nextClaimedDates,
   };
 
   return {
@@ -271,6 +332,8 @@ export function claimLoginStreakReward(
       ...profile,
       trophies: profile.trophies + reward.trophies,
       abilities: nextAbilities,
+      lastDailyClaimEpochMs: Math.max(profile.lastDailyClaimEpochMs ?? 0, now.getTime()),
+      maxSeenDateKey: nextMaxSeen,
       dailyState: nextDaily,
     },
   };
@@ -329,12 +392,19 @@ export function recordDailyGameplayEvent(
     }
   }
 
+  const nextMaxSeen =
+    synced.maxSeenDateKey && synced.maxSeenDateKey > synced.dayKey
+      ? synced.maxSeenDateKey
+      : synced.dayKey;
+
   return {
     newlyCompletedQuests,
     nextProfile: {
       ...profile,
+      maxSeenDateKey: nextMaxSeen,
       dailyState: {
         ...synced,
+        maxSeenDateKey: nextMaxSeen,
         questProgress: nextProgress,
       },
     },
@@ -360,14 +430,21 @@ export function claimDailyQuestReward(
     nextAbilities[quest.rewardAbility] = (nextAbilities[quest.rewardAbility] ?? 0) + 1;
   }
 
+  const nextMaxSeen =
+    synced.maxSeenDateKey && synced.maxSeenDateKey > synced.dayKey
+      ? synced.maxSeenDateKey
+      : synced.dayKey;
+
   return {
     quest,
     nextProfile: {
       ...profile,
       trophies: profile.trophies + quest.rewardTrophies,
       abilities: nextAbilities,
+      maxSeenDateKey: nextMaxSeen,
       dailyState: {
         ...synced,
+        maxSeenDateKey: nextMaxSeen,
         claimedQuestIds: [...synced.claimedQuestIds, quest.id],
       },
     },
@@ -394,6 +471,11 @@ export function claimDailyAllQuestsChest(
       (profile.abilities[DAILY_ALL_QUESTS_CHEST.ability] ?? 0) + DAILY_ALL_QUESTS_CHEST.abilityCount,
   };
 
+  const nextMaxSeen =
+    synced.maxSeenDateKey && synced.maxSeenDateKey > synced.dayKey
+      ? synced.maxSeenDateKey
+      : synced.dayKey;
+
   return {
     trophies: DAILY_ALL_QUESTS_CHEST.trophies,
     ability: DAILY_ALL_QUESTS_CHEST.ability,
@@ -401,8 +483,10 @@ export function claimDailyAllQuestsChest(
       ...profile,
       trophies: profile.trophies + DAILY_ALL_QUESTS_CHEST.trophies,
       abilities: nextAbilities,
+      maxSeenDateKey: nextMaxSeen,
       dailyState: {
         ...synced,
+        maxSeenDateKey: nextMaxSeen,
         dailyChestClaimed: true,
       },
     },

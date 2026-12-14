@@ -302,51 +302,94 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
         }
 
         final Purchase finalPurchase = matched;
-        final boolean shouldConsume;
-        synchronized (purchaseLock) {
-            shouldConsume = pendingConsumable;
-        }
-
-        if (shouldConsume) {
-            ConsumeParams consumeParams = ConsumeParams.newBuilder()
-                .setPurchaseToken(finalPurchase.getPurchaseToken())
-                .build();
-            billingClient.consumeAsync(consumeParams, (consumeResult, purchaseToken) -> {
-                if (consumeResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
-                    resolvePendingPurchase(finalPurchase);
-                } else {
-                    rejectPendingPurchase("Satın alma tüketilemedi: " + consumeResult.getDebugMessage());
-                }
-            });
-        } else if (!finalPurchase.isAcknowledged()) {
-            AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(finalPurchase.getPurchaseToken())
-                .build();
-            billingClient.acknowledgePurchase(ackParams, ackResult -> {
-                if (ackResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
-                    resolvePendingPurchase(finalPurchase);
-                } else {
-                    rejectPendingPurchase("Satın alma doğrulanamadı: " + ackResult.getDebugMessage());
-                }
-            });
-        } else {
-            resolvePendingPurchase(finalPurchase);
-        }
+        resolvePendingPurchase(finalPurchase);
     }
 
     private void resolvePendingPurchase(Purchase purchase) {
         PluginCall call;
+        String fallbackProductId;
         synchronized (purchaseLock) {
             call = pendingPurchaseCall;
+            fallbackProductId = pendingProductId;
             pendingPurchaseCall = null;
             pendingProductId = null;
             pendingConsumable = false;
         }
         if (call == null) return;
+        String resolvedProductId = "";
+        if (fallbackProductId != null && purchase.getProducts().contains(fallbackProductId)) {
+            resolvedProductId = fallbackProductId;
+        } else if (!purchase.getProducts().isEmpty()) {
+            resolvedProductId = purchase.getProducts().get(0);
+        } else if (fallbackProductId != null) {
+            resolvedProductId = fallbackProductId;
+        }
         JSObject res = new JSObject();
+        res.put("productId", resolvedProductId);
         res.put("orderId", purchase.getOrderId() != null ? purchase.getOrderId() : "");
         res.put("purchaseToken", purchase.getPurchaseToken());
+        res.put("purchaseState", "purchased");
+        res.put("acknowledged", purchase.isAcknowledged());
         call.resolve(res);
+    }
+
+    @PluginMethod
+    public void finishPurchase(PluginCall call) {
+        String purchaseToken = call.getString("purchaseToken");
+        boolean consumable = Boolean.TRUE.equals(call.getBoolean("consumable", false));
+        if (purchaseToken == null || purchaseToken.trim().isEmpty()) {
+            call.reject("purchaseToken is required");
+            return;
+        }
+        String trimmedToken = purchaseToken.trim();
+
+        ensureConnected(new ConnectionCallback() {
+            @Override
+            public void onReady() {
+                if (consumable) {
+                    ConsumeParams consumeParams = ConsumeParams.newBuilder()
+                        .setPurchaseToken(trimmedToken)
+                        .build();
+                    billingClient.consumeAsync(consumeParams, (consumeResult, outToken) -> {
+                        if (consumeResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                            JSObject res = new JSObject();
+                            res.put("ok", true);
+                            res.put("purchaseToken", outToken != null ? outToken : trimmedToken);
+                            call.resolve(res);
+                        } else {
+                            call.reject(
+                                consumeResult.getDebugMessage().isEmpty()
+                                    ? "Satın alma tüketilemedi"
+                                    : consumeResult.getDebugMessage()
+                            );
+                        }
+                    });
+                } else {
+                    AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
+                        .setPurchaseToken(trimmedToken)
+                        .build();
+                    billingClient.acknowledgePurchase(ackParams, ackResult -> {
+                        if (ackResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                            JSObject res = new JSObject();
+                            res.put("ok", true);
+                            res.put("purchaseToken", trimmedToken);
+                            call.resolve(res);
+                        } else {
+                            call.reject(
+                                ackResult.getDebugMessage().isEmpty()
+                                    ? "Satın alma onaylanamadı"
+                                    : ackResult.getDebugMessage()
+                            );
+                        }
+                    });
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                call.reject(message);
+            }
+        });
     }
 
     private void rejectPendingPurchase(String message) {
@@ -376,23 +419,28 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                         return;
                     }
                     JSArray productIds = new JSArray();
+                    JSArray purchaseList = new JSArray();
                     if (purchases != null) {
                         for (Purchase purchase : purchases) {
                             if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                                if (!purchase.isAcknowledged()) {
-                                    AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
-                                        .setPurchaseToken(purchase.getPurchaseToken())
-                                        .build();
-                                    billingClient.acknowledgePurchase(ackParams, r -> {});
-                                }
+                                String orderId = purchase.getOrderId() != null ? purchase.getOrderId() : "";
+                                String token = purchase.getPurchaseToken();
+                                boolean acknowledged = purchase.isAcknowledged();
                                 for (String sku : purchase.getProducts()) {
                                     productIds.put(sku);
+                                    JSObject item = new JSObject();
+                                    item.put("productId", sku);
+                                    item.put("orderId", orderId);
+                                    item.put("purchaseToken", token);
+                                    item.put("acknowledged", acknowledged);
+                                    purchaseList.put(item);
                                 }
                             }
                         }
                     }
                     JSObject res = new JSObject();
                     res.put("productIds", productIds);
+                    res.put("purchases", purchaseList);
                     call.resolve(res);
                 });
             }

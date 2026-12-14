@@ -4,6 +4,20 @@ import { calculateSeasonSoftResetMmr, getLeagueForRating } from '../src/engine/s
 import { getVsSeasonId, getWeeklyPeriodId } from '../src/systems/economy';
 import { getWeeklyRewardForRank, LeaderboardEntry, LeaderboardTab } from '../src/systems/leaderboard';
 import { CloudKvConfig, cloudKvGet, cloudKvSet, isCloudKvConfigured } from './cloudKv';
+import { isValidPlayerId, normalizePlayerIdKey } from './sessionAuth';
+
+export const MAX_CLASSIC_SCORE = 2_000_000;
+
+function sanitizeUsername(raw: unknown): string {
+  if (typeof raw !== 'string') return 'Oyuncu';
+  return raw.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20) || 'Oyuncu';
+}
+
+function sanitizeCountry(raw: unknown): string {
+  if (typeof raw !== 'string') return 'TR';
+  const cleaned = raw.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+  return cleaned || 'TR';
+}
 
 interface PersistedData {
   periodId: string;
@@ -125,7 +139,19 @@ export class LeaderboardStore {
   private writeLocalFile() {
     try {
       fs.mkdirSync(path.dirname(this.dataFile), { recursive: true });
-      fs.writeFileSync(this.dataFile, JSON.stringify(this.data, null, 2), 'utf8');
+      const serialized = JSON.stringify(this.data, null, 2);
+      const tmpFile = `${this.dataFile}.${process.pid}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpFile, serialized, 'utf8');
+      try {
+        fs.renameSync(tmpFile, this.dataFile);
+      } catch {
+        fs.writeFileSync(this.dataFile, serialized, 'utf8');
+        try {
+          fs.unlinkSync(tmpFile);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
     } catch {
       // Ignore write failures in read-only environments
     }
@@ -174,12 +200,14 @@ export class LeaderboardStore {
     takeMax: boolean,
     wins?: number
   ) {
-    const cleanName = username.trim().slice(0, 20) || 'Oyuncu';
-    const flag = flagForCountry(country);
-    const existing = list.find((e) => e.id === playerId);
+    const cleanName = sanitizeUsername(username);
+    const cleanCountry = sanitizeCountry(country);
+    const flag = flagForCountry(cleanCountry);
+    const targetKey = normalizePlayerIdKey(playerId);
+    const existing = list.find((e) => normalizePlayerIdKey(e.id) === targetKey);
     if (existing) {
       existing.username = cleanName;
-      existing.country = country;
+      existing.country = cleanCountry;
       existing.flag = flag;
       existing.score = takeMax ? Math.max(existing.score, score) : score;
       if (wins !== undefined) existing.wins = wins;
@@ -187,7 +215,7 @@ export class LeaderboardStore {
       list.push({
         id: playerId,
         username: cleanName,
-        country,
+        country: cleanCountry,
         flag,
         score,
         ...(wins !== undefined ? { wins } : {}),
@@ -203,17 +231,28 @@ export class LeaderboardStore {
     score: number;
   }): { ok: boolean; weeklyRank: number; globalRank: number; error?: string } {
     this.ensureWeeklyPeriod();
-    const score = Math.floor(Number(input.score));
-    if (!Number.isFinite(score) || score < 0 || score > 500_000) {
+    if (!isValidPlayerId(input.playerId)) {
+      return { ok: false, weeklyRank: -1, globalRank: -1, error: 'Invalid playerId' };
+    }
+    if (
+      typeof input.score !== 'number' ||
+      !Number.isFinite(input.score) ||
+      !Number.isInteger(input.score) ||
+      input.score < 0 ||
+      input.score > MAX_CLASSIC_SCORE
+    ) {
       return { ok: false, weeklyRank: -1, globalRank: -1, error: 'Invalid score range' };
     }
 
-    this.upsertEntry(this.data.weekly, input.playerId, input.username, input.country, score, true);
-    this.upsertEntry(this.data.global, input.playerId, input.username, input.country, score, true);
+    const playerId = input.playerId.trim();
+    const targetKey = normalizePlayerIdKey(playerId);
+
+    this.upsertEntry(this.data.weekly, playerId, input.username, input.country, input.score, true);
+    this.upsertEntry(this.data.global, playerId, input.username, input.country, input.score, true);
     this.save();
 
-    const weeklyRank = this.data.weekly.findIndex((e) => e.id === input.playerId) + 1;
-    const globalRank = this.data.global.findIndex((e) => e.id === input.playerId) + 1;
+    const weeklyRank = this.data.weekly.findIndex((e) => normalizePlayerIdKey(e.id) === targetKey) + 1;
+    const globalRank = this.data.global.findIndex((e) => normalizePlayerIdKey(e.id) === targetKey) + 1;
     return { ok: true, weeklyRank, globalRank };
   }
 
@@ -225,9 +264,20 @@ export class LeaderboardStore {
     vsWins: number;
   }) {
     this.ensureVsSeason();
-    const rating = Math.max(0, Math.floor(Number(input.vsRating) || 0));
-    const wins = Math.max(0, Math.floor(Number(input.vsWins) || 0));
-    this.upsertEntry(this.data.vs, input.playerId, input.username, input.country, rating, false, wins);
+    if (!isValidPlayerId(input.playerId)) return;
+    const rawRating = Number(input.vsRating);
+    const rawWins = Number(input.vsWins);
+    const rating = Number.isFinite(rawRating) ? Math.max(0, Math.floor(rawRating)) : 0;
+    const wins = Number.isFinite(rawWins) ? Math.max(0, Math.floor(rawWins)) : 0;
+    this.upsertEntry(
+      this.data.vs,
+      input.playerId.trim(),
+      input.username,
+      input.country,
+      rating,
+      false,
+      wins
+    );
     this.save();
   }
 
@@ -281,6 +331,10 @@ export class LeaderboardStore {
     this.ensureWeeklyPeriod();
     this.ensureVsSeason();
 
+    const selfKey = selfPlayerId && isValidPlayerId(selfPlayerId)
+      ? normalizePlayerIdKey(selfPlayerId)
+      : selfPlayerId?.trim().toUpperCase();
+
     if (tab === 'weekly') {
       const sorted = [...this.data.weekly].sort((a, b) => b.score - a.score).slice(0, 50);
       return {
@@ -288,7 +342,7 @@ export class LeaderboardStore {
         vsSeasonId: this.data.vsSeasonId,
         entries: sorted.map((e, idx) => ({
           ...e,
-          isSelf: selfPlayerId ? e.id === selfPlayerId : false,
+          isSelf: selfKey ? normalizePlayerIdKey(e.id) === selfKey : false,
           rewardPreview: `+${getWeeklyRewardForRank(idx + 1)} 🏆`,
         })),
       };
@@ -301,7 +355,7 @@ export class LeaderboardStore {
         vsSeasonId: this.data.vsSeasonId,
         entries: sorted.map((e) => ({
           ...e,
-          isSelf: selfPlayerId ? e.id === selfPlayerId : false,
+          isSelf: selfKey ? normalizePlayerIdKey(e.id) === selfKey : false,
         })),
       };
     }
@@ -314,7 +368,7 @@ export class LeaderboardStore {
         const league = getLeagueForRating(e.score);
         return {
           ...e,
-          isSelf: selfPlayerId ? e.id === selfPlayerId : false,
+          isSelf: selfKey ? normalizePlayerIdKey(e.id) === selfKey : false,
           leagueBadge: `${league.badge} ${league.name.replace(' Ligi', '')}`,
           rewardPreview: `+${league.weeklyRewardTrophies} 🏆`,
         };

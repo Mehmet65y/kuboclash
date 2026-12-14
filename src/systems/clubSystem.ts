@@ -14,6 +14,10 @@ export interface ClubState {
   id: string;
   code: string;
   name: string;
+  motto?: string;
+  emblemColor?: string;
+  minTrophies?: number;
+  joinPolicy?: 'open' | 'approval';
   weeklyPeriodId: string;
   weeklyTargetLines: number;
   rewardTrophies: number;
@@ -22,6 +26,14 @@ export interface ClubState {
   rewardAbilityLabel: string;
   members: ClubMember[];
   chestClaimed: boolean;
+}
+
+export interface CustomClubSettingsPatch {
+  name?: string;
+  motto?: string;
+  emblemColor?: string;
+  minTrophies?: number;
+  joinPolicy?: 'open' | 'approval';
 }
 
 export interface PresetClubOption {
@@ -161,8 +173,6 @@ export function createCustomClub(
       isPlayer: true,
       role: 'Başkan',
     },
-    { id: 'BOT-CLB1', username: 'BoraKüp', vsRating: 640, weeklyLines: 26, isPlayer: false, role: 'Üye' },
-    { id: 'BOT-CLB2', username: 'SudeNova', vsRating: 720, weeklyLines: 24, isPlayer: false, role: 'Üye' },
   ];
 
   return {
@@ -177,6 +187,75 @@ export function createCustomClub(
     rewardAbilityLabel: '+1 Bomba',
     members: starterMembers,
     chestClaimed: false,
+  };
+}
+
+export function updateCustomClubSettings(
+  club: ClubState | null | undefined,
+  leaderProfileId: string,
+  patch: CustomClubSettingsPatch
+): ClubState | null {
+  if (!club) return null;
+  const isLeader = club.members.some(
+    (m) => m.id === leaderProfileId && m.role === 'Başkan'
+  );
+  if (!isLeader) return null;
+
+  let nextName = club.name;
+  if (patch.name !== undefined) {
+    const cleanName = patch.name.trim().slice(0, 24);
+    if (cleanName.length >= 3) {
+      nextName = cleanName;
+    }
+  }
+
+  const nextMotto =
+    patch.motto !== undefined ? patch.motto.trim().slice(0, 60) : club.motto;
+
+  const nextEmblemColor =
+    patch.emblemColor !== undefined && patch.emblemColor.trim().length > 0
+      ? patch.emblemColor.trim()
+      : club.emblemColor;
+
+  const nextMinTrophies =
+    patch.minTrophies !== undefined
+      ? Math.max(0, Math.floor(Number(patch.minTrophies) || 0))
+      : club.minTrophies;
+
+  const nextJoinPolicy =
+    patch.joinPolicy === 'open' || patch.joinPolicy === 'approval'
+      ? patch.joinPolicy
+      : club.joinPolicy;
+
+  return {
+    ...club,
+    name: nextName,
+    ...(nextMotto !== undefined ? { motto: nextMotto } : {}),
+    ...(nextEmblemColor !== undefined ? { emblemColor: nextEmblemColor } : {}),
+    ...(nextMinTrophies !== undefined ? { minTrophies: nextMinTrophies } : {}),
+    ...(nextJoinPolicy !== undefined ? { joinPolicy: nextJoinPolicy } : {}),
+  };
+}
+
+export function kickClubMember(
+  club: ClubState | null | undefined,
+  leaderProfileId: string,
+  targetMemberId: string
+): ClubState | null {
+  if (!club) return null;
+  const isLeader = club.members.some(
+    (m) => m.id === leaderProfileId && m.role === 'Başkan'
+  );
+  if (!isLeader) return null;
+
+  const target = club.members.find((m) => m.id === targetMemberId);
+  if (!target || target.id === leaderProfileId || target.isPlayer || target.role === 'Başkan') {
+    return null;
+  }
+
+  return {
+    ...club,
+    members: club.members.filter((m) => m.id !== targetMemberId),
   };
 }
 

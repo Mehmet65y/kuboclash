@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { BillingService, loadStoredReceipts } from '../billing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Capacitor } from '@capacitor/core';
+import { BillingService, finishNativePurchase, loadStoredReceipts } from '../billing';
 import {
   claimRewardedAd,
   DAILY_REWARDED_AD_LIMIT,
@@ -10,6 +11,7 @@ import {
 } from '../rewardedAds';
 import { THEME_VFX_PROFILES } from '../../design/tokens';
 import { SKIN_PLACEMENT_SFX } from '../../render/audio';
+import { KUBO_PIGGY_BANK_BUNDLE } from '../piggyBank';
 import {
   getBundleSavingsPct,
   getBundleSavingsTRY,
@@ -42,11 +44,27 @@ class MemoryStorage implements Storage {
 }
 
 describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  const originalFetch = globalThis.fetch;
+
   beforeEach(() => {
     Object.defineProperty(globalThis, 'localStorage', {
       value: new MemoryStorage(),
       configurable: true,
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+      });
+    }
+    globalThis.fetch = originalFetch;
   });
 
   it('assigns unique Google Play Product IDs to every store bundle', () => {
@@ -142,5 +160,218 @@ describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
     for (const skin of BLOCK_SKINS) {
       expect(SKIN_PLACEMENT_SFX[skin.id]).toBeDefined();
     }
+  });
+
+  it('refuses free sandbox fallback when Capacitor.isNativePlatform() is true without native plugin', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    Object.defineProperty(globalThis, 'window', {
+      value: { Capacitor: { Plugins: {} } },
+      configurable: true,
+    });
+
+    const service = new BillingService();
+    expect(service.getMode()).toBe('google_play');
+    expect(service.getProviderMode()).toBe('google_play');
+
+    const starter = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_starter_champ')!;
+    const result = await service.purchaseBundle(starter, 'native_player');
+    expect(result.status).toBe('error');
+    expect(result.mode).toBe('google_play');
+    expect(result.receipt).toBeUndefined();
+    expect(loadStoredReceipts()).toHaveLength(0);
+  });
+
+  it('restores both oneTimeOnly bundles and pending consumable purchases with tokens', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const starter = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_starter_champ')!;
+    const consumable = TL_STORE_BUNDLES.find((b) => b.id === 'pack_trophies_small')!;
+
+    const finishPurchaseMock = vi.fn().mockResolvedValue({ ok: true, purchaseToken: 'tok_consumable_1' });
+    const restorePurchasesMock = vi.fn().mockResolvedValue({
+      productIds: [starter.playProductId, consumable.playProductId],
+      purchases: [
+        {
+          productId: starter.playProductId,
+          orderId: 'GPA.1111-2222-3333',
+          purchaseToken: 'tok_onetime_1',
+          acknowledged: true,
+        },
+        {
+          productId: consumable.playProductId,
+          orderId: 'GPA.4444-5555-6666',
+          purchaseToken: 'tok_consumable_1',
+          acknowledged: false,
+        },
+      ],
+    });
+
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        Capacitor: {
+          Plugins: {
+            KuboBilling: {
+              purchaseProduct: vi.fn(),
+              restorePurchases: restorePurchasesMock,
+              finishPurchase: finishPurchaseMock,
+            },
+          },
+        },
+      },
+      configurable: true,
+    });
+
+    const service = new BillingService();
+    const restored = await service.restorePurchases(TL_STORE_BUNDLES);
+    expect(restored.mode).toBe('google_play');
+    expect(restored.restoredBundleIds).toEqual([starter.id]);
+    expect(restored.pendingConsumables).toHaveLength(1);
+    expect(restored.pendingConsumables[0].bundle.id).toBe(consumable.id);
+    expect(restored.pendingConsumables[0].receipt.orderId).toBe('GPA.4444-5555-6666');
+    expect(restored.pendingConsumables[0].receipt.purchaseToken).toBe('tok_consumable_1');
+
+    const finished = await finishNativePurchase(restored.pendingConsumables[0].receipt, true);
+    expect(finished).toBe(true);
+    expect(finishPurchaseMock).toHaveBeenCalledWith({
+      purchaseToken: 'tok_consumable_1',
+      consumable: true,
+    });
+  });
+
+  it('prevents purchased status when server verification rejects with 409 or 403', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const consumable = TL_STORE_BUNDLES.find((b) => b.id === 'pack_trophies_small')!;
+
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        Capacitor: {
+          Plugins: {
+            KuboBilling: {
+              purchaseProduct: vi.fn().mockResolvedValue({
+                productId: consumable.playProductId,
+                orderId: 'GPA.9999-0000-1111',
+                purchaseToken: 'tok_dup_or_bad',
+                purchaseState: 'purchased',
+                acknowledged: false,
+              }),
+            },
+          },
+        },
+      },
+      configurable: true,
+    });
+
+    const service = new BillingService();
+
+    // 409 duplicate receipt rejection
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ verified: false, error: 'Duplicate purchase token' }),
+    }) as unknown as typeof fetch;
+
+    const dupResult = await service.purchaseBundle(consumable, 'native_player');
+    expect(dupResult.status).toBe('error');
+    expect(dupResult.mode).toBe('google_play');
+    expect(dupResult.errorMessage).toContain('Duplicate purchase token');
+
+    // 403 invalid receipt rejection
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ verified: false, error: 'Invalid Google Play receipt' }),
+    }) as unknown as typeof fetch;
+
+    const invalidResult = await service.purchaseBundle(consumable, 'native_player');
+    expect(invalidResult.status).toBe('error');
+    expect(invalidResult.mode).toBe('google_play');
+    expect(invalidResult.errorMessage).toContain('Invalid Google Play receipt');
+    expect(loadStoredReceipts()).toHaveLength(0);
+  });
+
+  it('restores KUBO_PASS_GOLD_BUNDLE, KUBO_PIGGY_BANK_BUNDLE, and unacknowledged oneTimeOnly purchases', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const starter = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_starter_champ')!;
+
+    const restorePurchasesMock = vi.fn().mockResolvedValue({
+      productIds: [
+        starter.playProductId,
+        KUBO_PASS_GOLD_BUNDLE.playProductId,
+        KUBO_PIGGY_BANK_BUNDLE.playProductId,
+      ],
+      purchases: [
+        {
+          productId: starter.playProductId,
+          orderId: 'GPA.UNACK-1111',
+          purchaseToken: 'tok_unack_onetime',
+          acknowledged: false,
+        },
+        {
+          productId: KUBO_PASS_GOLD_BUNDLE.playProductId,
+          orderId: 'GPA.PASS-2222',
+          purchaseToken: 'tok_pass_gold_1',
+          acknowledged: false,
+        },
+        {
+          productId: KUBO_PIGGY_BANK_BUNDLE.playProductId,
+          orderId: 'GPA.PIGGY-3333',
+          purchaseToken: 'tok_piggy_1',
+          acknowledged: false,
+        },
+      ],
+    });
+
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        Capacitor: {
+          Plugins: {
+            KuboBilling: {
+              purchaseProduct: vi.fn(),
+              restorePurchases: restorePurchasesMock,
+              finishPurchase: vi.fn().mockResolvedValue({ ok: true }),
+            },
+          },
+        },
+      },
+      configurable: true,
+    });
+
+    const service = new BillingService();
+    const restored = await service.restorePurchases([
+      ...TL_STORE_BUNDLES,
+      KUBO_PASS_GOLD_BUNDLE,
+      KUBO_PIGGY_BANK_BUNDLE,
+    ]);
+
+    expect(restored.mode).toBe('google_play');
+    expect(restored.restoredBundleIds).toEqual([starter.id]);
+    expect(restored.unacknowledgedOneTime).toHaveLength(1);
+    expect(restored.unacknowledgedOneTime[0].bundle.id).toBe(starter.id);
+    expect(restored.unacknowledgedOneTime[0].receipt.purchaseToken).toBe('tok_unack_onetime');
+
+    expect(restored.pendingConsumables.map((item) => item.bundle.id)).toEqual([
+      KUBO_PASS_GOLD_BUNDLE.id,
+      KUBO_PIGGY_BANK_BUNDLE.id,
+    ]);
+    expect(restored.pendingConsumables[0].receipt.playProductId).toBe('com.kuboclash.pass_gold');
+    expect(restored.pendingConsumables[1].receipt.playProductId).toBe('com.kuboclash.piggy_bank');
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ verified: true }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const verifyRes = await service.verifyReceiptWithServer(
+      restored.unacknowledgedOneTime[0].receipt,
+      'native_player',
+      { restoreCheck: true }
+    );
+    expect(verifyRes.verified).toBe(true);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      playerId: 'native_player',
+      restoreCheck: true,
+    });
   });
 });
