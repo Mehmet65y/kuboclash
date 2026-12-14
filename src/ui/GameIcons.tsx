@@ -346,6 +346,23 @@ export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: str
   }
 
   if (tier === 'diamond') {
+    if (size >= 24) {
+      return (
+        <img
+          src="/assets/3d/sample-league-crest.webp"
+          width={size}
+          height={size}
+          alt=""
+          aria-hidden="true"
+          className={className}
+          style={{
+            objectFit: 'contain',
+            filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))',
+            ...style,
+          }}
+        />
+      );
+    }
     return (
       <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
         <path
@@ -625,6 +642,18 @@ export const ShopCategoryArt: React.FC<{
     );
   }
   if (kind === 'skins') {
+    if (size >= 22) {
+      return (
+        <img
+          src="/assets/3d/sample-block-set.webp"
+          width={size}
+          height={size}
+          alt=""
+          aria-hidden="true"
+          style={{ objectFit: 'contain' }}
+        />
+      );
+    }
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="3" y="3" width="8.5" height="8.5" rx="2.5" fill="#38BDF8" stroke="#BAE6FD" strokeWidth="1.2" />
@@ -642,10 +671,27 @@ export const ShopCategoryArt: React.FC<{
   );
 };
 
-/** Blender 3D Treasure Chest Icon */
+/** Blender 3D Toy-Crafted Block Set Sample (135° studio standard) */
+export const BlockSetSample3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
+  <img
+    src="/assets/3d/sample-block-set.webp"
+    width={size}
+    height={size}
+    alt=""
+    aria-hidden="true"
+    className={className}
+    style={{
+      objectFit: 'contain',
+      filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.44))',
+      ...style,
+    }}
+  />
+);
+
+/** Blender 3D Treasure Chest Icon (KuboClash Royal Sapphire Ceramic standard) */
 export const Chest3DArt: React.FC<IconProps> = ({ size = 64, className, style }) => (
   <img
-    src="/icons/3d-chest.png"
+    src="/assets/3d/sample-chest.webp"
     width={size}
     height={size}
     alt=""
