@@ -418,13 +418,13 @@ export function createAppServer(options?: AppServerOptions) {
         return;
       }
 
-      const sessionVerification =
-        rawSessionHeader !== undefined
-          ? sessionAuth.verifyToken(
-              rawSessionHeader,
-              isValidPlayerId(rawPlayerId) ? rawPlayerId : undefined
-            )
-          : null;
+      const requireSession =
+        options?.requireSessionAuth ??
+        (process.env.REQUIRE_SESSION_AUTH === '1' || process.env.REQUIRE_SESSION_AUTH === 'true');
+      const sessionCheckNeeded = rawSessionHeader !== undefined || requireSession;
+      const sessionVerification = sessionCheckNeeded
+        ? sessionAuth.verifyToken(rawSessionHeader, rawPlayerId || undefined)
+        : null;
 
       // Never attribute per-player rate-limit quota from unauthenticated body.playerId;
       // only consume a player bucket when X-Kubo-Session verifies the caller's identity.
@@ -442,7 +442,7 @@ export function createAppServer(options?: AppServerOptions) {
         return;
       }
 
-      if (sessionVerification && !sessionVerification.valid) {
+      if (sessionCheckNeeded && sessionVerification && !sessionVerification.valid) {
         const status = sessionVerification.reason === 'player_mismatch' ? 403 : 401;
         sendJson(res, status, {
           ok: false,

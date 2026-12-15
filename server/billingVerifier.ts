@@ -16,6 +16,7 @@ export interface ConsumedBillingRecord {
   mode: BillingMode;
   playerId?: string;
   verifiedAt: number;
+  restoreDelivered?: boolean;
 }
 
 interface BillingTokensPersisted {
@@ -133,16 +134,24 @@ export class BillingVerifier {
       let mergedAdditions = false;
       if (remote.orderIds && typeof remote.orderIds === 'object') {
         for (const [k, rec] of Object.entries(remote.orderIds)) {
-          if (rec && !Object.prototype.hasOwnProperty.call(this.orderIds, k)) {
+          if (!rec) continue;
+          if (!Object.prototype.hasOwnProperty.call(this.orderIds, k)) {
             this.orderIds[k] = rec;
+            mergedAdditions = true;
+          } else if (!this.orderIds[k].restoreDelivered && rec.restoreDelivered) {
+            this.orderIds[k] = { ...this.orderIds[k], restoreDelivered: true };
             mergedAdditions = true;
           }
         }
       }
       if (remote.purchaseTokens && typeof remote.purchaseTokens === 'object') {
         for (const [k, rec] of Object.entries(remote.purchaseTokens)) {
-          if (rec && !Object.prototype.hasOwnProperty.call(this.purchaseTokens, k)) {
+          if (!rec) continue;
+          if (!Object.prototype.hasOwnProperty.call(this.purchaseTokens, k)) {
             this.purchaseTokens[k] = rec;
+            mergedAdditions = true;
+          } else if (!this.purchaseTokens[k].restoreDelivered && rec.restoreDelivered) {
+            this.purchaseTokens[k] = { ...this.purchaseTokens[k], restoreDelivered: true };
             mergedAdditions = true;
           }
         }
@@ -219,10 +228,133 @@ export class BillingVerifier {
     }
   }
 
-  private save(): void {
-    this.writeLocalFile();
+  private async persistCloudState(record?: ConsumedBillingRecord): Promise<boolean> {
+    if (!isCloudKvConfigured(this.cloudConfig)) {
+      return true;
+    }
+
+    const tokenKeys = record
+      ? [
+          this.tokenOwnerOrderKey(record.orderId),
+          ...(record.purchaseToken ? [this.tokenOwnerPurchaseKey(record.purchaseToken)] : []),
+        ]
+      : [];
+    const snapshotPayload = this.serializePayload();
+
+    try {
+      const results = await Promise.all([
+        ...tokenKeys.map((key) =>
+          cloudKvSet(`billing_token:${key}`, record, this.cloudConfig)
+        ),
+        cloudKvSet(this.cloudKey, snapshotPayload, this.cloudConfig),
+      ]);
+      return results.every(Boolean);
+    } catch {
+      return false;
+    }
+  }
+
+  private async save(record?: ConsumedBillingRecord): Promise<boolean> {
     if (isCloudKvConfigured(this.cloudConfig)) {
-      void cloudKvSet(this.cloudKey, this.serializePayload(), this.cloudConfig);
+      const cloudOk = await this.persistCloudState(record);
+      if (this.isProd && !cloudOk) {
+        return false;
+      }
+    }
+    this.writeLocalFile();
+    return true;
+  }
+
+  private mergeConsumedRecord(rec: ConsumedBillingRecord | null | undefined): boolean {
+    if (!rec || typeof rec !== 'object' || typeof rec.orderId !== 'string' || !rec.orderId.trim()) {
+      return false;
+    }
+    let changed = false;
+    const existingOrder = Object.prototype.hasOwnProperty.call(this.orderIds, rec.orderId)
+      ? this.orderIds[rec.orderId]
+      : undefined;
+    if (!existingOrder) {
+      this.orderIds[rec.orderId] = rec;
+      changed = true;
+    } else if (!existingOrder.restoreDelivered && rec.restoreDelivered) {
+      this.orderIds[rec.orderId] = { ...existingOrder, restoreDelivered: true };
+      changed = true;
+    }
+
+    if (rec.purchaseToken) {
+      const existingTok = Object.prototype.hasOwnProperty.call(
+        this.purchaseTokens,
+        rec.purchaseToken
+      )
+        ? this.purchaseTokens[rec.purchaseToken]
+        : undefined;
+      if (!existingTok) {
+        this.purchaseTokens[rec.purchaseToken] = rec;
+        changed = true;
+      } else if (!existingTok.restoreDelivered && rec.restoreDelivered) {
+        this.purchaseTokens[rec.purchaseToken] = { ...existingTok, restoreDelivered: true };
+        changed = true;
+      }
+    }
+
+    const cleanOwner = rec.playerId?.trim();
+    if (cleanOwner) {
+      if (this.setTokenOwnerIfMissing(this.tokenOwnerOrderKey(rec.orderId), cleanOwner)) {
+        changed = true;
+      }
+      if (
+        rec.purchaseToken &&
+        this.setTokenOwnerIfMissing(this.tokenOwnerPurchaseKey(rec.purchaseToken), cleanOwner)
+      ) {
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  private async hydrateFromCloudTokens(
+    orderId: string,
+    purchaseToken: string,
+    includeExisting = false
+  ): Promise<void> {
+    if (!isCloudKvConfigured(this.cloudConfig)) return;
+
+    const lookups: Array<Promise<ConsumedBillingRecord | null>> = [];
+    if (
+      orderId &&
+      (includeExisting || !Object.prototype.hasOwnProperty.call(this.orderIds, orderId))
+    ) {
+      lookups.push(
+        cloudKvGet<ConsumedBillingRecord>(
+          `billing_token:${this.tokenOwnerOrderKey(orderId)}`,
+          this.cloudConfig
+        )
+      );
+    }
+    if (
+      purchaseToken &&
+      (includeExisting ||
+        !Object.prototype.hasOwnProperty.call(this.purchaseTokens, purchaseToken))
+    ) {
+      lookups.push(
+        cloudKvGet<ConsumedBillingRecord>(
+          `billing_token:${this.tokenOwnerPurchaseKey(purchaseToken)}`,
+          this.cloudConfig
+        )
+      );
+    }
+
+    if (lookups.length === 0) return;
+
+    const remoteRecords = await Promise.all(lookups);
+    let changed = false;
+    for (const remoteRec of remoteRecords) {
+      if (this.mergeConsumedRecord(remoteRec)) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.writeLocalFile();
     }
   }
 
@@ -324,19 +456,79 @@ export class BillingVerifier {
     return resolved || undefined;
   }
 
-  private recordConsumed(record: ConsumedBillingRecord): void {
-    this.orderIds[record.orderId] = record;
-    if (record.purchaseToken) {
-      this.purchaseTokens[record.purchaseToken] = record;
+  private isRecordRestoreDelivered(record: ConsumedBillingRecord): boolean {
+    const orderRec = record.orderId ? this.orderIds[record.orderId] : undefined;
+    const tokenRec = record.purchaseToken ? this.purchaseTokens[record.purchaseToken] : undefined;
+    return Boolean(
+      record.restoreDelivered || orderRec?.restoreDelivered || tokenRec?.restoreDelivered
+    );
+  }
+
+  private async recordConsumed(record: ConsumedBillingRecord): Promise<boolean> {
+    const orderKey = record.orderId;
+    const tokenKey = record.purchaseToken || '';
+    const ownerOrderKey = this.tokenOwnerOrderKey(orderKey);
+    const ownerTokenKey = tokenKey ? this.tokenOwnerPurchaseKey(tokenKey) : '';
+
+    const prevOrderRec = Object.prototype.hasOwnProperty.call(this.orderIds, orderKey)
+      ? this.orderIds[orderKey]
+      : undefined;
+    const prevTokenRec =
+      tokenKey && Object.prototype.hasOwnProperty.call(this.purchaseTokens, tokenKey)
+        ? this.purchaseTokens[tokenKey]
+        : undefined;
+    const prevOwnerOrder = Object.prototype.hasOwnProperty.call(this.tokenOwners, ownerOrderKey)
+      ? this.tokenOwners[ownerOrderKey]
+      : undefined;
+    const prevOwnerToken =
+      ownerTokenKey && Object.prototype.hasOwnProperty.call(this.tokenOwners, ownerTokenKey)
+        ? this.tokenOwners[ownerTokenKey]
+        : undefined;
+
+    this.orderIds[orderKey] = record;
+    if (tokenKey) {
+      this.purchaseTokens[tokenKey] = record;
     }
     const cleanOwner = record.playerId?.trim();
     if (cleanOwner) {
-      this.tokenOwners[this.tokenOwnerOrderKey(record.orderId)] = cleanOwner;
-      if (record.purchaseToken) {
-        this.tokenOwners[this.tokenOwnerPurchaseKey(record.purchaseToken)] = cleanOwner;
+      this.tokenOwners[ownerOrderKey] = cleanOwner;
+      if (ownerTokenKey) {
+        this.tokenOwners[ownerTokenKey] = cleanOwner;
       }
     }
-    this.save();
+
+    const ok = await this.save(record);
+    if (!ok) {
+      if (prevOrderRec !== undefined) {
+        this.orderIds[orderKey] = prevOrderRec;
+      } else {
+        delete this.orderIds[orderKey];
+      }
+
+      if (tokenKey) {
+        if (prevTokenRec !== undefined) {
+          this.purchaseTokens[tokenKey] = prevTokenRec;
+        } else {
+          delete this.purchaseTokens[tokenKey];
+        }
+      }
+
+      if (prevOwnerOrder !== undefined) {
+        this.tokenOwners[ownerOrderKey] = prevOwnerOrder;
+      } else {
+        delete this.tokenOwners[ownerOrderKey];
+      }
+
+      if (ownerTokenKey) {
+        if (prevOwnerToken !== undefined) {
+          this.tokenOwners[ownerTokenKey] = prevOwnerToken;
+        } else {
+          delete this.tokenOwners[ownerTokenKey];
+        }
+      }
+      return false;
+    }
+    return true;
   }
 
   private parseServiceAccount(rawJson: string | undefined): GoogleServiceAccount | null {
@@ -501,7 +693,8 @@ export class BillingVerifier {
   private async verifyWithGooglePlay(
     playProductId: string,
     purchaseToken: string,
-    sa: GoogleServiceAccount
+    sa: GoogleServiceAccount,
+    options: { oneTimeOnly: boolean; expectedOrderId?: string }
   ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
     const auth = await this.getGoogleAccessToken(sa);
     if (!auth.ok) {
@@ -531,6 +724,8 @@ export class BillingVerifier {
 
       const data = (await res.json().catch(() => null)) as {
         purchaseState?: unknown;
+        consumptionState?: unknown;
+        orderId?: unknown;
       } | null;
 
       if (!data || data.purchaseState !== 0) {
@@ -538,6 +733,24 @@ export class BillingVerifier {
           ok: false,
           status: 403,
           error: 'Purchase is not in purchased state',
+        };
+      }
+
+      if (!options.oneTimeOnly && data.consumptionState === 1) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Already consumed on Google Play',
+        };
+      }
+
+      const googleOrderId = typeof data.orderId === 'string' ? data.orderId.trim() : '';
+      const expectedOrderId = options.expectedOrderId?.trim() ?? '';
+      if (expectedOrderId && googleOrderId && googleOrderId !== expectedOrderId) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Google Play orderId mismatch',
         };
       }
 
@@ -553,7 +766,8 @@ export class BillingVerifier {
 
   private async checkGooglePlayReceipt(
     playProductId: string,
-    purchaseToken: string
+    purchaseToken: string,
+    options: { oneTimeOnly: boolean; expectedOrderId?: string }
   ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
     const rawSa =
       this.serviceAccountJsonOverride ?? process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
@@ -565,7 +779,7 @@ export class BillingVerifier {
         error: 'Google Play verification not configured',
       };
     }
-    return this.verifyWithGooglePlay(playProductId, purchaseToken, sa);
+    return this.verifyWithGooglePlay(playProductId, purchaseToken, sa, options);
   }
 
   public async verifyReceipt(input: VerifyReceiptInput): Promise<VerifyReceiptOutput> {
@@ -647,6 +861,7 @@ export class BillingVerifier {
     }
 
     try {
+      await this.hydrateFromCloudTokens(orderId, purchaseToken, false);
       const { orderRecord, tokenRecord } = this.getConsumedMatches(orderId, purchaseToken);
       if (orderRecord || tokenRecord) {
         if (!restoreCheck) {
@@ -670,6 +885,26 @@ export class BillingVerifier {
         }
 
         const existingRecord = orderRecord ?? tokenRecord!;
+        const extraLockKeys = [
+          this.tokenOwnerOrderKey(existingRecord.orderId),
+          ...(existingRecord.purchaseToken
+            ? [this.tokenOwnerPurchaseKey(existingRecord.purchaseToken)]
+            : []),
+        ].filter((k) => !lockKeys.includes(k));
+        if (extraLockKeys.some((k) => this.inFlightKeys.has(k))) {
+          return {
+            ok: false,
+            verified: false,
+            duplicate: true,
+            status: 409,
+            error: 'Receipt verification already in progress',
+          };
+        }
+        for (const k of extraLockKeys) {
+          this.inFlightKeys.add(k);
+          lockKeys.push(k);
+        }
+
         if (
           (orderId && existingRecord.orderId !== orderId) ||
           (purchaseToken &&
@@ -702,10 +937,33 @@ export class BillingVerifier {
           };
         }
 
+        if (!matched.oneTimeOnly) {
+          if (!this.isRecordRestoreDelivered(existingRecord)) {
+            await this.hydrateFromCloudTokens(
+              existingRecord.orderId,
+              existingRecord.purchaseToken ?? purchaseToken,
+              true
+            );
+          }
+          if (this.isRecordRestoreDelivered(existingRecord)) {
+            return {
+              ok: false,
+              verified: false,
+              duplicate: true,
+              status: 409,
+              error: 'Consumable restore already delivered',
+            };
+          }
+        }
+
         if (mode === 'google_play') {
           const playResult = await this.checkGooglePlayReceipt(
             matched.playProductId,
-            purchaseToken
+            purchaseToken,
+            {
+              oneTimeOnly: matched.oneTimeOnly,
+              expectedOrderId: orderId,
+            }
           );
           if (!playResult.ok) {
             return {
@@ -713,6 +971,22 @@ export class BillingVerifier {
               verified: false,
               status: playResult.status,
               error: playResult.error,
+            };
+          }
+        }
+
+        if (!matched.oneTimeOnly) {
+          const updatedRecord: ConsumedBillingRecord = {
+            ...existingRecord,
+            restoreDelivered: true,
+          };
+          const persisted = await this.recordConsumed(updatedRecord);
+          if (!persisted) {
+            return {
+              ok: false,
+              verified: false,
+              status: 503,
+              error: 'Billing persistence unavailable',
             };
           }
         }
@@ -741,7 +1015,11 @@ export class BillingVerifier {
       if (mode === 'google_play') {
         const playResult = await this.checkGooglePlayReceipt(
           matched.playProductId,
-          purchaseToken
+          purchaseToken,
+          {
+            oneTimeOnly: matched.oneTimeOnly,
+            expectedOrderId: orderId,
+          }
         );
         if (!playResult.ok) {
           return {
@@ -761,8 +1039,17 @@ export class BillingVerifier {
         mode: mode as BillingMode,
         ...(cleanPlayerId ? { playerId: cleanPlayerId } : {}),
         verifiedAt: Date.now(),
+        ...(restoreCheck && !matched.oneTimeOnly ? { restoreDelivered: true } : {}),
       };
-      this.recordConsumed(record);
+      const persisted = await this.recordConsumed(record);
+      if (!persisted) {
+        return {
+          ok: false,
+          verified: false,
+          status: 503,
+          error: 'Billing persistence unavailable',
+        };
+      }
 
       return {
         ok: true,

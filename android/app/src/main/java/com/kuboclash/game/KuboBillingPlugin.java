@@ -82,17 +82,18 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                 if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK) {
                     callback.onReady();
                 } else {
-                    callback.onError(
-                        billingResult.getDebugMessage().isEmpty()
-                            ? "Google Play Billing bağlantısı kurulamadı"
-                            : billingResult.getDebugMessage()
-                    );
+                    callback.onError("Google Play Billing bağlantısı kurulamadı.");
                 }
             }
 
             @Override
             public void onBillingServiceDisconnected() {
-                // Reconnect on next call
+                if (!handled) {
+                    handled = true;
+                    callback.onError("Google Play Billing bağlantısı kesildi.");
+                    return;
+                }
+                rejectPendingPurchase("Google Play Billing bağlantısı kesildi.");
             }
         });
     }
@@ -139,7 +140,7 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                     .build();
                 billingClient.queryProductDetailsAsync(params, (billingResult, queryProductDetailsResult) -> {
                     if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                        call.reject(billingResult.getDebugMessage());
+                        call.reject("Google Play ürün listesi alınamadı.");
                         return;
                     }
                     List<ProductDetails> productDetailsList = queryProductDetailsResult != null
@@ -252,11 +253,7 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.USER_CANCELED) {
                     rejectPendingPurchase("Purchase cancelled");
                 } else {
-                    rejectPendingPurchase(
-                        result.getDebugMessage().isEmpty()
-                            ? "Ödeme ekranı açılamadı"
-                            : result.getDebugMessage()
-                    );
+                    rejectPendingPurchase("Ödeme ekranı açılamadı.");
                 }
             }
         });
@@ -273,23 +270,24 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
             return;
         }
         if (code != BillingClient.BillingResponseCode.OK || purchases == null || purchases.isEmpty()) {
-            rejectPendingPurchase(
-                billingResult.getDebugMessage().isEmpty()
-                    ? "Satın alma tamamlanamadı"
-                    : billingResult.getDebugMessage()
-            );
+            rejectPendingPurchase("Satın alma tamamlanamadı.");
             return;
         }
 
+        String expectedProductId;
+        synchronized (purchaseLock) {
+            expectedProductId = pendingProductId;
+        }
         Purchase matched = null;
         for (Purchase p : purchases) {
-            if (pendingProductId != null && p.getProducts().contains(pendingProductId)) {
+            if (expectedProductId != null && p.getProducts().contains(expectedProductId)) {
                 matched = p;
                 break;
             }
         }
         if (matched == null) {
-            matched = purchases.get(0);
+            rejectPendingPurchase("Satın alınan ürün eşleştirilemedi.");
+            return;
         }
 
         if (matched.getPurchaseState() == Purchase.PurchaseState.PENDING) {
@@ -357,11 +355,7 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                             res.put("purchaseToken", outToken != null ? outToken : trimmedToken);
                             call.resolve(res);
                         } else {
-                            call.reject(
-                                consumeResult.getDebugMessage().isEmpty()
-                                    ? "Satın alma tüketilemedi"
-                                    : consumeResult.getDebugMessage()
-                            );
+                            call.reject("Satın alma tüketilemedi.");
                         }
                     });
                 } else {
@@ -375,11 +369,7 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                             res.put("purchaseToken", trimmedToken);
                             call.resolve(res);
                         } else {
-                            call.reject(
-                                ackResult.getDebugMessage().isEmpty()
-                                    ? "Satın alma onaylanamadı"
-                                    : ackResult.getDebugMessage()
-                            );
+                            call.reject("Satın alma onaylanamadı.");
                         }
                     });
                 }
@@ -415,14 +405,17 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                     .build();
                 billingClient.queryPurchasesAsync(params, (billingResult, purchases) -> {
                     if (billingResult.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                        call.reject(billingResult.getDebugMessage());
+                        call.reject("Satın alımlar geri yüklenemedi.");
                         return;
                     }
                     JSArray productIds = new JSArray();
                     JSArray purchaseList = new JSArray();
+                    JSArray pendingProductIds = new JSArray();
+                    int pendingCount = 0;
                     if (purchases != null) {
                         for (Purchase purchase : purchases) {
-                            if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                            int state = purchase.getPurchaseState();
+                            if (state == Purchase.PurchaseState.PURCHASED) {
                                 String orderId = purchase.getOrderId() != null ? purchase.getOrderId() : "";
                                 String token = purchase.getPurchaseToken();
                                 boolean acknowledged = purchase.isAcknowledged();
@@ -435,12 +428,19 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
                                     item.put("acknowledged", acknowledged);
                                     purchaseList.put(item);
                                 }
+                            } else if (state == Purchase.PurchaseState.PENDING) {
+                                pendingCount++;
+                                for (String sku : purchase.getProducts()) {
+                                    pendingProductIds.put(sku);
+                                }
                             }
                         }
                     }
                     JSObject res = new JSObject();
                     res.put("productIds", productIds);
                     res.put("purchases", purchaseList);
+                    res.put("pendingCount", pendingCount);
+                    res.put("pendingProductIds", pendingProductIds);
                     call.resolve(res);
                 });
             }

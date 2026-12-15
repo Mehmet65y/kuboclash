@@ -7,6 +7,7 @@ import {
   billing,
   BillingProviderMode,
   finishNativePurchase,
+  isLocalDevWebSandbox,
   RestorePurchasesResult,
 } from '../../systems/billing';
 import {
@@ -126,42 +127,72 @@ export function useBillingFlow({
     res: RestorePurchasesResult,
     playerId: string
   ): Promise<{ restoredOneTimeCount: number; restoredConsumableCount: number }> => {
-    const missingOneTimeIds = res.restoredBundleIds.filter(
-      (id) => !profileRef.current.purchasedBundles.includes(id)
-    );
-    for (const bundleId of missingOneTimeIds) {
-      const bundle = TL_STORE_BUNDLES.find((b) => b.id === bundleId);
-      if (bundle) applyBundleEntitlement(bundle);
+    const unackKeys = new Set<string>();
+    for (const item of res.unacknowledgedOneTime) {
+      unackKeys.add(item.receipt.purchaseToken || item.receipt.orderId || item.bundle.id);
     }
 
-    for (const item of res.unacknowledgedOneTime) {
-      const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
-      const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
-        restoreCheck: true,
-      });
-      if (!verification.verified) continue;
+    const oneTimeCandidates: typeof res.unacknowledgedOneTime = [];
+    const seenOneTimeKeys = new Set<string>();
+    for (const item of [...(res.restoredOneTimeReceipts ?? []), ...res.unacknowledgedOneTime]) {
+      if (!item.bundle.oneTimeOnly) continue;
+      const dedupeKey = item.receipt.purchaseToken || item.receipt.orderId || item.bundle.id;
+      if (seenOneTimeKeys.has(dedupeKey)) continue;
+      seenOneTimeKeys.add(dedupeKey);
+      oneTimeCandidates.push(item);
+    }
 
+    let restoredOneTimeCount = 0;
+    for (const item of oneTimeCandidates) {
+      const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
+      const dedupeKey = tokenKey || item.bundle.id;
+      const isUnacknowledged = unackKeys.has(dedupeKey);
+      const alreadyOwned = profileRef.current.purchasedBundles.includes(item.bundle.id);
+      if (
+        alreadyOwned &&
+        !isUnacknowledged &&
+        (!tokenKey || hasProcessedPurchaseToken(profileRef.current, tokenKey))
+      ) {
+        continue;
+      }
+
+      const skipServerCheck = isLocalDevWebSandbox() && item.receipt.mode === 'sandbox';
+      if (!skipServerCheck) {
+        const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
+          restoreCheck: true,
+        });
+        if (!verification.verified) continue;
+      }
+
+      const wasOwned = profileRef.current.purchasedBundles.includes(item.bundle.id);
       applyBundleEntitlement(item.bundle, false, tokenKey);
-      saveProfile(profileRef.current);
-      void finishNativePurchase(item.receipt, false);
+      if (!wasOwned) {
+        restoredOneTimeCount += 1;
+      }
+      if (isUnacknowledged) {
+        await finishNativePurchase(item.receipt, false);
+      }
     }
 
     let restoredConsumableCount = 0;
     for (const item of res.pendingConsumables) {
       const tokenKey = item.receipt.purchaseToken || item.receipt.orderId;
       if (hasProcessedPurchaseToken(profileRef.current, tokenKey)) {
-        void finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
+        await finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
         continue;
       }
-      const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
-        restoreCheck: true,
-      });
-      if (!verification.verified) continue;
+      const skipServerCheck = isLocalDevWebSandbox() && item.receipt.mode === 'sandbox';
+      if (!skipServerCheck) {
+        const verification = await billing.verifyReceiptWithServer(item.receipt, playerId, {
+          restoreCheck: true,
+        });
+        if (!verification.verified) continue;
+      }
 
       if (item.bundle.id === KUBO_PIGGY_BANK_BUNDLE.id) {
         const prev = profileRef.current;
         if (!hasProcessedPurchaseToken(prev, tokenKey)) {
-          const broken = breakPiggyBank(prev);
+          const broken = breakPiggyBank(prev, { forceMinimumPayout: true });
           const next = broken
             ? appendProcessedPurchaseToken(broken.nextProfile, tokenKey)
             : appendProcessedPurchaseToken(prev, tokenKey);
@@ -190,11 +221,11 @@ export function useBillingFlow({
       }
 
       restoredConsumableCount += 1;
-      void finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
+      await finishNativePurchase(item.receipt, !item.bundle.oneTimeOnly);
     }
 
     return {
-      restoredOneTimeCount: missingOneTimeIds.length,
+      restoredOneTimeCount,
       restoredConsumableCount,
     };
   };
@@ -265,6 +296,10 @@ export function useBillingFlow({
   }, []);
 
   const handlePurchaseKuboPassGoldIap = async () => {
+    if (syncKuboPassState(profileRef.current.kuboPass).goldUnlocked) {
+      showToast('Altın Pass zaten aktif.');
+      return;
+    }
     if (billingBusy) return;
     setBillingBusy(true);
     try {
@@ -290,7 +325,7 @@ export function useBillingFlow({
         setProfile(next);
       }
       if (result.receipt) {
-        void finishNativePurchase(result.receipt, !KUBO_PASS_GOLD_BUNDLE.oneTimeOnly);
+        await finishNativePurchase(result.receipt, !KUBO_PASS_GOLD_BUNDLE.oneTimeOnly);
       }
       sound.playNewRecord();
       void haptics.heavy();
@@ -320,11 +355,11 @@ export function useBillingFlow({
         return;
       }
       const tokenKey = result.receipt?.purchaseToken || result.receipt?.orderId;
-      const fallbackPayout = profileRef.current.piggyBank?.storedTrophies ?? 0;
-      let payoutAmount = 0;
       const prev = profileRef.current;
+      const fallbackPayout = prev.piggyBank?.storedTrophies ?? 0;
+      let payoutAmount = 0;
       if (!hasProcessedPurchaseToken(prev, tokenKey)) {
-        const broken = breakPiggyBank(prev);
+        const broken = breakPiggyBank(prev, { forceMinimumPayout: true });
         if (broken) {
           payoutAmount = broken.payout;
           const next = appendProcessedPurchaseToken(broken.nextProfile, tokenKey);
@@ -334,7 +369,7 @@ export function useBillingFlow({
         }
       }
       if (result.receipt) {
-        void finishNativePurchase(result.receipt, !KUBO_PIGGY_BANK_BUNDLE.oneTimeOnly);
+        await finishNativePurchase(result.receipt, !KUBO_PIGGY_BANK_BUNDLE.oneTimeOnly);
       }
       const displayPayout = payoutAmount || fallbackPayout;
       setPiggyModalOpen(false);
@@ -366,7 +401,7 @@ export function useBillingFlow({
       void haptics.heavy();
       applyBundleEntitlement(bundle, true, tokenKey);
       if (result.receipt) {
-        void finishNativePurchase(result.receipt, !bundle.oneTimeOnly);
+        await finishNativePurchase(result.receipt, !bundle.oneTimeOnly);
       }
       const revealItems: RewardRevealItem[] = [];
       for (const tId of bundle.contents.themes ?? []) {
@@ -438,6 +473,14 @@ export function useBillingFlow({
       );
       const totalRestored = restoredOneTimeCount + restoredConsumableCount;
       if (totalRestored === 0) {
+        if (res.error) {
+          showToast(res.error, 'error');
+          return;
+        }
+        if ((res.pendingCount ?? 0) > 0) {
+          showToast('Bekleyen ödemen Google Play onayı bekliyor.', 'warning');
+          return;
+        }
         showToast('Tüm satın alımların zaten güncel.');
         return;
       }

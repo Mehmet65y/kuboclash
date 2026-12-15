@@ -83,11 +83,15 @@ export function canBreakPiggyBank(state: PiggyBankState | undefined): boolean {
 }
 
 export function breakPiggyBank(
-  profile: PlayerProfile
+  profile: PlayerProfile,
+  options?: { forceMinimumPayout?: boolean }
 ): { nextProfile: PlayerProfile; payout: number } | null {
   const current = syncPiggyBankState(profile.piggyBank);
-  if (current.storedTrophies < PIGGY_BANK_MIN_BREAK) return null;
-  const payout = current.storedTrophies;
+  const forceMin = Boolean(options?.forceMinimumPayout);
+  if (!forceMin && current.storedTrophies < PIGGY_BANK_MIN_BREAK) return null;
+  const payout = forceMin
+    ? Math.max(PIGGY_BANK_MIN_BREAK, current.storedTrophies)
+    : current.storedTrophies;
   return {
     payout,
     nextProfile: {

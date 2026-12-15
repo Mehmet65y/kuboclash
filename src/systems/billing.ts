@@ -27,8 +27,12 @@ export interface PendingConsumableRestore {
 export interface RestorePurchasesResult {
   mode: BillingProviderMode;
   restoredBundleIds: string[];
+  restoredOneTimeReceipts: Array<{ bundle: StoreBundle; receipt: BillingReceipt }>;
   pendingConsumables: PendingConsumableRestore[];
   unacknowledgedOneTime: Array<{ bundle: StoreBundle; receipt: BillingReceipt }>;
+  pendingCount?: number;
+  pendingProductIds?: string[];
+  error?: string;
 }
 
 export interface VerifyReceiptResult {
@@ -60,23 +64,42 @@ interface NativeBillingPlugin {
       purchaseToken: string;
       acknowledged?: boolean;
     }>;
+    pendingCount?: number;
+    pendingProductIds?: string[];
   }>;
 }
 
 const RECEIPTS_STORAGE_KEY = 'kuboclash_billing_receipts_v1';
 
-function getBillingApiBase(): string {
-  const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL;
+export interface BillingEnvInput {
+  DEV?: boolean | string;
+  PROD?: boolean | string;
+  VITE_API_URL?: string;
+}
+
+function resolveBillingEnv(envOverride?: BillingEnvInput): BillingEnvInput {
+  return (
+    envOverride ??
+    ((import.meta as unknown as { env?: BillingEnvInput }).env ?? {})
+  );
+}
+
+export function getBillingApiBase(envOverride?: BillingEnvInput): string {
+  const env = resolveBillingEnv(envOverride);
+  const envUrl = typeof env.VITE_API_URL === 'string' ? env.VITE_API_URL : undefined;
   if (envUrl && envUrl.trim()) {
     return envUrl.trim().replace(/\/$/, '');
   }
-  try {
-    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('kuboclash_api_url') : null;
-    if (stored && stored.trim()) {
-      return stored.trim().replace(/\/$/, '');
+  const isProd = env.PROD === true || env.PROD === 'true';
+  if (!isProd) {
+    try {
+      const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('kuboclash_api_url') : null;
+      if (stored && stored.trim()) {
+        return stored.trim().replace(/\/$/, '');
+      }
+    } catch {
+      // Ignore storage errors
     }
-  } catch {
-    // Ignore storage errors
   }
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin.replace(/\/$/, '');
@@ -139,14 +162,26 @@ export async function finishNativePurchase(
 
 const VERIFY_TIMEOUT_MS = 8000;
 
-function isLocalDevWebSandbox(): boolean {
+export function isLocalDevWebSandbox(envOverride?: BillingEnvInput): boolean {
   if (Capacitor.isNativePlatform()) return false;
-  return Boolean((import.meta as unknown as { env?: Record<string, unknown> }).env?.DEV);
+  const env = resolveBillingEnv(envOverride);
+  const isDev = env.DEV === true || env.DEV === 'true';
+  const isProd = env.PROD === true || env.PROD === 'true';
+  return isDev && !isProd;
 }
 
 export class BillingService {
+  private static readonly SESSION_TOKEN_TTL_MS = 14 * 60 * 1000;
+  private static readonly SESSION_REFRESH_BUFFER_MS = 60 * 1000;
+
   private localizedPrices = new Map<string, string>();
+  private sessionTokens = new Map<string, { token: string; expiresAt: number }>();
   private initialized = false;
+  private envOverride?: BillingEnvInput;
+
+  constructor(envOverride?: BillingEnvInput) {
+    this.envOverride = envOverride;
+  }
 
   getMode(): BillingProviderMode {
     if (Capacitor.isNativePlatform()) {
@@ -232,7 +267,15 @@ export class BillingService {
       }
     }
 
-    // Controlled Web / Local Dev Sandbox Checkout (never allowed on native)
+    // Controlled Web / Local Dev Sandbox Checkout (never allowed on native or production web)
+    if (!isLocalDevWebSandbox(this.envOverride)) {
+      return {
+        status: 'error',
+        mode: this.getMode(),
+        errorMessage: 'Satın alma bu platformda kullanılamıyor.',
+      };
+    }
+
     const receipt: BillingReceipt = {
       orderId: `SANDBOX-${Date.now()}-${Math.floor(Math.random() * 9000 + 1000)}`,
       bundleId: bundle.id,
@@ -255,15 +298,13 @@ export class BillingService {
 
   async restorePurchases(bundles: readonly StoreBundle[] = TL_STORE_BUNDLES): Promise<RestorePurchasesResult> {
     const bundleBySku = new Map(bundles.map((b) => [b.playProductId, b]));
-    const oneTimeBySku = new Map(
-      bundles.filter((b) => b.oneTimeOnly).map((b) => [b.playProductId, b.id])
-    );
 
     const native = getNativeBillingPlugin();
     if (native?.restorePurchases) {
       try {
         const res = await native.restorePurchases();
         const restoredOneTime = new Set<string>();
+        const restoredOneTimeReceipts: Array<{ bundle: StoreBundle; receipt: BillingReceipt }> = [];
         const pendingConsumables: PendingConsumableRestore[] = [];
         const unacknowledgedOneTime: Array<{ bundle: StoreBundle; receipt: BillingReceipt }> = [];
         const seenConsumableTokens = new Set<string>();
@@ -274,19 +315,20 @@ export class BillingService {
           if (!bundle) continue;
           if (bundle.oneTimeOnly) {
             restoredOneTime.add(bundle.id);
-            if (p.acknowledged === false && p.purchaseToken && !seenOneTimeTokens.has(p.purchaseToken)) {
+            if (p.purchaseToken && !seenOneTimeTokens.has(p.purchaseToken)) {
               seenOneTimeTokens.add(p.purchaseToken);
-              unacknowledgedOneTime.push({
-                bundle,
-                receipt: {
-                  orderId: p.orderId ?? '',
-                  bundleId: bundle.id,
-                  playProductId: bundle.playProductId,
-                  purchaseToken: p.purchaseToken,
-                  purchasedAt: Date.now(),
-                  mode: 'google_play',
-                },
-              });
+              const receipt: BillingReceipt = {
+                orderId: p.orderId ?? '',
+                bundleId: bundle.id,
+                playProductId: bundle.playProductId,
+                purchaseToken: p.purchaseToken,
+                purchasedAt: Date.now(),
+                mode: 'google_play',
+              };
+              restoredOneTimeReceipts.push({ bundle, receipt });
+              if (p.acknowledged === false) {
+                unacknowledgedOneTime.push({ bundle, receipt });
+              }
             }
           } else if (p.purchaseToken && !seenConsumableTokens.has(p.purchaseToken)) {
             seenConsumableTokens.add(p.purchaseToken);
@@ -305,31 +347,128 @@ export class BillingService {
         }
 
         for (const sku of res.productIds ?? []) {
-          const id = oneTimeBySku.get(sku);
-          if (id) restoredOneTime.add(id);
+          const bundle = bundleBySku.get(sku);
+          if (bundle?.oneTimeOnly) restoredOneTime.add(bundle.id);
         }
 
         return {
           mode: 'google_play',
           restoredBundleIds: Array.from(restoredOneTime),
+          restoredOneTimeReceipts,
           pendingConsumables,
           unacknowledgedOneTime,
+          pendingCount: typeof res.pendingCount === 'number' ? res.pendingCount : undefined,
+          pendingProductIds: Array.isArray(res.pendingProductIds) ? res.pendingProductIds : undefined,
         };
       } catch {
-        // Fall through to local receipt recovery
+        return {
+          mode: Capacitor.isNativePlatform() ? 'google_play' : this.getMode(),
+          restoredBundleIds: [],
+          restoredOneTimeReceipts: [],
+          pendingConsumables: [],
+          unacknowledgedOneTime: [],
+          error: 'Satın alımlar geri yüklenemedi.',
+        };
       }
     }
 
+    if (Capacitor.isNativePlatform() || !isLocalDevWebSandbox(this.envOverride)) {
+      return {
+        mode: Capacitor.isNativePlatform() ? 'google_play' : this.getMode(),
+        restoredBundleIds: [],
+        restoredOneTimeReceipts: [],
+        pendingConsumables: [],
+        unacknowledgedOneTime: [],
+        error: 'Google Play Billing eklentisi hazır değil.',
+      };
+    }
+
     const receipts = loadStoredReceipts();
-    const restored = receipts
-      .map((r) => oneTimeBySku.get(r.playProductId))
-      .filter((id): id is string => Boolean(id));
+    const restored = new Set<string>();
+    const restoredOneTimeReceipts: Array<{ bundle: StoreBundle; receipt: BillingReceipt }> = [];
+    const seenSandboxKeys = new Set<string>();
+    for (const r of receipts) {
+      const bundle = bundleBySku.get(r.playProductId);
+      if (!bundle || !bundle.oneTimeOnly) continue;
+      restored.add(bundle.id);
+      const key = r.purchaseToken || r.orderId || bundle.id;
+      if (!seenSandboxKeys.has(key)) {
+        seenSandboxKeys.add(key);
+        restoredOneTimeReceipts.push({ bundle, receipt: r });
+      }
+    }
     return {
       mode: this.getMode(),
-      restoredBundleIds: Array.from(new Set(restored)),
+      restoredBundleIds: Array.from(restored),
+      restoredOneTimeReceipts,
       pendingConsumables: [],
       unacknowledgedOneTime: [],
     };
+  }
+
+  private decodeTokenExpiry(token: string): number {
+    const fallback = Date.now() + BillingService.SESSION_TOKEN_TTL_MS;
+    try {
+      const parts = token.split('.');
+      const payloadSegment = parts.length === 3 ? parts[1] : parts.length === 2 ? parts[0] : null;
+      if (!payloadSegment) return fallback;
+      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const jsonStr =
+        typeof atob === 'function'
+          ? atob(padded)
+          : typeof Buffer !== 'undefined'
+            ? Buffer.from(padded, 'base64').toString('utf8')
+            : '';
+      if (!jsonStr) return fallback;
+      const payload = JSON.parse(jsonStr) as { exp?: unknown };
+      if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
+        return payload.exp < 1e12 ? payload.exp * 1000 : payload.exp;
+      }
+    } catch {
+      // Ignore malformed token payload and use client TTL fallback
+    }
+    return fallback;
+  }
+
+  private getCachedSessionToken(playerId: string): string | null {
+    if (!playerId) return null;
+    const cached = this.sessionTokens.get(playerId);
+    if (!cached) return null;
+    if (cached.expiresAt - Date.now() > BillingService.SESSION_REFRESH_BUFFER_MS) {
+      return cached.token;
+    }
+    this.sessionTokens.delete(playerId);
+    return null;
+  }
+
+  private async fetchSessionToken(playerId: string, signal?: AbortSignal): Promise<string | null> {
+    if (!playerId || typeof fetch !== 'function') return null;
+    try {
+      const res = await fetch(`${getBillingApiBase(this.envOverride)}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId }),
+        signal,
+      });
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => null)) as {
+        token?: string;
+        sessionToken?: string;
+        session?: string;
+      } | null;
+      const token = data?.token ?? data?.sessionToken ?? data?.session ?? null;
+      if (typeof token === 'string' && token.length > 0) {
+        this.sessionTokens.set(playerId, {
+          token,
+          expiresAt: this.decodeTokenExpiry(token),
+        });
+        return token;
+      }
+      return null;
+    } catch {
+      return null;
+    }
   }
 
   async verifyReceiptWithServer(
@@ -337,7 +476,8 @@ export class BillingService {
     playerId: string,
     options?: { restoreCheck?: boolean }
   ): Promise<VerifyReceiptResult> {
-    const allowOfflineDevSandbox = isLocalDevWebSandbox() && receipt.mode === 'sandbox';
+    const allowOfflineDevSandbox =
+      isLocalDevWebSandbox(this.envOverride) && receipt.mode === 'sandbox';
     if (typeof fetch !== 'function') {
       return allowOfflineDevSandbox
         ? { verified: true }
@@ -350,17 +490,33 @@ export class BillingService {
       : null;
 
     try {
-      const apiBase = getBillingApiBase();
-      const res = await fetch(`${apiBase}/api/billing/verify`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          playerId,
-          receipt,
-          restoreCheck: Boolean(options?.restoreCheck),
-        }),
-        signal: controller?.signal,
-      });
+      const apiBase = getBillingApiBase(this.envOverride);
+      const postVerify = async (sessionToken: string | null) => {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (sessionToken) {
+          headers['X-Kubo-Session'] = sessionToken;
+        }
+        return fetch(`${apiBase}/api/billing/verify`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            playerId,
+            receipt,
+            restoreCheck: Boolean(options?.restoreCheck),
+          }),
+          signal: controller?.signal,
+        });
+      };
+
+      const cachedToken = this.getCachedSessionToken(playerId);
+      let res = await postVerify(cachedToken);
+      if (res.status === 401) {
+        this.sessionTokens.delete(playerId);
+        const freshToken = await this.fetchSessionToken(playerId, controller?.signal);
+        if (freshToken) {
+          res = await postVerify(freshToken);
+        }
+      }
 
       const data = (await res.json().catch(() => null)) as {
         verified?: boolean;

@@ -17,6 +17,7 @@ import {
 
 const VALID_SKU = 'com.kuboclash.bundle_starter_champ';
 const OTHER_VALID_SKU = 'com.kuboclash.bundle_ice_fire';
+const CONSUMABLE_SKU = 'com.kuboclash.pack_trophies_small';
 
 const tempDirs: string[] = [];
 
@@ -679,6 +680,336 @@ describe('Work Package 1A: BillingVerifier (Google Play & Replay Protection)', (
     expect(restoreCanceled).toMatchObject({ ok: false, verified: false, status: 403 });
     expect(playCallCount).toBe(3);
   });
+
+  it('rejects consumptionState === 1 for consumables and Google Play orderId mismatches while allowing oneTimeOnly', async () => {
+    const tmpDir = makeTmpDir();
+    const { serviceAccountJson } = makeRsaServiceAccount();
+    let playResponsePayload: Record<string, unknown> = {
+      purchaseState: 0,
+      consumptionState: 1,
+      orderId: 'GPA.CONS-1',
+    };
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'gp_access', expires_in: 3600 }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify(playResponsePayload), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const verifier = new BillingVerifier({
+      dataFile: path.join(tmpDir, 'gp_consumption.json'),
+      isProd: true,
+      serviceAccountJson,
+      fetchImpl: mockFetch,
+    });
+
+    // Consumable with consumptionState === 1 must be rejected
+    const consumedRes = await verifier.verifyReceipt({
+      playerId: 'KC-CONS1',
+      receipt: {
+        mode: 'google_play',
+        playProductId: CONSUMABLE_SKU,
+        orderId: 'GPA.CONS-1',
+        purchaseToken: 'gp_tok_cons_1',
+      },
+    });
+    expect(consumedRes).toMatchObject({
+      ok: false,
+      verified: false,
+      status: 403,
+      error: 'Already consumed on Google Play',
+    });
+
+    // oneTimeOnly bundle with consumptionState === 1 must NOT fail on consumptionState
+    playResponsePayload = {
+      purchaseState: 0,
+      consumptionState: 1,
+      orderId: 'GPA.ONETIME-1',
+    };
+    const oneTimeRes = await verifier.verifyReceipt({
+      playerId: 'KC-CONS1',
+      receipt: {
+        mode: 'google_play',
+        playProductId: VALID_SKU,
+        orderId: 'GPA.ONETIME-1',
+        purchaseToken: 'gp_tok_onetime_1',
+      },
+    });
+    expect(oneTimeRes).toMatchObject({ ok: true, verified: true, status: 200 });
+
+    // Non-empty caller orderId mismatch with Google Play orderId must be rejected
+    playResponsePayload = {
+      purchaseState: 0,
+      consumptionState: 0,
+      orderId: 'GPA.REAL-999',
+    };
+    const mismatchRes = await verifier.verifyReceipt({
+      playerId: 'KC-CONS1',
+      receipt: {
+        mode: 'google_play',
+        playProductId: CONSUMABLE_SKU,
+        orderId: 'GPA.SPOOFED-111',
+        purchaseToken: 'gp_tok_mismatch_1',
+      },
+    });
+    expect(mismatchRes).toMatchObject({
+      ok: false,
+      verified: false,
+      status: 403,
+    });
+    expect(mismatchRes.error).toContain('orderId mismatch');
+
+    // Valid unconsumed consumable with matching orderId succeeds
+    playResponsePayload = {
+      purchaseState: 0,
+      consumptionState: 0,
+      orderId: 'GPA.GOOD-CONS-1',
+    };
+    const validConsumable = await verifier.verifyReceipt({
+      playerId: 'KC-CONS1',
+      receipt: {
+        mode: 'google_play',
+        playProductId: CONSUMABLE_SKU,
+        orderId: 'GPA.GOOD-CONS-1',
+        purchaseToken: 'gp_tok_good_cons_1',
+      },
+    });
+    expect(validConsumable).toMatchObject({ ok: true, verified: true, status: 200 });
+  });
+
+  it('delivers consumable restoreCheck once (restoreDelivered: true) and rejects repeat replays with 409 while oneTimeOnly stays idempotent', async () => {
+    const tmpDir = makeTmpDir();
+    const tokenFile = path.join(tmpDir, 'consumable_restore.json');
+    const v1 = new BillingVerifier({ dataFile: tokenFile, isProd: false });
+
+    // Initial consumable purchase
+    const initialConsumable = await v1.verifyReceipt({
+      playerId: 'KC-CR1',
+      receipt: {
+        mode: 'sandbox',
+        playProductId: CONSUMABLE_SKU,
+        orderId: 'ORD-CONS-R1',
+        purchaseToken: 'TOK-CONS-R1',
+      },
+    });
+    expect(initialConsumable).toMatchObject({ ok: true, verified: true, status: 200 });
+
+    // Initial oneTimeOnly purchase
+    const initialOneTime = await v1.verifyReceipt({
+      playerId: 'KC-CR1',
+      receipt: {
+        mode: 'sandbox',
+        playProductId: VALID_SKU,
+        orderId: 'ORD-OT-R1',
+        purchaseToken: 'TOK-OT-R1',
+      },
+    });
+    expect(initialOneTime).toMatchObject({ ok: true, verified: true, status: 200 });
+
+    // First restoreCheck on consumable for matching owner delivers once and persists restoreDelivered: true
+    const firstRestore = await v1.verifyReceipt({
+      playerId: 'KC-CR1',
+      restoreCheck: true,
+      receipt: {
+        mode: 'sandbox',
+        playProductId: CONSUMABLE_SKU,
+        orderId: 'ORD-CONS-R1',
+        purchaseToken: 'TOK-CONS-R1',
+      },
+    });
+    expect(firstRestore).toMatchObject({
+      ok: true,
+      verified: true,
+      status: 200,
+      restored: true,
+      orderId: 'ORD-CONS-R1',
+    });
+
+    const persisted = JSON.parse(fs.readFileSync(tokenFile, 'utf8')) as {
+      orderIds: Record<string, { restoreDelivered?: boolean }>;
+      purchaseTokens: Record<string, { restoreDelivered?: boolean }>;
+    };
+    expect(persisted.orderIds['ORD-CONS-R1']?.restoreDelivered).toBe(true);
+    expect(persisted.purchaseTokens['TOK-CONS-R1']?.restoreDelivered).toBe(true);
+
+    // Repeat restoreCheck on same consumable (both same instance and reloaded instance, with or without orderId) -> 409
+    const secondRestore = await v1.verifyReceipt({
+      playerId: 'KC-CR1',
+      restoreCheck: true,
+      receipt: {
+        mode: 'sandbox',
+        playProductId: CONSUMABLE_SKU,
+        orderId: 'ORD-CONS-R1',
+        purchaseToken: 'TOK-CONS-R1',
+      },
+    });
+    expect(secondRestore).toMatchObject({
+      ok: false,
+      verified: false,
+      duplicate: true,
+      status: 409,
+    });
+
+    const v2 = new BillingVerifier({ dataFile: tokenFile, isProd: false });
+    const thirdRestoreByToken = await v2.verifyReceipt({
+      playerId: 'KC-CR1',
+      restoreCheck: true,
+      receipt: {
+        mode: 'sandbox',
+        playProductId: CONSUMABLE_SKU,
+        orderId: '',
+        purchaseToken: 'TOK-CONS-R1',
+      },
+    });
+    expect(thirdRestoreByToken).toMatchObject({
+      ok: false,
+      verified: false,
+      duplicate: true,
+      status: 409,
+    });
+
+    // oneTimeOnly bundle remains idempotently restorable for matching owner
+    const otRestore1 = await v2.verifyReceipt({
+      playerId: 'KC-CR1',
+      restoreCheck: true,
+      receipt: {
+        mode: 'sandbox',
+        playProductId: VALID_SKU,
+        orderId: 'ORD-OT-R1',
+        purchaseToken: 'TOK-OT-R1',
+      },
+    });
+    const otRestore2 = await v2.verifyReceipt({
+      playerId: 'KC-CR1',
+      restoreCheck: true,
+      receipt: {
+        mode: 'sandbox',
+        playProductId: VALID_SKU,
+        orderId: 'ORD-OT-R1',
+        purchaseToken: 'TOK-OT-R1',
+      },
+    });
+    expect(otRestore1).toMatchObject({ ok: true, verified: true, status: 200, restored: true });
+    expect(otRestore2).toMatchObject({ ok: true, verified: true, status: 200, restored: true });
+  });
+
+  it('awaits per-token Cloud KV writes before 200 and fails closed (503) in prod on KV write failures', async () => {
+    const tmpDir = makeTmpDir();
+    const { serviceAccountJson } = makeRsaServiceAccount();
+    const kv = new Map<string, string>();
+    let kvWriteMode: 'ok' | 'http_500' | 'throw' = 'ok';
+
+    const cloudFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'POST') {
+        if (kvWriteMode === 'throw') {
+          throw new Error('Upstash network failure');
+        }
+        if (kvWriteMode === 'http_500') {
+          return new Response(JSON.stringify({ error: 'KV down' }), { status: 500 });
+        }
+        const [, key, value] = JSON.parse(String(init.body)) as [string, string, string];
+        kv.set(key, value);
+        return new Response(JSON.stringify({ result: 'OK' }), { status: 200 });
+      }
+      const key = decodeURIComponent(url.split('/get/')[1] ?? '');
+      return new Response(JSON.stringify({ result: kv.get(key) ?? null }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const googleFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'gp_access', expires_in: 3600 }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ purchaseState: 0, consumptionState: 0 }), {
+        status: 200,
+      });
+    }) as unknown as typeof fetch;
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = cloudFetch;
+    try {
+      const cloudConfig = { url: 'https://mock-upstash.local', token: 'tok' };
+      const prodVerifier = new BillingVerifier({
+        dataFile: path.join(tmpDir, 'prod_kv.json'),
+        isProd: true,
+        serviceAccountJson,
+        cloudKey: 'test:prod_billing:v1',
+        cloudConfig,
+        fetchImpl: googleFetch,
+      });
+
+      // KV returns HTTP 500 -> fail closed 503, verified: false, and rollback so retry is not poisoned
+      kvWriteMode = 'http_500';
+      const failed500 = await prodVerifier.verifyReceipt({
+        playerId: 'KC-PROD-KV',
+        receipt: {
+          mode: 'google_play',
+          playProductId: CONSUMABLE_SKU,
+          orderId: 'GPA.KV-FAIL-1',
+          purchaseToken: 'gp_kv_tok_1',
+        },
+      });
+      expect(failed500).toMatchObject({ ok: false, verified: false, status: 503 });
+
+      // KV throws -> fail closed 503, verified: false
+      kvWriteMode = 'throw';
+      const failedThrow = await prodVerifier.verifyReceipt({
+        playerId: 'KC-PROD-KV',
+        receipt: {
+          mode: 'google_play',
+          playProductId: CONSUMABLE_SKU,
+          orderId: 'GPA.KV-FAIL-1',
+          purchaseToken: 'gp_kv_tok_1',
+        },
+      });
+      expect(failedThrow).toMatchObject({ ok: false, verified: false, status: 503 });
+
+      // Once KV recovers, retry succeeds (inFlightKeys released & memory rolled back) and per-token keys exist immediately
+      kvWriteMode = 'ok';
+      const succeeded = await prodVerifier.verifyReceipt({
+        playerId: 'KC-PROD-KV',
+        receipt: {
+          mode: 'google_play',
+          playProductId: CONSUMABLE_SKU,
+          orderId: 'GPA.KV-FAIL-1',
+          purchaseToken: 'gp_kv_tok_1',
+        },
+      });
+      expect(succeeded).toMatchObject({ ok: true, verified: true, status: 200 });
+      expect(kv.has('billing_token:order:GPA.KV-FAIL-1')).toBe(true);
+      expect(kv.has('billing_token:token:gp_kv_tok_1')).toBe(true);
+      expect(kv.has('test:prod_billing:v1')).toBe(true);
+
+      // Fresh instance without syncFromCloud detects duplicate via per-token KV key
+      const freshVerifier = new BillingVerifier({
+        dataFile: path.join(tmpDir, 'prod_kv_fresh.json'),
+        isProd: true,
+        serviceAccountJson,
+        cloudKey: 'test:prod_billing:v1',
+        cloudConfig,
+        fetchImpl: googleFetch,
+      });
+      const replay = await freshVerifier.verifyReceipt({
+        playerId: 'KC-PROD-KV',
+        receipt: {
+          mode: 'google_play',
+          playProductId: CONSUMABLE_SKU,
+          orderId: 'GPA.KV-FAIL-1',
+          purchaseToken: 'gp_kv_tok_1',
+        },
+      });
+      expect(replay).toMatchObject({ ok: false, verified: false, duplicate: true, status: 409 });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 describe('Work Package 1A: SessionAuth, RateLimiter & LeaderboardStore Hardening', () => {
@@ -1256,6 +1587,118 @@ describe('Work Package 1A: HTTP Endpoints Security Integration', () => {
       expect(victimOverLimit.status).toBe(429);
     } finally {
       await srv.close();
+    }
+  });
+
+  it('rejects /api/billing/verify with 401 when REQUIRE_SESSION_AUTH is true and X-Kubo-Session is missing/invalid, and 403 on player mismatch', async () => {
+    const prevEnv = process.env.REQUIRE_SESSION_AUTH;
+    process.env.REQUIRE_SESSION_AUTH = '1';
+    const tmpDir = makeTmpDir();
+    const leaderboard = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+    const matchmaker = new Matchmaker(leaderboard, path.join(tmpDir, 'players.json'));
+    const billingVerifier = new BillingVerifier({
+      dataFile: path.join(tmpDir, 'billing_tokens.json'),
+      isProd: false,
+    });
+    const sessionAuth = new SessionAuth({ secret: 'env-require-session-secret' });
+    const app = createAppServer({
+      isProd: false,
+      leaderboard,
+      matchmaker,
+      billingVerifier,
+      sessionAuth,
+      serveStatic: false,
+    });
+    await app.boot(0, '127.0.0.1');
+    const addr = app.server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    try {
+      // Missing X-Kubo-Session -> 401
+      const missingRes = await fetch(`${baseUrl}/api/billing/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: 'KC-BILLAUTH1',
+          receipt: {
+            mode: 'sandbox',
+            playProductId: VALID_SKU,
+            orderId: 'ORD-AUTH-1',
+            purchaseToken: 'TOK-AUTH-1',
+          },
+        }),
+      });
+      expect(missingRes.status).toBe(401);
+      expect(await missingRes.json()).toMatchObject({ ok: false, verified: false });
+
+      // Invalid X-Kubo-Session -> 401
+      const invalidRes = await fetch(`${baseUrl}/api/billing/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          [SESSION_HEADER_NAME]: 'v1.bad.token',
+        },
+        body: JSON.stringify({
+          playerId: 'KC-BILLAUTH1',
+          receipt: {
+            mode: 'sandbox',
+            playProductId: VALID_SKU,
+            orderId: 'ORD-AUTH-2',
+            purchaseToken: 'TOK-AUTH-2',
+          },
+        }),
+      });
+      expect(invalidRes.status).toBe(401);
+
+      // Mismatched playerId session -> 403
+      const sessRes = await fetch(`${baseUrl}/api/session?playerId=KC-BILLAUTH1`);
+      const { token } = (await sessRes.json()) as { token: string };
+      const mismatchRes = await fetch(`${baseUrl}/api/billing/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          [SESSION_HEADER_NAME]: token,
+        },
+        body: JSON.stringify({
+          playerId: 'KC-OTHER-USER',
+          receipt: {
+            mode: 'sandbox',
+            playProductId: VALID_SKU,
+            orderId: 'ORD-AUTH-3',
+            purchaseToken: 'TOK-AUTH-3',
+          },
+        }),
+      });
+      expect(mismatchRes.status).toBe(403);
+
+      // Valid matching session -> 200
+      const validRes = await fetch(`${baseUrl}/api/billing/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          [SESSION_HEADER_NAME]: token,
+        },
+        body: JSON.stringify({
+          playerId: 'KC-BILLAUTH1',
+          receipt: {
+            mode: 'sandbox',
+            playProductId: VALID_SKU,
+            orderId: 'ORD-AUTH-4',
+            purchaseToken: 'TOK-AUTH-4',
+          },
+        }),
+      });
+      expect(validRes.status).toBe(200);
+      expect(await validRes.json()).toMatchObject({ ok: true, verified: true });
+    } finally {
+      if (prevEnv === undefined) {
+        delete process.env.REQUIRE_SESSION_AUTH;
+      } else {
+        process.env.REQUIRE_SESSION_AUTH = prevEnv;
+      }
+      await new Promise<void>((resolve) => {
+        app.server.close(() => resolve());
+      });
     }
   });
 });
