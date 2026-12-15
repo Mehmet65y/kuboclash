@@ -11,6 +11,7 @@
     "test": "vitest run",
     "server": "tsx server/index.ts",
     "server:prod": "tsx server/index.ts --prod",
+    "sim": "tsx tools/sim/runAll.ts",
     "android:sync": "pnpm run build && cap sync android",
     "android:open": "cap open android"
   },
