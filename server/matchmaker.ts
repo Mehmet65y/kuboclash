@@ -16,12 +16,15 @@ import {
 } from '../src/systems/vsModes';
 import { CloudKvConfig, cloudKvGet, cloudKvSet, isCloudKvConfigured } from './cloudKv';
 import { LeaderboardStore } from './leaderboardStore';
+import { isValidPlayerId, normalizePlayerIdKey } from './sessionAuth';
 
 interface DirectoryPlayer {
   id: string;
   username: string;
   country: string;
   vsRating: number;
+  vsWins?: number;
+  vsLossStreak?: number;
   lastSeenAt: number;
 }
 
@@ -174,13 +177,15 @@ export class Matchmaker {
   }
 
   private upsertDirectory(session: ClientSession) {
-    const key = session.playerId.trim().toUpperCase();
+    const key = normalizePlayerIdKey(session.playerId);
     if (!key) return;
     this.directory.set(key, {
       id: key,
       username: session.username,
       country: session.country,
       vsRating: session.vsRating,
+      vsWins: session.vsWins,
+      vsLossStreak: session.vsLossStreak,
       lastSeenAt: Date.now(),
     });
     this.saveDirectory();
@@ -260,13 +265,48 @@ export class Matchmaker {
     const type = String(msg.type || '');
     switch (type) {
       case 'hello': {
-        session.playerId = String(msg.playerId || session.playerId).trim().toUpperCase();
-        session.username = String(msg.username || session.username).slice(0, 20);
-        session.country = String(msg.country || session.country);
-        session.vsRating = Math.max(0, Math.floor(Number(msg.vsRating) || session.vsRating));
-        session.vsWins = Math.max(0, Math.floor(Number(msg.vsWins) || 0));
-        session.vsLossStreak = Math.max(0, Math.floor(Number(msg.vsLossStreak) || 0));
-        const rawCrown = String(msg.equippedCrown || '').trim();
+        const requestedId = typeof msg.playerId === 'string' ? msg.playerId.trim().toUpperCase() : '';
+        if (requestedId && isValidPlayerId(requestedId)) {
+          session.playerId = requestedId;
+        } else {
+          session.playerId = session.playerId.trim().toUpperCase();
+        }
+        const cleanUsername =
+          typeof msg.username === 'string'
+            ? msg.username.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 20)
+            : '';
+        if (cleanUsername) {
+          session.username = cleanUsername;
+        }
+        const cleanCountry =
+          typeof msg.country === 'string'
+            ? msg.country.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6)
+            : '';
+        if (cleanCountry) {
+          session.country = cleanCountry;
+        }
+
+        const playerKey = normalizePlayerIdKey(session.playerId);
+        const knownVs = this.leaderboard.getVsPlayer(session.playerId);
+        const knownDir = this.directory.get(playerKey);
+        if (knownVs) {
+          session.vsRating = Math.max(0, Math.floor(knownVs.vsRating));
+          session.vsWins = Math.max(0, Math.floor(knownVs.vsWins));
+          session.vsLossStreak = Math.max(0, Math.floor(knownDir?.vsLossStreak ?? 0));
+        } else if (knownDir) {
+          session.vsRating = Math.max(0, Math.floor(knownDir.vsRating));
+          session.vsWins = Math.max(0, Math.floor(knownDir.vsWins ?? 0));
+          session.vsLossStreak = Math.max(0, Math.floor(knownDir.vsLossStreak ?? 0));
+        } else {
+          const rawRating = Number(msg.vsRating);
+          session.vsRating = Number.isFinite(rawRating)
+            ? Math.min(150, Math.max(0, Math.floor(rawRating)))
+            : 150;
+          session.vsWins = 0;
+          session.vsLossStreak = 0;
+        }
+
+        const rawCrown = typeof msg.equippedCrown === 'string' ? msg.equippedCrown.trim().slice(0, 40) : '';
         session.equippedCrown = rawCrown || undefined;
         this.upsertDirectory(session);
         this.leaderboard.submitVsRating({
@@ -383,10 +423,16 @@ export class Matchmaker {
       }
 
       case 'vs:queue_join': {
-        const tierId = (msg.tierId as VsArenaTier['id']) || 'standard_1500';
-        const mmrFilter = (msg.mmrFilter as MmrFilterMode) || 'same_league';
+        const tier = this.resolveRequestedTier(msg.tierId);
+        if (!this.ensureTierMmrEligible(session, tier)) {
+          return;
+        }
+        const mmrFilter: MmrFilterMode =
+          msg.mmrFilter === 'any' || msg.mmrFilter === 'higher_challenge'
+            ? msg.mmrFilter
+            : 'same_league';
         this.leaveRoomAndQueue(session);
-        session.queueTierId = tierId;
+        session.queueTierId = tier.id;
         session.mmrFilter = mmrFilter;
         this.tryPairQueue(session);
         this.broadcastPresence();
@@ -400,7 +446,10 @@ export class Matchmaker {
       }
 
       case 'vs:room_create': {
-        const tierId = (msg.tierId as VsArenaTier['id']) || 'standard_1500';
+        const tier = this.resolveRequestedTier(msg.tierId);
+        if (!this.ensureTierMmrEligible(session, tier)) {
+          return;
+        }
         const isPrivate = Boolean(msg.isPrivate);
         this.leaveRoomAndQueue(session);
         const code = this.generateUniqueRoomCode();
@@ -410,7 +459,7 @@ export class Matchmaker {
           hostPlayerId: session.playerId,
           hostName: session.username,
           hostRating: session.vsRating,
-          tierId,
+          tierId: tier.id,
           isPrivate,
           createdAt: Date.now(),
         };
@@ -518,13 +567,11 @@ export class Matchmaker {
         const opp = match.players.find((p) => p.sessionId !== session.sessionId);
         if (!me || !opp) return;
 
-        const elapsedSec = Math.max(0, (Date.now() - match.startedAt) / 1000);
-        const maxAllowed = Math.max(5000, elapsedSec * 500 + 3000);
-        const rawScore = Number(msg.score);
-        if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > maxAllowed) {
+        const validated = this.parseValidatedMatchScore(match, me, msg.score);
+        if (!validated.ok) {
           return;
         }
-        const incomingScore = Math.floor(rawScore);
+        const { score: incomingScore, elapsedSec } = validated;
         const usedRescue = Boolean(msg.rescue) && me.rescuesUsed === 0;
         if (usedRescue) {
           me.rescuesUsed = 1;
@@ -556,7 +603,7 @@ export class Matchmaker {
           });
         }
 
-        if (me.score >= match.tier.targetScore) {
+        if (me.score >= match.tier.targetScore && elapsedSec >= 4) {
           this.finalizeMatch(match, me.sessionId, 'Hedef puana ilk ulaşan kazandı!');
         } else if (me.eliminated && opp.eliminated) {
           this.resolveByScore(match, 'Her iki oyuncunun da hamlesi kalmadı.');
@@ -577,16 +624,15 @@ export class Matchmaker {
         const opp = match.players.find((p) => p.sessionId !== session.sessionId);
         if (!me || !opp) return;
 
-        const elapsedSec = Math.max(0, (Date.now() - match.startedAt) / 1000);
-        const maxAllowed = Math.max(5000, elapsedSec * 500 + 3000);
-        const rawScore = Number(msg.score);
-        if (Number.isFinite(rawScore) && rawScore >= 0 && rawScore <= maxAllowed) {
-          me.score = Math.max(me.score, Math.floor(rawScore));
+        const validated = this.parseValidatedMatchScore(match, me, msg.score);
+        if (!validated.ok) {
+          return;
         }
+        me.score = Math.max(me.score, validated.score);
         me.finished = true;
         me.eliminated = Boolean(msg.eliminated);
 
-        if (me.score >= match.tier.targetScore) {
+        if (me.score >= match.tier.targetScore && validated.elapsedSec >= 4) {
           this.finalizeMatch(match, me.sessionId, 'Hedef puana ilk ulaşan kazandı!');
         } else if (me.eliminated && opp.score > me.score) {
           this.finalizeMatch(match, opp.sessionId, 'Rakibin hamlesi kalmadı — önde olan kazandı!');
@@ -753,11 +799,55 @@ export class Matchmaker {
     }
   }
 
+  private resolveRequestedTier(rawTierId: unknown): VsArenaTier {
+    if (typeof rawTierId === 'string') {
+      const found = VS_ARENA_TIERS.find((t) => t.id === rawTierId);
+      if (found) return found;
+    }
+    return getVsTierById('standard_1500');
+  }
+
+  private ensureTierMmrEligible(session: ClientSession, tier: VsArenaTier): boolean {
+    if (session.vsRating >= tier.minMmrRequired) {
+      return true;
+    }
+    this.send(session, {
+      type: 'vs:error',
+      message: `${tier.name} arenası en az ${tier.minMmrRequired} MMR gerektirir (Mevcut: ${session.vsRating} MMR).`,
+    });
+    return false;
+  }
+
+  private parseValidatedMatchScore(
+    match: ActiveMatch,
+    me: MatchParticipant,
+    rawScoreInput: unknown
+  ): { ok: true; score: number; elapsedSec: number } | { ok: false } {
+    const elapsedSec = Math.max(0, (Date.now() - match.startedAt) / 1000);
+    const maxScoreByTime = Math.max(250, Math.floor(elapsedSec * 140 + 220));
+    const maxAllowed = Math.min(match.tier.targetScore + 1500, maxScoreByTime);
+    const rawScore = Number(rawScoreInput);
+    if (!Number.isFinite(rawScore) || rawScore < 0) {
+      return { ok: false };
+    }
+    const incomingScore = Math.floor(rawScore);
+    if (incomingScore > maxAllowed || incomingScore - me.score > 1800) {
+      return { ok: false };
+    }
+    if (incomingScore >= match.tier.targetScore && elapsedSec < 4) {
+      return { ok: false };
+    }
+    return { ok: true, score: incomingScore, elapsedSec };
+  }
+
   private isMmrCompatible(a: ClientSession, b: ClientSession): boolean {
     if (a.mmrFilter === 'any') return true;
+    if (a.mmrFilter === 'higher_challenge') {
+      return b.vsRating >= a.vsRating + 150;
+    }
     const diff = Math.abs(a.vsRating - b.vsRating);
     if (a.mmrFilter === 'same_league') return diff <= 260;
-    return true;
+    return false;
   }
 
   private startMatch(
@@ -914,6 +1004,19 @@ export class Matchmaker {
         vsWins: nextWins,
       });
 
+      const dirKey = normalizePlayerIdKey(p.playerId);
+      if (dirKey) {
+        this.directory.set(dirKey, {
+          id: dirKey,
+          username: p.username,
+          country: p.country,
+          vsRating: nextRating,
+          vsWins: nextWins,
+          vsLossStreak: nextLossStreak,
+          lastSeenAt: Date.now(),
+        });
+      }
+
       const sess = this.sessions.get(p.sessionId);
       if (sess) {
         sess.matchId = null;
@@ -929,6 +1032,8 @@ export class Matchmaker {
         });
       }
     }
+
+    this.saveDirectory();
 
     this.matches.delete(match.matchId);
     this.pruneRecentMatches();

@@ -1,5 +1,12 @@
 import { getLeagueForRating } from '../engine/scoring';
 import { PlayerProfile } from './economy';
+import {
+  clearCachedSessionToken,
+  getCachedSessionToken,
+  getOrCreateSessionToken,
+  requestSessionToken,
+  SESSION_HEADER_NAME,
+} from './sessionClient';
 
 export type LeaderboardTab = 'weekly' | 'global' | 'vs';
 
@@ -146,4 +153,55 @@ export function buildLeaderboard(tab: LeaderboardTab, profile: PlayerProfile): L
       rewardPreview: `+${league.weeklyRewardTrophies} 🏆`,
     };
   });
+}
+
+export async function getLeaderboardSessionToken(
+  playerId: string,
+  apiBase = '',
+  options?: { forceRefresh?: boolean; signal?: AbortSignal }
+): Promise<string | null> {
+  return getOrCreateSessionToken(apiBase, playerId, options);
+}
+
+export async function submitLeaderboardScoreWithSession(params: {
+  apiBase?: string;
+  profile: Pick<PlayerProfile, 'id' | 'username' | 'country'>;
+  score: number;
+  signal?: AbortSignal;
+}): Promise<{ ok: boolean; status: number }> {
+  if (typeof fetch !== 'function') {
+    return { ok: false, status: 0 };
+  }
+  const base = (params.apiBase ?? '').trim().replace(/\/$/, '');
+  const postScore = async (sessionToken: string | null) => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (sessionToken) {
+      headers[SESSION_HEADER_NAME] = sessionToken;
+    }
+    return fetch(`${base}/api/leaderboard/submit`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        playerId: params.profile.id,
+        username: params.profile.username,
+        country: params.profile.country,
+        score: params.score,
+      }),
+      signal: params.signal,
+    });
+  };
+
+  let token = getCachedSessionToken(params.profile.id);
+  if (!token) {
+    token = await requestSessionToken(base, params.profile.id, params.signal);
+  }
+  let res = await postScore(token);
+  if (res.status === 401) {
+    clearCachedSessionToken(params.profile.id);
+    const freshToken = await requestSessionToken(base, params.profile.id, params.signal);
+    if (freshToken) {
+      res = await postScore(freshToken);
+    }
+  }
+  return { ok: res.ok, status: res.status };
 }

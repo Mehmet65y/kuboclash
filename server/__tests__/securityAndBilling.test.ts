@@ -1,15 +1,19 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import type http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import { BillingVerifier } from '../billingVerifier';
 import { createAppServer } from '../index';
 import { LeaderboardStore } from '../leaderboardStore';
 import { Matchmaker } from '../matchmaker';
 import {
   EndpointRateLimiter,
+  getClientIp,
   SESSION_HEADER_NAME,
   SessionAuth,
   SlidingWindowRateLimiter,
@@ -1695,6 +1699,271 @@ describe('Work Package 1A: HTTP Endpoints Security Integration', () => {
         delete process.env.REQUIRE_SESSION_AUTH;
       } else {
         process.env.REQUIRE_SESSION_AUTH = prevEnv;
+      }
+      await new Promise<void>((resolve) => {
+        app.server.close(() => resolve());
+      });
+    }
+  });
+});
+
+describe('Work Package 1B: Network Hardening, Origin Validation & Device Secret Binding', () => {
+  it('getClientIp reads rightmost non-empty X-Forwarded-For entry when trustProxy is true', () => {
+    const mockReq = (xff: string | string[] | undefined, remoteAddress = '10.0.0.5') =>
+      ({
+        headers: xff !== undefined ? { 'x-forwarded-for': xff } : {},
+        socket: { remoteAddress },
+      }) as unknown as http.IncomingMessage;
+
+    expect(getClientIp(mockReq('1.2.3.4, 198.51.100.7, 203.0.113.42'), true)).toBe('203.0.113.42');
+    expect(getClientIp(mockReq('1.2.3.4, 203.0.113.42,  '), true)).toBe('203.0.113.42');
+    expect(getClientIp(mockReq(['1.1.1.1', '9.9.9.9, 192.0.2.55']), true)).toBe('192.0.2.55');
+    expect(getClientIp(mockReq('1.2.3.4, 203.0.113.42'), false)).toBe('10.0.0.5');
+    expect(getClientIp(mockReq(undefined, '127.0.0.1'), true)).toBe('127.0.0.1');
+  });
+
+  it('binds /api/session to optional deviceSecret (SHA-256), returns 403 on wrong/missing secret, and preserves unbound callers', async () => {
+    const tmpDir = makeTmpDir();
+    const deviceFile = path.join(tmpDir, 'session_devices.json');
+    const leaderboard = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+    const matchmaker = new Matchmaker(leaderboard, path.join(tmpDir, 'players.json'));
+    const billingVerifier = new BillingVerifier({
+      dataFile: path.join(tmpDir, 'billing.json'),
+      isProd: false,
+    });
+    const sessionAuth = new SessionAuth({
+      secret: 'device-bind-test-secret',
+      dataFile: deviceFile,
+    });
+    const app = createAppServer({
+      isProd: false,
+      leaderboard,
+      matchmaker,
+      billingVerifier,
+      sessionAuth,
+      serveStatic: false,
+    });
+    await app.boot(0, '127.0.0.1');
+    const port = (app.server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      // Unbound legacy/test player without deviceSecret continues working
+      const unboundRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: 'KC-UNBOUND1' }),
+      });
+      expect(unboundRes.status).toBe(200);
+
+      // Too-short deviceSecret on first bind is rejected with 400
+      const shortRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: 'KC-BOUND1', deviceSecret: 'too-short' }),
+      });
+      expect(shortRes.status).toBe(400);
+
+      // Bind KC-BOUND1 on first valid >= 16-char deviceSecret
+      const mySecret = 'device-secret-alpha-9876543210';
+      const bindRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: 'KC-BOUND1', deviceSecret: mySecret }),
+      });
+      expect(bindRes.status).toBe(200);
+      const bindJson = (await bindRes.json()) as { ok: boolean; token: string };
+      expect(bindJson.ok).toBe(true);
+      expect(bindJson.token).toBeTruthy();
+
+      // Persisted disk file stores SHA-256 hash, never plaintext secret
+      const rawDisk = fs.readFileSync(deviceFile, 'utf8');
+      expect(rawDisk).not.toContain(mySecret);
+      expect(rawDisk).toContain(crypto.createHash('sha256').update(mySecret, 'utf8').digest('hex'));
+
+      // Same device with matching deviceSecret succeeds
+      const refreshRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: 'kc-bound1', deviceSecret: mySecret }),
+      });
+      expect(refreshRes.status).toBe(200);
+
+      // Another device missing deviceSecret -> 403
+      const missingSecretPost = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: 'KC-BOUND1' }),
+      });
+      expect(missingSecretPost.status).toBe(403);
+
+      const missingSecretGet = await fetch(`${baseUrl}/api/session?playerId=KC-BOUND1`);
+      expect(missingSecretGet.status).toBe(403);
+
+      // Another device with wrong deviceSecret -> 403
+      const wrongSecretRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerId: 'KC-BOUND1',
+          deviceSecret: 'attacker-secret-different-00000',
+        }),
+      });
+      expect(wrongSecretRes.status).toBe(403);
+
+      // Reloaded SessionAuth from disk still enforces binding
+      const reloadedAuth = new SessionAuth({
+        secret: 'device-bind-test-secret',
+        dataFile: deviceFile,
+      });
+      expect(reloadedAuth.verifyOrBindDeviceSecret('KC-BOUND1', 'wrong-secret-00000000').status).toBe(403);
+      expect(reloadedAuth.verifyOrBindDeviceSecret('KC-BOUND1', mySecret).ok).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => {
+        app.server.close(() => resolve());
+      });
+    }
+  });
+
+  it('defaults requireSessionAuth to true in prod, handles malformed Host headers with 400, and enforces ALLOWED_ORIGINS + WS hardening', async () => {
+    const prevRequire = process.env.REQUIRE_SESSION_AUTH;
+    delete process.env.REQUIRE_SESSION_AUTH;
+    const tmpDir = makeTmpDir();
+    const leaderboard = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+    const matchmaker = new Matchmaker(leaderboard, path.join(tmpDir, 'players.json'));
+    const billingVerifier = new BillingVerifier({
+      dataFile: path.join(tmpDir, 'billing.json'),
+      isProd: true,
+    });
+    const sessionAuth = new SessionAuth({ secret: 'prod-hardening-secret' });
+
+    const app = createAppServer({
+      isProd: true,
+      leaderboard,
+      matchmaker,
+      billingVerifier,
+      sessionAuth,
+      serveStatic: false,
+      allowedOrigins: 'https://kuboclash.app, capacitor://localhost',
+    });
+    await app.boot(0, '127.0.0.1');
+    const port = (app.server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      // 1. isProd: true requires session auth by default
+      const unauthSubmit = await fetch(`${baseUrl}/api/leaderboard/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: 'KC-PRODDEF1', username: 'A', country: 'TR', score: 100 }),
+      });
+      expect(unauthSubmit.status).toBe(401);
+
+      // 2. Malformed Host header returns 400 cleanly via outer try/catch without unhandled rejection
+      const rawHttpStatus = await new Promise<string>((resolve, reject) => {
+        const sock = net.createConnection({ port, host: '127.0.0.1' }, () => {
+          sock.write('GET /api/health HTTP/1.1\r\nHost: invalid host header [::1\r\nConnection: close\r\n\r\n');
+        });
+        let data = '';
+        sock.on('data', (chunk) => {
+          data += chunk.toString('utf8');
+        });
+        sock.on('end', () => resolve(data));
+        sock.on('error', reject);
+      });
+      expect(rawHttpStatus.startsWith('HTTP/1.1 400')).toBe(true);
+
+      // 3. ALLOWED_ORIGINS CORS enforcement on HTTP
+      const blockedHttp = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://evil.example' },
+      });
+      expect(blockedHttp.status).toBe(403);
+      expect(blockedHttp.headers.get('access-control-allow-origin')).toBeNull();
+
+      const allowedHttp = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: 'https://kuboclash.app' },
+      });
+      expect(allowedHttp.status).toBe(200);
+      expect(allowedHttp.headers.get('access-control-allow-origin')).toBe('https://kuboclash.app');
+
+      // 4. ALLOWED_ORIGINS validation on WebSocket upgrade
+      const wsRejectedStatus = await new Promise<number>((resolve, reject) => {
+        const badWs = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+          headers: { Origin: 'https://evil.example' },
+        });
+        badWs.on('unexpected-response', (_req, res) => {
+          resolve(res.statusCode ?? 0);
+          badWs.close();
+        });
+        badWs.on('open', () => {
+          badWs.close();
+          reject(new Error('Disallowed WS origin should not open'));
+        });
+        badWs.on('error', () => {
+          // Handled via unexpected-response or rejection
+        });
+      });
+      expect(wsRejectedStatus).toBe(403);
+
+      // 5. Allowed WS origin connects, drops excess (>25/s), closes on severe flood (>=50/s -> 1008), and enforces maxPayload (32KB -> 1009)
+      const goodWs = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+        headers: { Origin: 'capacitor://localhost' },
+      });
+      await new Promise<void>((resolve, reject) => {
+        goodWs.on('open', () => resolve());
+        goodWs.on('error', reject);
+      });
+
+      const receivedTypes: string[] = [];
+      goodWs.on('message', (raw) => {
+        try {
+          const parsed = JSON.parse(raw.toString()) as { type?: string };
+          if (parsed.type) receivedTypes.push(parsed.type);
+        } catch {
+          // ignore
+        }
+      });
+
+      // Send 30 friends:sync frames in a single burst -> only first 25 processed, remaining 5 dropped
+      for (let i = 0; i < 30; i++) {
+        goodWs.send(JSON.stringify({ type: 'friends:sync', friendIds: [] }));
+      }
+      await new Promise((r) => setTimeout(r, 80));
+      expect(receivedTypes.filter((t) => t === 'friends:statuses').length).toBe(25);
+      expect(goodWs.readyState).toBe(WebSocket.OPEN);
+
+      // Continuing to flood within the same 1s window triggers 1008 Policy Violation close
+      const closeResult = await new Promise<number>((resolve) => {
+        goodWs.on('close', (code) => resolve(code));
+        for (let i = 0; i < 30; i++) {
+          if (goodWs.readyState === WebSocket.OPEN) {
+            goodWs.send(JSON.stringify({ type: 'friends:sync', friendIds: [] }));
+          }
+        }
+      });
+      expect(closeResult).toBe(1008);
+
+      // Oversized payload > 32KB rejected with 1009
+      const bigWs = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+        headers: { Origin: 'https://kuboclash.app' },
+      });
+      await new Promise<void>((resolve, reject) => {
+        bigWs.on('open', () => resolve());
+        bigWs.on('error', reject);
+      });
+      const bigCloseCode = await new Promise<number>((resolve) => {
+        bigWs.on('close', (code) => resolve(code));
+        bigWs.on('error', () => {
+          // ws may emit error alongside close 1009
+        });
+        bigWs.send('x'.repeat(40 * 1024));
+      });
+      expect(bigCloseCode).toBe(1009);
+    } finally {
+      if (prevRequire === undefined) {
+        delete process.env.REQUIRE_SESSION_AUTH;
+      } else {
+        process.env.REQUIRE_SESSION_AUTH = prevRequire;
       }
       await new Promise<void>((resolve) => {
         app.server.close(() => resolve());

@@ -22,10 +22,12 @@ export interface RewardedAdState {
   watchedToday: number;
   dailyLimit: number;
   lastWatchedAt: number;
+  maxSeenDateKey?: string;
 }
 
 export interface RewardedAdOutcome {
   granted: boolean;
+  status?: 'granted' | 'limit_reached' | 'unavailable' | 'error';
   mode: 'admob' | 'sandbox';
   trophiesAwarded: number;
   abilityAwarded: AbilityType | null;
@@ -50,14 +52,27 @@ export interface AdMobRewardedRuntimeConfig {
 }
 
 export interface AdMobEnvInput {
-  DEV?: boolean;
-  PROD?: boolean;
+  DEV?: boolean | string;
+  PROD?: boolean | string;
   VITE_ADMOB_REWARDED_ID?: string;
 }
 
 let adMobInitPromise: Promise<void> | null = null;
 let rewardAdPreloaded = false;
 let rewardAdPreloadPromise: Promise<boolean> | null = null;
+
+function resolveAdMobEnv(envOverride?: AdMobEnvInput): AdMobEnvInput {
+  const metaEnv = (import.meta as unknown as { env?: AdMobEnvInput }).env;
+  return envOverride ?? metaEnv ?? {};
+}
+
+export function isLocalDevWebSandbox(envOverride?: AdMobEnvInput): boolean {
+  if (Capacitor.isNativePlatform()) return false;
+  const env = resolveAdMobEnv(envOverride);
+  const isDev = env.DEV === true || env.DEV === 'true';
+  const isProd = env.PROD === true || env.PROD === 'true';
+  return isDev && !isProd;
+}
 
 /**
  * Resolves the AdMob rewarded unit ID and testing flag strictly by build environment:
@@ -67,9 +82,9 @@ let rewardAdPreloadPromise: Promise<boolean> | null = null;
 export function resolveAdMobRewardedConfig(
   envOverride?: AdMobEnvInput
 ): AdMobRewardedRuntimeConfig {
-  const metaEnv = (import.meta as unknown as { env?: AdMobEnvInput }).env;
-  const env = envOverride ?? metaEnv ?? {};
-  const isDev = Boolean(env.DEV) || !env.PROD;
+  const env = resolveAdMobEnv(envOverride);
+  const isProd = env.PROD === true || env.PROD === 'true';
+  const isDev = env.DEV === true || env.DEV === 'true' || !isProd;
   if (isDev) {
     return {
       adId: TEST_ADMOB_REWARDED_UNIT_ID,
@@ -197,26 +212,68 @@ export function loadRewardedAdState(now = new Date()): RewardedAdState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { dateKey: today, watchedToday: 0, dailyLimit: DAILY_REWARDED_AD_LIMIT, lastWatchedAt: 0 };
+      return {
+        dateKey: today,
+        watchedToday: 0,
+        dailyLimit: DAILY_REWARDED_AD_LIMIT,
+        lastWatchedAt: 0,
+        maxSeenDateKey: today,
+      };
     }
     const parsed = JSON.parse(raw) as Partial<RewardedAdState>;
-    if (parsed.dateKey !== today) {
-      return { dateKey: today, watchedToday: 0, dailyLimit: DAILY_REWARDED_AD_LIMIT, lastWatchedAt: 0 };
+    const prevMax =
+      [parsed.maxSeenDateKey, parsed.dateKey]
+        .filter((d): d is string => typeof d === 'string' && d.length > 0)
+        .sort()
+        .pop() ?? '';
+
+    // Monotonic clock guard: if device clock is turned backward, preserve highest seen day's count
+    if (prevMax && today < prevMax) {
+      return {
+        dateKey: prevMax,
+        watchedToday: Math.max(0, Number(parsed.watchedToday) || 0),
+        dailyLimit: DAILY_REWARDED_AD_LIMIT,
+        lastWatchedAt: Number(parsed.lastWatchedAt) || 0,
+        maxSeenDateKey: prevMax,
+      };
     }
+
+    if (parsed.dateKey !== today && (!prevMax || today > prevMax)) {
+      return {
+        dateKey: today,
+        watchedToday: 0,
+        dailyLimit: DAILY_REWARDED_AD_LIMIT,
+        lastWatchedAt: 0,
+        maxSeenDateKey: today,
+      };
+    }
+
+    const maxSeenDateKey = prevMax && prevMax > today ? prevMax : today;
     return {
       dateKey: today,
       watchedToday: Math.max(0, Number(parsed.watchedToday) || 0),
       dailyLimit: DAILY_REWARDED_AD_LIMIT,
       lastWatchedAt: Number(parsed.lastWatchedAt) || 0,
+      maxSeenDateKey,
     };
   } catch {
-    return { dateKey: today, watchedToday: 0, dailyLimit: DAILY_REWARDED_AD_LIMIT, lastWatchedAt: 0 };
+    return {
+      dateKey: today,
+      watchedToday: 0,
+      dailyLimit: DAILY_REWARDED_AD_LIMIT,
+      lastWatchedAt: 0,
+      maxSeenDateKey: today,
+    };
   }
 }
 
 export function saveRewardedAdState(state: RewardedAdState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const maxSeenDateKey =
+      state.maxSeenDateKey && state.maxSeenDateKey > state.dateKey
+        ? state.maxSeenDateKey
+        : state.dateKey;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, maxSeenDateKey }));
   } catch {
     // Ignore storage errors
   }
@@ -234,13 +291,29 @@ export function getRemainingRewardedAds(now = new Date()): number {
 export async function claimRewardedAd(
   placement: RewardedAdPlacement,
   now = new Date(),
-  rngValue = Math.random()
+  rngValue = Math.random(),
+  envOverride?: AdMobEnvInput
 ): Promise<RewardedAdOutcome> {
   const state = loadRewardedAdState(now);
+  const nativeAvailable = isNativeAdMobAvailable();
+
+  if (!nativeAvailable && !isLocalDevWebSandbox(envOverride)) {
+    return {
+      granted: false,
+      status: 'unavailable',
+      mode: 'sandbox',
+      trophiesAwarded: 0,
+      abilityAwarded: null,
+      remainingToday: Math.max(0, state.dailyLimit - state.watchedToday),
+      message: 'Ödüllü video reklamları yalnızca mobil uygulamada kullanılabilir.',
+    };
+  }
+
   if (state.watchedToday >= state.dailyLimit) {
     return {
       granted: false,
-      mode: isNativeAdMobAvailable() ? 'admob' : 'sandbox',
+      status: 'limit_reached',
+      mode: nativeAvailable ? 'admob' : 'sandbox',
       trophiesAwarded: 0,
       abilityAwarded: null,
       remainingToday: 0,
@@ -250,12 +323,12 @@ export async function claimRewardedAd(
 
   let mode: 'admob' | 'sandbox' = 'sandbox';
 
-  if (isNativeAdMobAvailable()) {
+  if (nativeAvailable) {
     mode = 'admob';
     let rewardHandle: { remove: () => Promise<void> } | null = null;
     try {
       await initializeAdMobAndConsent();
-      const { adId, isTesting } = resolveAdMobRewardedConfig();
+      const { adId, isTesting } = resolveAdMobRewardedConfig(envOverride);
       let earnedReward = false;
       rewardHandle = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
         earnedReward = true;
@@ -273,6 +346,7 @@ export async function claimRewardedAd(
       if (!rewardConfirmed) {
         return {
           granted: false,
+          status: 'error',
           mode: 'admob',
           trophiesAwarded: 0,
           abilityAwarded: null,
@@ -285,6 +359,7 @@ export async function claimRewardedAd(
       const reason = err instanceof Error ? err.message : '';
       return {
         granted: false,
+        status: 'error',
         mode: 'admob',
         trophiesAwarded: 0,
         abilityAwarded: null,
@@ -306,11 +381,15 @@ export async function claimRewardedAd(
     ? ABILITY_POOL[Math.min(ABILITY_POOL.length - 1, Math.floor(Math.max(0, Math.min(0.999, rngValue)) * ABILITY_POOL.length))]
     : null;
 
+  const today = getTurkeyDateKey(now);
+  const prevMax = state.maxSeenDateKey ?? state.dateKey;
+  const maxSeenDateKey = today > prevMax ? today : prevMax;
   const nextState: RewardedAdState = {
-    dateKey: state.dateKey,
+    dateKey: maxSeenDateKey,
     watchedToday: state.watchedToday + 1,
     dailyLimit: state.dailyLimit,
     lastWatchedAt: now.getTime(),
+    maxSeenDateKey,
   };
   saveRewardedAdState(nextState);
 
@@ -324,6 +403,7 @@ export async function claimRewardedAd(
 
   return {
     granted: true,
+    status: 'granted',
     mode,
     trophiesAwarded,
     abilityAwarded,

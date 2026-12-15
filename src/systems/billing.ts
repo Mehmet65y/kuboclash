@@ -1,4 +1,10 @@
 import { Capacitor } from '@capacitor/core';
+import {
+  clearCachedSessionToken,
+  getCachedSessionToken,
+  requestSessionToken,
+  SESSION_HEADER_NAME,
+} from './sessionClient';
 import { formatTRY, StoreBundle, TL_STORE_BUNDLES } from './storeBundles';
 
 export type BillingProviderMode = 'google_play' | 'sandbox';
@@ -171,11 +177,7 @@ export function isLocalDevWebSandbox(envOverride?: BillingEnvInput): boolean {
 }
 
 export class BillingService {
-  private static readonly SESSION_TOKEN_TTL_MS = 14 * 60 * 1000;
-  private static readonly SESSION_REFRESH_BUFFER_MS = 60 * 1000;
-
   private localizedPrices = new Map<string, string>();
-  private sessionTokens = new Map<string, { token: string; expiresAt: number }>();
   private initialized = false;
   private envOverride?: BillingEnvInput;
 
@@ -406,71 +408,6 @@ export class BillingService {
     };
   }
 
-  private decodeTokenExpiry(token: string): number {
-    const fallback = Date.now() + BillingService.SESSION_TOKEN_TTL_MS;
-    try {
-      const parts = token.split('.');
-      const payloadSegment = parts.length === 3 ? parts[1] : parts.length === 2 ? parts[0] : null;
-      if (!payloadSegment) return fallback;
-      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
-      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-      const jsonStr =
-        typeof atob === 'function'
-          ? atob(padded)
-          : typeof Buffer !== 'undefined'
-            ? Buffer.from(padded, 'base64').toString('utf8')
-            : '';
-      if (!jsonStr) return fallback;
-      const payload = JSON.parse(jsonStr) as { exp?: unknown };
-      if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
-        return payload.exp < 1e12 ? payload.exp * 1000 : payload.exp;
-      }
-    } catch {
-      // Ignore malformed token payload and use client TTL fallback
-    }
-    return fallback;
-  }
-
-  private getCachedSessionToken(playerId: string): string | null {
-    if (!playerId) return null;
-    const cached = this.sessionTokens.get(playerId);
-    if (!cached) return null;
-    if (cached.expiresAt - Date.now() > BillingService.SESSION_REFRESH_BUFFER_MS) {
-      return cached.token;
-    }
-    this.sessionTokens.delete(playerId);
-    return null;
-  }
-
-  private async fetchSessionToken(playerId: string, signal?: AbortSignal): Promise<string | null> {
-    if (!playerId || typeof fetch !== 'function') return null;
-    try {
-      const res = await fetch(`${getBillingApiBase(this.envOverride)}/api/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId }),
-        signal,
-      });
-      if (!res.ok) return null;
-      const data = (await res.json().catch(() => null)) as {
-        token?: string;
-        sessionToken?: string;
-        session?: string;
-      } | null;
-      const token = data?.token ?? data?.sessionToken ?? data?.session ?? null;
-      if (typeof token === 'string' && token.length > 0) {
-        this.sessionTokens.set(playerId, {
-          token,
-          expiresAt: this.decodeTokenExpiry(token),
-        });
-        return token;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
   async verifyReceiptWithServer(
     receipt: BillingReceipt,
     playerId: string,
@@ -494,7 +431,7 @@ export class BillingService {
       const postVerify = async (sessionToken: string | null) => {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (sessionToken) {
-          headers['X-Kubo-Session'] = sessionToken;
+          headers[SESSION_HEADER_NAME] = sessionToken;
         }
         return fetch(`${apiBase}/api/billing/verify`, {
           method: 'POST',
@@ -508,11 +445,11 @@ export class BillingService {
         });
       };
 
-      const cachedToken = this.getCachedSessionToken(playerId);
+      const cachedToken = getCachedSessionToken(playerId);
       let res = await postVerify(cachedToken);
       if (res.status === 401) {
-        this.sessionTokens.delete(playerId);
-        const freshToken = await this.fetchSessionToken(playerId, controller?.signal);
+        clearCachedSessionToken(playerId);
+        const freshToken = await requestSessionToken(apiBase, playerId, controller?.signal);
         if (freshToken) {
           res = await postVerify(freshToken);
         }

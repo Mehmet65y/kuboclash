@@ -1,12 +1,18 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import type http from 'node:http';
+import path from 'node:path';
+import { CloudKvConfig, cloudKvGet, cloudKvSet, isCloudKvConfigured } from './cloudKv';
 
 export const SESSION_HEADER_NAME = 'X-Kubo-Session';
+export const DEVICE_SECRET_HEADER_NAME = 'X-Kubo-Device-Secret';
 export const DEFAULT_SESSION_TTL_MS = 15 * 60 * 1000;
+export const MIN_DEVICE_SECRET_LENGTH = 16;
 
 const TOKEN_VERSION = 'v1';
 const CLOCK_SKEW_TOLERANCE_MS = 60_000;
 const PLAYER_ID_PATTERN = /^[a-zA-Z0-9_-]{2,64}$/;
+const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/;
 const RUNTIME_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
 
 export function isValidPlayerId(value: unknown): value is string {
@@ -50,12 +56,34 @@ export interface SessionAuthOptions {
   secret?: string;
   ttlMs?: number;
   now?: () => number;
+  dataFile?: string;
+  cloudKey?: string;
+  cloudConfig?: Partial<CloudKvConfig>;
+}
+
+export interface DeviceSecretCheckResult {
+  ok: boolean;
+  status: 200 | 400 | 403;
+  reason?: string;
+}
+
+interface PersistedDeviceBindings {
+  version: 1;
+  deviceSecretHashes: Record<string, string>;
+}
+
+function hashDeviceSecret(secret: string): string {
+  return crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
 }
 
 export class SessionAuth {
   private secret: string;
   private ttlMs: number;
   private now: () => number;
+  private dataFile?: string;
+  private cloudKey: string;
+  private cloudConfig?: Partial<CloudKvConfig>;
+  private deviceSecretHashes = new Map<string, string>();
 
   constructor(options?: SessionAuthOptions) {
     const envSecret = process.env.SESSION_SECRET?.trim();
@@ -65,6 +93,139 @@ export class SessionAuth {
         ? Math.floor(options.ttlMs)
         : DEFAULT_SESSION_TTL_MS;
     this.now = options?.now ?? (() => Date.now());
+    this.dataFile = options?.dataFile;
+    this.cloudKey = options?.cloudKey ?? 'kuboclash:session_devices:v1';
+    this.cloudConfig = options?.cloudConfig;
+    this.loadDeviceBindings();
+  }
+
+  public async syncFromCloud(): Promise<boolean> {
+    if (!isCloudKvConfigured(this.cloudConfig)) return false;
+    const remote = await cloudKvGet<Partial<PersistedDeviceBindings>>(this.cloudKey, this.cloudConfig);
+    if (remote?.deviceSecretHashes && typeof remote.deviceSecretHashes === 'object') {
+      let merged = false;
+      for (const [k, hash] of Object.entries(remote.deviceSecretHashes)) {
+        if (
+          isValidPlayerId(k) &&
+          typeof hash === 'string' &&
+          SHA256_HEX_PATTERN.test(hash) &&
+          !this.deviceSecretHashes.has(normalizePlayerIdKey(k))
+        ) {
+          this.deviceSecretHashes.set(normalizePlayerIdKey(k), hash);
+          merged = true;
+        }
+      }
+      if (merged) {
+        this.writeLocalDeviceBindings();
+      }
+      return true;
+    }
+    if (this.deviceSecretHashes.size > 0) {
+      await cloudKvSet(this.cloudKey, this.serializeDeviceBindings(), this.cloudConfig);
+    }
+    return true;
+  }
+
+  public verifyOrBindDeviceSecret(
+    playerId: string,
+    deviceSecret?: unknown
+  ): DeviceSecretCheckResult {
+    if (!isValidPlayerId(playerId)) {
+      return { ok: false, status: 400, reason: 'Invalid playerId' };
+    }
+    const playerKey = normalizePlayerIdKey(playerId);
+    const existingHash = this.deviceSecretHashes.get(playerKey);
+
+    if (existingHash) {
+      if (typeof deviceSecret !== 'string' || !deviceSecret) {
+        return { ok: false, status: 403, reason: 'Device secret required for bound playerId' };
+      }
+      const candidateHash = hashDeviceSecret(deviceSecret);
+      const expectedBuf = Buffer.from(existingHash, 'hex');
+      const actualBuf = Buffer.from(candidateHash, 'hex');
+      if (
+        expectedBuf.length !== actualBuf.length ||
+        !crypto.timingSafeEqual(expectedBuf, actualBuf)
+      ) {
+        return { ok: false, status: 403, reason: 'Device secret does not match playerId' };
+      }
+      return { ok: true, status: 200 };
+    }
+
+    if (deviceSecret === undefined) {
+      return { ok: true, status: 200 };
+    }
+
+    if (
+      typeof deviceSecret !== 'string' ||
+      deviceSecret.trim().length < MIN_DEVICE_SECRET_LENGTH ||
+      deviceSecret.length < MIN_DEVICE_SECRET_LENGTH
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        reason: `deviceSecret must be a string of at least ${MIN_DEVICE_SECRET_LENGTH} characters`,
+      };
+    }
+
+    this.deviceSecretHashes.set(playerKey, hashDeviceSecret(deviceSecret));
+    this.saveDeviceBindings();
+    return { ok: true, status: 200 };
+  }
+
+  private serializeDeviceBindings(): PersistedDeviceBindings {
+    const deviceSecretHashes: Record<string, string> = {};
+    for (const [k, v] of this.deviceSecretHashes.entries()) {
+      deviceSecretHashes[k] = v;
+    }
+    return { version: 1, deviceSecretHashes };
+  }
+
+  private loadDeviceBindings(): void {
+    if (!this.dataFile) return;
+    try {
+      if (!fs.existsSync(this.dataFile)) return;
+      const raw = fs.readFileSync(this.dataFile, 'utf8');
+      const parsed = JSON.parse(raw) as Partial<PersistedDeviceBindings>;
+      if (parsed?.deviceSecretHashes && typeof parsed.deviceSecretHashes === 'object') {
+        for (const [k, hash] of Object.entries(parsed.deviceSecretHashes)) {
+          if (isValidPlayerId(k) && typeof hash === 'string' && SHA256_HEX_PATTERN.test(hash)) {
+            this.deviceSecretHashes.set(normalizePlayerIdKey(k), hash);
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt device bindings file
+    }
+  }
+
+  private writeLocalDeviceBindings(): void {
+    if (!this.dataFile) return;
+    try {
+      fs.mkdirSync(path.dirname(this.dataFile), { recursive: true });
+      const serialized = JSON.stringify(this.serializeDeviceBindings(), null, 2);
+      const tmpFile = `${this.dataFile}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+      fs.writeFileSync(tmpFile, serialized, 'utf8');
+      try {
+        fs.renameSync(tmpFile, this.dataFile);
+      } catch {
+        fs.writeFileSync(this.dataFile, serialized, 'utf8');
+        try {
+          fs.unlinkSync(tmpFile);
+        } catch {
+          // Ignore temp cleanup failures
+        }
+      }
+    } catch {
+      // Ignore write failures in strictly read-only environments
+    }
+  }
+
+  private saveDeviceBindings(): void {
+    this.writeLocalDeviceBindings();
+    if (isCloudKvConfigured(this.cloudConfig)) {
+      void cloudKvSet(this.cloudKey, this.serializeDeviceBindings(), this.cloudConfig);
+    }
   }
 
   public issueToken(playerId: string, nowMs = this.now()): IssuedSessionToken {
@@ -345,10 +506,14 @@ export class EndpointRateLimiter {
 export function getClientIp(req: http.IncomingMessage, trustProxy = false): string {
   if (trustProxy) {
     const xff = req.headers['x-forwarded-for'];
-    const raw = Array.isArray(xff) ? xff[0] : xff;
+    const raw = Array.isArray(xff) ? xff.join(',') : xff;
     if (typeof raw === 'string' && raw.trim()) {
-      const first = raw.split(',')[0]?.trim();
-      if (first) return first.slice(0, 128);
+      const parts = raw
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const rightmost = parts[parts.length - 1];
+      if (rightmost) return rightmost.slice(0, 128);
     }
   }
   return (req.socket?.remoteAddress || 'unknown').slice(0, 128);

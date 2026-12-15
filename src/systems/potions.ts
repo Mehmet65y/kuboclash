@@ -9,6 +9,7 @@ export interface PotionCatalogItem {
   description: string;
   rarity: PotionRarity;
   durationMinutes: number;
+  durationMs: number;
   trophyMultiplier: number;
   scoreMultiplier: number;
   accentColor: string;
@@ -28,6 +29,7 @@ export const POTION_CATALOG: readonly PotionCatalogItem[] = [
     description: '30 dk boyunca tüm maçlardan +%20 fazla Kupa kazan.',
     rarity: 'rare',
     durationMinutes: 30,
+    durationMs: 30 * 60_000,
     trophyMultiplier: 1.2,
     scoreMultiplier: 1,
     accentColor: '#38bdf8',
@@ -39,6 +41,7 @@ export const POTION_CATALOG: readonly PotionCatalogItem[] = [
     description: '20 dk boyunca tüm maçlardan +%50 fazla Kupa kazan.',
     rarity: 'legendary',
     durationMinutes: 20,
+    durationMs: 20 * 60_000,
     trophyMultiplier: 1.5,
     scoreMultiplier: 1,
     accentColor: '#facc15',
@@ -50,6 +53,7 @@ export const POTION_CATALOG: readonly PotionCatalogItem[] = [
     description: '30 dk boyunca Klasik ve Macera skorlarına +%25 bonus ekler.',
     rarity: 'epic',
     durationMinutes: 30,
+    durationMs: 30 * 60_000,
     trophyMultiplier: 1,
     scoreMultiplier: 1.25,
     accentColor: '#34d399',
@@ -61,6 +65,7 @@ export const POTION_CATALOG: readonly PotionCatalogItem[] = [
     description: 'Anında +1 Bomba, +1 Döndür ve +1 Yenile yeteneği kazandırır.',
     rarity: 'epic',
     durationMinutes: 0,
+    durationMs: 0,
     trophyMultiplier: 1,
     scoreMultiplier: 1,
     accentColor: '#c084fc',
@@ -90,6 +95,45 @@ export function getTotalPotionCount(profile: PlayerProfile): number {
   return POTION_CATALOG.reduce((sum, item) => sum + getPotionCount(profile, item.id), 0);
 }
 
+export function getPotionRemainingMs(
+  profileOrExpiresAt: PlayerProfile | number | undefined,
+  id: PotionId,
+  now = Date.now()
+): number {
+  const potion = getPotionById(id);
+  if (!potion || potion.durationMs <= 0) return 0;
+  const expiresAt =
+    typeof profileOrExpiresAt === 'number' || profileOrExpiresAt === undefined
+      ? profileOrExpiresAt
+      : profileOrExpiresAt.activePotionBuffs?.[id];
+  if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return 0;
+  // Clamp against fixed potion.durationMs so backward clock tampering cannot extend active buffs
+  return Math.min(potion.durationMs, Math.max(0, expiresAt - now));
+}
+
+export function syncPotionsState(
+  profile: PlayerProfile,
+  now = Date.now()
+): PlayerProfile {
+  const buffs = profile.activePotionBuffs;
+  if (!buffs) return profile;
+
+  const nextActiveBuffs: Partial<Record<PotionId, number>> = {};
+  for (const potion of POTION_CATALOG) {
+    if (potion.durationMs <= 0) continue;
+    const rawExpiresAt = buffs[potion.id];
+    const remainingMs = getPotionRemainingMs(rawExpiresAt, potion.id, now);
+    if (remainingMs > 0 && typeof rawExpiresAt === 'number') {
+      nextActiveBuffs[potion.id] = Math.min(rawExpiresAt, now + potion.durationMs);
+    }
+  }
+
+  return {
+    ...profile,
+    activePotionBuffs: nextActiveBuffs,
+  };
+}
+
 export function getActivePotionBuffs(
   profile: PlayerProfile,
   now = Date.now()
@@ -99,13 +143,14 @@ export function getActivePotionBuffs(
 
   const active: ActivePotionBuff[] = [];
   for (const potion of POTION_CATALOG) {
-    if (potion.durationMinutes <= 0) continue;
-    const expiresAt = buffs[potion.id];
-    if (typeof expiresAt === 'number' && Number.isFinite(expiresAt) && expiresAt > now) {
+    if (potion.durationMs <= 0) continue;
+    const rawExpiresAt = buffs[potion.id];
+    const remainingMs = getPotionRemainingMs(rawExpiresAt, potion.id, now);
+    if (remainingMs > 0 && typeof rawExpiresAt === 'number') {
       active.push({
         potion,
-        expiresAt,
-        remainingMs: expiresAt - now,
+        expiresAt: Math.min(rawExpiresAt, now + potion.durationMs),
+        remainingMs,
       });
     }
   }
@@ -163,7 +208,7 @@ export function activatePotion(
     };
   }
 
-  const expiresAt = now + potion.durationMinutes * 60_000;
+  const expiresAt = now + potion.durationMs;
   const nextActiveBuffs: Partial<Record<PotionId, number>> = {
     ...(profile.activePotionBuffs ?? {}),
     [id]: expiresAt,

@@ -256,6 +256,35 @@ export class LeaderboardStore {
     return { ok: true, weeklyRank, globalRank };
   }
 
+  public getVsPlayer(playerId: string): {
+    id: string;
+    username: string;
+    country: string;
+    vsRating: number;
+    vsWins: number;
+  } | null {
+    this.ensureVsSeason();
+    const cleanId = playerId.trim();
+    if (!cleanId) return null;
+    const targetKey = isValidPlayerId(cleanId)
+      ? normalizePlayerIdKey(cleanId)
+      : cleanId.toUpperCase();
+    const hit = this.data.vs.find((e) => {
+      const entryKey = isValidPlayerId(e.id)
+        ? normalizePlayerIdKey(e.id)
+        : e.id.trim().toUpperCase();
+      return entryKey === targetKey;
+    });
+    if (!hit) return null;
+    return {
+      id: hit.id,
+      username: hit.username,
+      country: hit.country,
+      vsRating: hit.score,
+      vsWins: hit.wins ?? 0,
+    };
+  }
+
   public submitVsRating(input: {
     playerId: string;
     username: string;

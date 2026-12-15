@@ -23,6 +23,9 @@ android/app/src/main/assets/public/
 .env.production
 .env.*.local
 
+# Runtime server data
+server/data/*.json
+
 # Editor / OS
 .DS_Store
 Thumbs.db

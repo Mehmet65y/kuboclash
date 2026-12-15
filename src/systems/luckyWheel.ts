@@ -6,6 +6,7 @@ import { getTurkeyDateKey } from './rewardedAds';
 export interface LuckyWheelState {
   lastFreeSpinDateKey: string | null;
   totalSpins: number;
+  maxSeenDateKey?: string;
 }
 
 export type WheelWedgeRarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -130,11 +131,40 @@ export function createInitialLuckyWheelState(): LuckyWheelState {
   };
 }
 
+export function syncLuckyWheelState(
+  state: LuckyWheelState | undefined,
+  now = new Date()
+): LuckyWheelState {
+  const today = getTurkeyDateKey(now);
+  const lastFree =
+    typeof state?.lastFreeSpinDateKey === 'string' && state.lastFreeSpinDateKey.length > 0
+      ? state.lastFreeSpinDateKey
+      : null;
+  const prevMax = [state?.maxSeenDateKey, lastFree]
+    .filter((d): d is string => typeof d === 'string' && d.length > 0)
+    .sort()
+    .pop();
+  const maxSeenDateKey = prevMax && prevMax > today ? prevMax : today;
+  return {
+    lastFreeSpinDateKey: lastFree,
+    totalSpins: Math.max(0, Math.floor(Number(state?.totalSpins) || 0)),
+    maxSeenDateKey,
+  };
+}
+
 export function canFreeSpinWheel(
   state: LuckyWheelState | undefined,
   now = new Date()
 ): boolean {
   const today = getTurkeyDateKey(now);
+  const maxSeen =
+    [state?.maxSeenDateKey, state?.lastFreeSpinDateKey]
+      .filter((d): d is string => typeof d === 'string' && d.length > 0)
+      .sort()
+      .pop() ?? '';
+  if (maxSeen && today < maxSeen) {
+    return false;
+  }
   return state?.lastFreeSpinDateKey !== today;
 }
 
@@ -180,6 +210,8 @@ export function applyLuckyWheelSpin(
     nextPotions[wedge.potion] = (nextPotions[wedge.potion] ?? 0) + 1;
   }
 
+  const syncedWheel = syncLuckyWheelState(profile.luckyWheel, now);
+
   return {
     wedge,
     wedgeIndex,
@@ -190,8 +222,9 @@ export function applyLuckyWheelSpin(
       potions: nextPotions,
       luckyWheel: {
         lastFreeSpinDateKey:
-          paymentMode === 'free' ? today : (profile.luckyWheel?.lastFreeSpinDateKey ?? null),
-        totalSpins: (profile.luckyWheel?.totalSpins ?? 0) + 1,
+          paymentMode === 'free' ? today : syncedWheel.lastFreeSpinDateKey,
+        totalSpins: syncedWheel.totalSpins + 1,
+        maxSeenDateKey: syncedWheel.maxSeenDateKey,
       },
     },
   };
