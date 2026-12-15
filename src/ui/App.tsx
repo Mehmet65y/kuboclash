@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Settings } from 'lucide-react';
 import {
@@ -164,6 +164,160 @@ const prefetchModals = () => {
 
 type Screen = 'home' | 'vs_lobby' | 'leaderboard' | 'shop' | 'classic' | 'adventure' | 'vs' | 'theme_trial';
 
+export function applyConsumeAbility(
+  prev: PlayerProfile,
+  type: AbilityType
+): { nextProfile: PlayerProfile; consumed: boolean } {
+  const current = prev.abilities[type] ?? 0;
+  if (current <= 0) {
+    return { nextProfile: prev, consumed: false };
+  }
+  return {
+    consumed: true,
+    nextProfile: {
+      ...prev,
+      abilities: {
+        ...prev.abilities,
+        [type]: Math.max(0, current - 1),
+      },
+    },
+  };
+}
+
+export function applyBuyOrEquipTheme(
+  prev: PlayerProfile,
+  themeId: string
+): {
+  nextProfile: PlayerProfile;
+  outcome: 'invalid' | 'equipped' | 'already_equipped' | 'insufficient' | 'purchased';
+  item?: (typeof GAME_THEMES)[number];
+} {
+  const item = GAME_THEMES.find((t) => t.id === themeId);
+  if (!item) return { nextProfile: prev, outcome: 'invalid' };
+  if (prev.unlockedThemes.includes(themeId)) {
+    if (prev.activeTheme === themeId) {
+      return { nextProfile: prev, outcome: 'already_equipped', item };
+    }
+    return {
+      nextProfile: { ...prev, activeTheme: themeId },
+      outcome: 'equipped',
+      item,
+    };
+  }
+  if (item.exclusiveReward || prev.trophies < item.price) {
+    return { nextProfile: prev, outcome: 'insufficient', item };
+  }
+  return {
+    nextProfile: {
+      ...prev,
+      trophies: prev.trophies - item.price,
+      unlockedThemes: [...prev.unlockedThemes, themeId],
+      activeTheme: themeId,
+    },
+    outcome: 'purchased',
+    item,
+  };
+}
+
+export function applyBuyOrEquipSkin(
+  prev: PlayerProfile,
+  skinId: BlockSkinStyle
+): {
+  nextProfile: PlayerProfile;
+  outcome: 'invalid' | 'equipped' | 'already_equipped' | 'insufficient' | 'purchased';
+  item?: (typeof BLOCK_SKINS)[number];
+} {
+  const item = BLOCK_SKINS.find((s) => s.id === skinId);
+  if (!item) return { nextProfile: prev, outcome: 'invalid' };
+  if (prev.unlockedBlockSkins.includes(skinId)) {
+    if (prev.activeBlockSkin === skinId) {
+      return { nextProfile: prev, outcome: 'already_equipped', item };
+    }
+    return {
+      nextProfile: { ...prev, activeBlockSkin: skinId },
+      outcome: 'equipped',
+      item,
+    };
+  }
+  if (prev.trophies < item.price) {
+    return { nextProfile: prev, outcome: 'insufficient', item };
+  }
+  return {
+    nextProfile: {
+      ...prev,
+      trophies: prev.trophies - item.price,
+      unlockedBlockSkins: [...prev.unlockedBlockSkins, skinId],
+      activeBlockSkin: skinId,
+    },
+    outcome: 'purchased',
+    item,
+  };
+}
+
+export function applyBuyAbility(
+  prev: PlayerProfile,
+  ability: AbilityType
+): {
+  nextProfile: PlayerProfile;
+  outcome: 'invalid' | 'insufficient' | 'purchased';
+  item?: (typeof ABILITY_CATALOG)[number];
+} {
+  const item = ABILITY_CATALOG.find((a) => a.id === ability);
+  if (!item) return { nextProfile: prev, outcome: 'invalid' };
+  if (prev.trophies < item.price) {
+    return { nextProfile: prev, outcome: 'insufficient', item };
+  }
+  return {
+    nextProfile: {
+      ...prev,
+      trophies: prev.trophies - item.price,
+      abilities: {
+        ...prev.abilities,
+        [ability]: (prev.abilities[ability] ?? 0) + 1,
+      },
+    },
+    outcome: 'purchased',
+    item,
+  };
+}
+
+export function applyClaimAllKuboPass(prev: PlayerProfile): {
+  nextProfile: PlayerProfile;
+  items: RewardRevealPayload['items'];
+} {
+  let working = prev;
+  const items: RewardRevealPayload['items'] = [];
+  const synced = syncKuboPassState(working.kuboPass);
+  for (const spec of KUBO_PASS_TIERS) {
+    if (synced.xp < spec.xpRequired) break;
+    if (!syncKuboPassState(working.kuboPass).claimedFreeTiers.includes(spec.tier)) {
+      const f = claimKuboPassTier(working, spec.tier, 'free');
+      if (f) {
+        working = f.nextProfile;
+        items.push({
+          kind: f.reward.kind === 'crown' ? 'theme' : f.reward.kind,
+          label: f.reward.label,
+          ability: f.reward.ability,
+          skinId: f.reward.skinId,
+        });
+      }
+    }
+    if (synced.goldUnlocked && !syncKuboPassState(working.kuboPass).claimedGoldTiers.includes(spec.tier)) {
+      const g = claimKuboPassTier(working, spec.tier, 'gold');
+      if (g) {
+        working = g.nextProfile;
+        items.push({
+          kind: g.reward.kind === 'crown' ? 'theme' : g.reward.kind,
+          label: g.reward.label,
+          ability: g.reward.ability,
+          skinId: g.reward.skinId,
+        });
+      }
+    }
+  }
+  return { nextProfile: working, items };
+}
+
 const isStylePreviewRequested = (): boolean => {
   if (typeof window === 'undefined') return false;
   const params = new URLSearchParams(window.location.search);
@@ -190,6 +344,9 @@ const MainGameApp: React.FC = () => {
     return evaluateAchievements(initialLoad.profile).nextProfile;
   });
   const [screen, setScreen] = useState<Screen>('home');
+  const screenRef = useRef<Screen>(screen);
+  screenRef.current = screen;
+  const [vsSessionSeq, setVsSessionSeq] = useState(0);
   const isLegacyVeteran =
     profile.club != null ||
     (profile.kuboPass?.xp ?? 0) >= 120 ||
@@ -251,6 +408,8 @@ const MainGameApp: React.FC = () => {
   const [clubModalOpen, setClubModalOpen] = useState(false);
   const [piggyModalOpen, setPiggyModalOpen] = useState(false);
   const [wheelModalOpen, setWheelModalOpen] = useState(false);
+  const [wheelSpinning, setWheelSpinning] = useState(false);
+  const wheelRevealTimerRef = useRef<number | null>(null);
   const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
   const [activeLiveEvent, setActiveLiveEvent] = useState<LiveEventSpec | null>(null);
   const [rewardReveal, setRewardReveal] = useState<RewardRevealPayload | null>(null);
@@ -367,10 +526,11 @@ const MainGameApp: React.FC = () => {
         setActiveRoom(null);
         setRoomModalOpen(false);
         const tier = getVsTierById(ev.tierId);
-        setVsMatchConfig({
+        const wasInVs = screenRef.current === 'vs';
+        setVsMatchConfig((prev) => ({
           tier,
-          mmrFilter: getMmrOptionById('same_league'),
-          roomCode: ev.roomCode,
+          mmrFilter: wasInVs && prev.tier.id === tier.id ? prev.mmrFilter : getMmrOptionById('same_league'),
+          roomCode: ev.roomCode ?? (wasInVs ? prev.roomCode : undefined),
           roomMode: ev.roomMode ?? (ev.roomCode ? 'public_room' : 'ranked'),
           liveMatch: {
             matchId: ev.matchId,
@@ -380,8 +540,35 @@ const MainGameApp: React.FC = () => {
             opponentCountry: ev.opponent.country,
             opponentCrown: ev.opponent.equippedCrown,
           },
-        });
-        setScreen('vs');
+        }));
+        if (!wasInVs) {
+          setVsSessionSeq((s) => s + 1);
+          setScreen('vs');
+        }
+      } else if (ev.type === 'vs:match_resumed') {
+        if (screenRef.current !== 'vs' && !ev.finished && ev.opponent && typeof ev.seed === 'number') {
+          const tier = ev.tierId ? getVsTierById(ev.tierId) : getVsTierById('standard_1500');
+          setIncomingInvite(null);
+          setProfileModalOpen(false);
+          setActiveRoom(null);
+          setRoomModalOpen(false);
+          setVsMatchConfig({
+            tier,
+            mmrFilter: getMmrOptionById('same_league'),
+            roomCode: ev.roomCode,
+            roomMode: ev.roomMode ?? (ev.roomCode ? 'public_room' : 'ranked'),
+            liveMatch: {
+              matchId: ev.matchId,
+              seed: ev.seed,
+              opponentName: ev.opponent.username,
+              opponentRating: ev.opponent.vsRating,
+              opponentCountry: ev.opponent.country,
+              opponentCrown: ev.opponent.equippedCrown,
+            },
+          });
+          setVsSessionSeq((s) => s + 1);
+          setScreen('vs');
+        }
       } else if (ev.type === 'vs:room_invite') {
         sound.playClick();
         setIncomingInvite(ev);
@@ -479,11 +666,33 @@ const MainGameApp: React.FC = () => {
     sound.enabled = profile.soundEnabled;
     sound.setMusicEnabled(profile.musicEnabled ?? true);
     saveProfile(profile);
-    multiplayer.connect(profile);
-    if (profile.friends.length > 0 && multiplayer.connected) {
-      multiplayer.syncFriends(profile.friends.map((f) => f.id));
-    }
   }, [profile]);
+
+  useEffect(() => {
+    multiplayer.connect(profileRef.current);
+    return () => {
+      multiplayer.disconnect();
+    };
+  }, [profile.id]);
+
+  useEffect(() => {
+    multiplayer.syncProfile(profileRef.current);
+  }, [
+    profile.id,
+    profile.username,
+    profile.country,
+    profile.vsRating,
+    profile.vsWins,
+    profile.vsLossStreak,
+    profile.equippedCrown,
+  ]);
+
+  const friendIdsKey = profile.friends.map((f) => f.id).join(',');
+  useEffect(() => {
+    if (profileRef.current.friends.length > 0 && multiplayer.connected) {
+      multiplayer.syncFriends(profileRef.current.friends.map((f) => f.id));
+    }
+  }, [friendIdsKey]);
 
   useEffect(() => {
     sound.setMusicMode(screen === 'vs' ? 'versus' : 'calm');
@@ -533,6 +742,10 @@ const MainGameApp: React.FC = () => {
   const hardwareBackRef = useRef<() => void>(() => {});
   hardwareBackRef.current = () => {
     if (settingsModalOpen) {
+      const localBackEvent = new CustomEvent('kuboclash:close-local-modal', { cancelable: true });
+      if (!window.dispatchEvent(localBackEvent)) {
+        return;
+      }
       setSettingsModalOpen(false);
       return;
     }
@@ -553,6 +766,7 @@ const MainGameApp: React.FC = () => {
       return;
     }
     if (wheelModalOpen) {
+      if (wheelSpinning) return;
       setWheelModalOpen(false);
       return;
     }
@@ -721,17 +935,23 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleClaimClubChest = () => {
-    const res = claimClubChestReward(profile);
-    if (!res) return;
-    setProfile(res.nextProfile);
+    const snapshot = profileRef.current;
+    const preview = claimClubChestReward(snapshot);
+    if (!preview) return;
+    profileRef.current = preview.nextProfile;
+    updateProfile((prev) => claimClubChestReward(prev)?.nextProfile ?? prev);
     sound.playNewRecord();
     void haptics.heavy();
     setRewardReveal({
       title: 'Kulüp Sandığı Açıldı!',
-      subtitle: `${profile.club?.name ?? 'Kulübün'} haftalık 140 satır hedefini tamamladı!`,
+      subtitle: `${preview.nextProfile.club?.name ?? snapshot.club?.name ?? 'Kulübün'} haftalık 140 satır hedefini tamamladı!`,
       items: [
-        { kind: 'trophies', label: `+${res.trophies} Kupa` },
-        { kind: 'ability', label: res.abilityLabel, ability: profile.club?.rewardAbility ?? 'bomb' },
+        { kind: 'trophies', label: `+${preview.trophies} Kupa` },
+        {
+          kind: 'ability',
+          label: preview.abilityLabel,
+          ability: preview.nextProfile.club?.rewardAbility ?? snapshot.club?.rewardAbility ?? 'bomb',
+        },
       ],
     });
   };
@@ -750,12 +970,15 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleUnlockKuboPassGold = () => {
-    const unlocked = unlockKuboPassGold(profile);
+    const snapshot = profileRef.current;
+    if (syncKuboPassState(snapshot.kuboPass).goldUnlocked) return;
+    const unlocked = unlockKuboPassGold(snapshot);
     if (!unlocked) {
       showToast(`Altın Pass için ${KUBO_PASS_GOLD_COST} Kupa gerekiyor.`);
       return;
     }
-    setProfile(unlocked);
+    profileRef.current = unlocked;
+    updateProfile((prev) => unlockKuboPassGold(prev) ?? prev);
     sound.playNewRecord();
     void haptics.heavy();
     setRewardReveal({
@@ -766,9 +989,10 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleClaimKuboPassTier = (tier: number, track: 'free' | 'gold') => {
-    const res = claimKuboPassTier(profile, tier, track);
-    if (!res) return;
-    setProfile(res.nextProfile);
+    const preview = claimKuboPassTier(profileRef.current, tier, track);
+    if (!preview) return;
+    profileRef.current = preview.nextProfile;
+    updateProfile((prev) => claimKuboPassTier(prev, tier, track)?.nextProfile ?? prev);
     sound.playUnlock();
     void haptics.medium();
     setRewardReveal({
@@ -776,54 +1000,26 @@ const MainGameApp: React.FC = () => {
       subtitle: `${track === 'gold' ? 'Altın Yol' : 'Ücretsiz Yol'} ödülün hesabına eklendi!`,
       items: [
         {
-          kind: res.reward.kind === 'crown' ? 'theme' : res.reward.kind,
-          label: res.reward.label,
-          ability: res.reward.ability,
-          skinId: res.reward.skinId,
+          kind: preview.reward.kind === 'crown' ? 'theme' : preview.reward.kind,
+          label: preview.reward.label,
+          ability: preview.reward.ability,
+          skinId: preview.reward.skinId,
         },
       ],
     });
   };
 
   const handleClaimAllKuboPass = () => {
-    let working = profile;
-    const items: RewardRevealPayload['items'] = [];
-    const synced = syncKuboPassState(working.kuboPass);
-    for (const spec of KUBO_PASS_TIERS) {
-      if (synced.xp < spec.xpRequired) break;
-      if (!syncKuboPassState(working.kuboPass).claimedFreeTiers.includes(spec.tier)) {
-        const f = claimKuboPassTier(working, spec.tier, 'free');
-        if (f) {
-          working = f.nextProfile;
-          items.push({
-            kind: f.reward.kind === 'crown' ? 'theme' : f.reward.kind,
-            label: f.reward.label,
-            ability: f.reward.ability,
-            skinId: f.reward.skinId,
-          });
-        }
-      }
-      if (synced.goldUnlocked && !syncKuboPassState(working.kuboPass).claimedGoldTiers.includes(spec.tier)) {
-        const g = claimKuboPassTier(working, spec.tier, 'gold');
-        if (g) {
-          working = g.nextProfile;
-          items.push({
-            kind: g.reward.kind === 'crown' ? 'theme' : g.reward.kind,
-            label: g.reward.label,
-            ability: g.reward.ability,
-            skinId: g.reward.skinId,
-          });
-        }
-      }
-    }
-    if (items.length === 0) return;
-    setProfile(working);
+    const preview = applyClaimAllKuboPass(profileRef.current);
+    if (preview.items.length === 0) return;
+    profileRef.current = preview.nextProfile;
+    updateProfile((prev) => applyClaimAllKuboPass(prev).nextProfile);
     sound.playNewRecord();
     void haptics.heavy();
     setRewardReveal({
-      title: `${items.length} Kubo Pass Ödülü!`,
+      title: `${preview.items.length} Kubo Pass Ödülü!`,
       subtitle: 'Tüm hazır sezon ödüllerin tek seferde toplandı.',
-      items,
+      items: preview.items,
     });
   };
 
@@ -878,14 +1074,10 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleConsumeAbility = (type: AbilityType): boolean => {
-    if (profile.abilities[type] <= 0) return false;
-    updateProfile((prev) => ({
-      ...prev,
-      abilities: {
-        ...prev.abilities,
-        [type]: Math.max(0, prev.abilities[type] - 1),
-      },
-    }));
+    const preview = applyConsumeAbility(profileRef.current, type);
+    if (!preview.consumed) return false;
+    profileRef.current = preview.nextProfile;
+    updateProfile((prev) => applyConsumeAbility(prev, type).nextProfile);
     return true;
   };
 
@@ -1009,83 +1201,102 @@ const MainGameApp: React.FC = () => {
     }
   };
 
+  const clearWheelRevealTimer = useCallback(() => {
+    if (wheelRevealTimerRef.current !== null) {
+      window.clearTimeout(wheelRevealTimerRef.current);
+      wheelRevealTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!wheelModalOpen) {
+      clearWheelRevealTimer();
+      setWheelSpinning(false);
+    }
+  }, [wheelModalOpen, clearWheelRevealTimer]);
+
+  useEffect(() => {
+    return () => {
+      clearWheelRevealTimer();
+    };
+  }, [clearWheelRevealTimer]);
+
   const handleBuyOrEquipTheme = (themeId: string) => {
-    const item = GAME_THEMES.find((t) => t.id === themeId);
-    if (!item) return;
-    if (profile.unlockedThemes.includes(themeId)) {
+    const preview = applyBuyOrEquipTheme(profileRef.current, themeId);
+    if (!preview.item) return;
+    if (preview.outcome === 'equipped' || preview.outcome === 'already_equipped') {
+      if (preview.outcome === 'equipped') {
+        profileRef.current = preview.nextProfile;
+        updateProfile((prev) => applyBuyOrEquipTheme(prev, themeId).nextProfile);
+      }
       sound.playClick();
-      updateProfile((prev) => ({ ...prev, activeTheme: themeId }));
-      showToast(`${item.name} teması aktif!`);
+      showToast(`${preview.item.name} teması aktif!`);
       return;
     }
-    if (item.exclusiveReward || profile.trophies < item.price) return;
+    if (preview.outcome !== 'purchased') return;
+    profileRef.current = preview.nextProfile;
     sound.playUnlock();
-    updateProfile(
-      (prev) => ({
-        ...prev,
-        trophies: prev.trophies - item.price,
-        unlockedThemes: [...prev.unlockedThemes, themeId],
-        activeTheme: themeId,
-      }),
-      true
-    );
-    showToast(`${item.name} paketi açıldı!`);
+    updateProfile((prev) => applyBuyOrEquipTheme(prev, themeId).nextProfile, true);
+    showToast(`${preview.item.name} paketi açıldı!`);
   };
 
   const handleBuyOrEquipSkin = (skinId: BlockSkinStyle) => {
-    const item = BLOCK_SKINS.find((s) => s.id === skinId);
-    if (!item) return;
-    if (profile.unlockedBlockSkins.includes(skinId)) {
+    const preview = applyBuyOrEquipSkin(profileRef.current, skinId);
+    if (!preview.item) return;
+    if (preview.outcome === 'equipped' || preview.outcome === 'already_equipped') {
+      if (preview.outcome === 'equipped') {
+        profileRef.current = preview.nextProfile;
+        updateProfile((prev) => applyBuyOrEquipSkin(prev, skinId).nextProfile);
+      }
       sound.playClick();
-      updateProfile((prev) => ({ ...prev, activeBlockSkin: skinId }));
-      showToast(`${item.name} blokları kuşanıldı!`);
+      showToast(`${preview.item.name} blokları kuşanıldı!`);
       return;
     }
-    if (profile.trophies < item.price) return;
+    if (preview.outcome !== 'purchased') return;
+    profileRef.current = preview.nextProfile;
     sound.playUnlock();
-    updateProfile((prev) => ({
-      ...prev,
-      trophies: prev.trophies - item.price,
-      unlockedBlockSkins: [...prev.unlockedBlockSkins, skinId],
-      activeBlockSkin: skinId,
-    }));
-    showToast(`${item.name} blokları açıldı!`);
+    updateProfile((prev) => applyBuyOrEquipSkin(prev, skinId).nextProfile);
+    showToast(`${preview.item.name} blokları açıldı!`);
   };
 
   const handleBuyAbility = (ability: AbilityType) => {
-    const item = ABILITY_CATALOG.find((a) => a.id === ability);
-    if (!item || profile.trophies < item.price) return;
+    const preview = applyBuyAbility(profileRef.current, ability);
+    if (preview.outcome !== 'purchased' || !preview.item) return;
+    profileRef.current = preview.nextProfile;
     sound.playUnlock();
-    updateProfile((prev) => ({
-      ...prev,
-      trophies: prev.trophies - item.price,
-      abilities: {
-        ...prev.abilities,
-        [ability]: prev.abilities[ability] + 1,
-      },
-    }));
-    showToast(`+1 ${item.name} eklendi!`);
+    updateProfile((prev) => applyBuyAbility(prev, ability).nextProfile);
+    showToast(`+1 ${preview.item.name} eklendi!`);
   };
 
   const handleSpinLuckyWheel = async (
     mode: 'free' | 'ad' | 'trophies'
   ): Promise<{ wedge: WheelWedge; wedgeIndex: number } | null> => {
+    if (wheelSpinning) return null;
+    setWheelSpinning(true);
     if (mode === 'ad') {
       const outcome = await claimRewardedAd('daily_trophies');
       setRemainingAds(outcome.remainingToday);
       if (!outcome.granted) {
         showToast(outcome.message);
+        setWheelSpinning(false);
         return null;
       }
     }
-    const spun = applyLuckyWheelSpin(profileRef.current, mode);
+    const now = new Date();
+    const roll = Math.random();
+    const spun = applyLuckyWheelSpin(profileRef.current, mode, now, roll);
     if (!spun) {
       showToast('Çevirme hakkı veya kupa yetersiz.');
+      setWheelSpinning(false);
       return null;
     }
     // Persist wheel spin reward immediately so closing during animation never loses it
-    setProfile(spun.nextProfile);
-    window.setTimeout(() => {
+    profileRef.current = spun.nextProfile;
+    updateProfile((prev) => applyLuckyWheelSpin(prev, mode, now, roll)?.nextProfile ?? prev);
+    clearWheelRevealTimer();
+    wheelRevealTimerRef.current = window.setTimeout(() => {
+      wheelRevealTimerRef.current = null;
+      setWheelSpinning(false);
       setWheelModalOpen(false);
       sound.playNewRecord();
       void haptics.heavy();
@@ -1597,6 +1808,7 @@ const MainGameApp: React.FC = () => {
                     onCancelActiveRoom={handleCancelActiveRoom}
                     onStartMatch={(cfg) => {
                       sound.playClick();
+                      setVsSessionSeq((s) => s + 1);
                       setVsMatchConfig(cfg);
                       setScreen('vs');
                     }}
@@ -1680,7 +1892,7 @@ const MainGameApp: React.FC = () => {
             <div key={`${screen}-arena`} className="arena-stage">
               <Suspense fallback={<ModalLoadingFallback />}>
                 <PlayArena
-                key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${activeLiveEvent?.id ?? 'std'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsMatchConfig.liveMatch?.matchId ?? 'pending'}`}
+                key={`${screen}-${adventureLevelId}-${trialThemeId ?? 'live'}-${activeLiveEvent?.id ?? 'std'}-${vsMatchConfig.tier.id}-${vsMatchConfig.roomCode ?? 'q'}-${vsSessionSeq}`}
                 mode={screen === 'theme_trial' ? 'classic' : screen}
                 levelId={adventureLevelId}
                 vsConfig={screen === 'vs' ? vsMatchConfig : undefined}
@@ -1702,6 +1914,9 @@ const MainGameApp: React.FC = () => {
                     setShopTab('themes');
                     setScreen('shop');
                   } else {
+                    if (screen === 'vs') {
+                      setVsMatchConfig((prev) => ({ ...prev, liveMatch: undefined }));
+                    }
                     setScreen(screen === 'vs' ? 'vs_lobby' : 'home');
                   }
                 }}
@@ -1862,7 +2077,9 @@ const MainGameApp: React.FC = () => {
           <LuckyWheelModal
             profile={profile}
             remainingAds={remainingAds}
-            onClose={() => setWheelModalOpen(false)}
+            onClose={() => {
+              if (!wheelSpinning) setWheelModalOpen(false);
+            }}
             onSpin={handleSpinLuckyWheel}
             onOpenInventory={() => {
               sound.playClick();

@@ -163,7 +163,7 @@ export function syncDailyTournamentState(
   }
 
   let pendingReward = current.pendingReward ?? null;
-  if (current.bestDayScore > 0) {
+  if (!pendingReward && current.bestDayScore > 0) {
     const { playerRank } = buildDailyTournamentTable(
       profile,
       current.dayKey,

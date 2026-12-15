@@ -82,6 +82,29 @@ export type MultiplayerEvent =
       linesCleared?: number;
       rescued?: boolean;
     }
+  | {
+      type: 'vs:match_resumed';
+      matchId: string;
+      seed?: number;
+      tierId?: VsArenaTier['id'];
+      roomCode?: string;
+      roomMode?: VsRoomMode;
+      remainingSeconds?: number;
+      yourScore?: number;
+      opponentScore?: number;
+      opponentEliminated?: boolean;
+      opponentBoard?: string;
+      opponent?: LiveOpponentInfo;
+      finished?: boolean;
+    }
+  | {
+      type: 'vs:opponent_status';
+      matchId: string;
+      status: string;
+      connected: boolean;
+      graceSeconds?: number;
+      message?: string;
+    }
   | { type: 'vs:opponent_emote'; matchId: string; emoteId: VsEmoteId }
   | { type: 'vs:rematch_offered'; matchId: string; fromName: string }
   | { type: 'vs:rematch_declined'; matchId: string; message: string }
@@ -109,7 +132,7 @@ function getWsUrl(): string {
   return `${proto}//${window.location.host}/ws`;
 }
 
-class MultiplayerClient {
+export class MultiplayerClient {
   private static readonly MAX_RECONNECT_ATTEMPTS = 10;
   private static readonly BASE_RECONNECT_MS = 1000;
   private static readonly MAX_RECONNECT_MS = 15_000;
@@ -120,6 +143,8 @@ class MultiplayerClient {
   private reconnectAttempts = 0;
   private manualDisconnect = false;
   private lastProfile: PlayerProfile | null = null;
+  private lastHelloSignature: string | null = null;
+  private onlineCleanup: (() => void) | null = null;
   private sessionTokens = new Map<string, { token: string; expiresAt: number }>();
 
   public connected = false;
@@ -140,16 +165,66 @@ class MultiplayerClient {
     }
   }
 
+  private getHelloSignature(profile: PlayerProfile): string {
+    return [
+      profile.id,
+      profile.username,
+      profile.country,
+      profile.vsRating,
+      profile.vsWins,
+      profile.vsLossStreak ?? 0,
+      profile.equippedCrown ?? '',
+    ].join('|');
+  }
+
+  private ensureOnlineListener() {
+    if (typeof window === 'undefined' || this.onlineCleanup) return;
+    const onOnline = () => {
+      if (this.manualDisconnect || !this.lastProfile) return;
+      this.reconnectAttempts = 0;
+      if (this.reconnectTimer !== null) {
+        window.clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      if (!this.ws || (this.ws.readyState !== WebSocket.OPEN && this.ws.readyState !== WebSocket.CONNECTING)) {
+        this.connectInternal(this.lastProfile);
+      }
+    };
+    window.addEventListener('online', onOnline);
+    this.onlineCleanup = () => {
+      window.removeEventListener('online', onOnline);
+      this.onlineCleanup = null;
+    };
+  }
+
+  public cleanupOnlineListener() {
+    if (this.onlineCleanup) {
+      this.onlineCleanup();
+    }
+  }
+
   public connect(profile: PlayerProfile) {
     this.lastProfile = profile;
     this.manualDisconnect = false;
     this.reconnectAttempts = 0;
+    this.ensureOnlineListener();
     this.connectInternal(profile);
+  }
+
+  public syncProfile(profile: PlayerProfile) {
+    this.lastProfile = profile;
+    if (this.manualDisconnect) return;
+    const nextSig = this.getHelloSignature(profile);
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && nextSig !== this.lastHelloSignature) {
+      this.sendHello(profile);
+    }
   }
 
   public disconnect() {
     this.manualDisconnect = true;
     this.reconnectAttempts = 0;
+    this.lastHelloSignature = null;
+    this.cleanupOnlineListener();
     if (typeof window !== 'undefined' && this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -311,6 +386,54 @@ class MultiplayerClient {
       });
       return;
     }
+    if (type === 'vs:match_resumed') {
+      const rawRemSec =
+        typeof data.remainingSeconds === 'number'
+          ? data.remainingSeconds
+          : typeof data.remainingMs === 'number'
+            ? Math.ceil(data.remainingMs / 1000)
+            : undefined;
+      this.emit({
+        type: 'vs:match_resumed',
+        matchId: String(data.matchId || ''),
+        seed: typeof data.seed === 'number' ? data.seed : undefined,
+        tierId: typeof data.tierId === 'string' ? (data.tierId as VsArenaTier['id']) : undefined,
+        roomCode: data.roomCode ? String(data.roomCode) : undefined,
+        roomMode:
+          data.roomMode === 'ranked' || data.roomMode === 'public_room' || data.roomMode === 'private_room'
+            ? data.roomMode
+            : undefined,
+        remainingSeconds: rawRemSec,
+        yourScore:
+          typeof data.yourScore === 'number'
+            ? data.yourScore
+            : typeof data.score === 'number'
+              ? data.score
+              : undefined,
+        opponentScore: typeof data.opponentScore === 'number' ? data.opponentScore : undefined,
+        opponentEliminated: typeof data.opponentEliminated === 'boolean' ? data.opponentEliminated : undefined,
+        opponentBoard: typeof data.opponentBoard === 'string' ? data.opponentBoard : undefined,
+        opponent: data.opponent ? (data.opponent as LiveOpponentInfo) : undefined,
+        finished: typeof data.finished === 'boolean' ? data.finished : undefined,
+      });
+      return;
+    }
+    if (type === 'vs:opponent_status') {
+      const rawStatus = String(data.status || (data.connected === false ? 'disconnected' : 'online'));
+      const isConnected =
+        typeof data.connected === 'boolean'
+          ? data.connected
+          : rawStatus !== 'disconnected' && rawStatus !== 'offline';
+      this.emit({
+        type: 'vs:opponent_status',
+        matchId: String(data.matchId || ''),
+        status: rawStatus,
+        connected: isConnected,
+        graceSeconds: typeof data.graceSeconds === 'number' ? data.graceSeconds : undefined,
+        message: typeof data.message === 'string' ? data.message : undefined,
+      });
+      return;
+    }
     if (type === 'vs:opponent_emote' && isValidVsEmoteId(data.emoteId)) {
       this.emit({
         type: 'vs:opponent_emote',
@@ -391,6 +514,7 @@ class MultiplayerClient {
   }
 
   private sendHello(profile: PlayerProfile) {
+    this.lastHelloSignature = this.getHelloSignature(profile);
     this.send({
       type: 'hello',
       playerId: profile.id,

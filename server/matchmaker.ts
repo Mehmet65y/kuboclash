@@ -74,6 +74,11 @@ interface MatchParticipant {
   eliminated: boolean;
   mmrFilter: MmrFilterMode;
   lastEmoteAt?: number;
+  disconnected?: boolean;
+}
+
+export interface MatchmakerOptions {
+  disconnectGraceMs?: number;
 }
 
 interface RecentMatchRecord {
@@ -103,19 +108,34 @@ export class Matchmaker {
   private rooms = new Map<string, RoomRecord>();
   private matches = new Map<string, ActiveMatch>();
   private recentMatches = new Map<string, RecentMatchRecord>();
+  private disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private directory = new Map<string, DirectoryPlayer>();
   private directoryFile: string;
   private playersCloudKey = 'kuboclash:players:v1';
   private cloudConfig?: Partial<CloudKvConfig>;
+  private readonly disconnectGraceMs: number;
 
   constructor(
     private leaderboard: LeaderboardStore,
     directoryFile?: string,
-    cloudConfig?: Partial<CloudKvConfig>
+    cloudConfig?: Partial<CloudKvConfig>,
+    options?: MatchmakerOptions
   ) {
     this.directoryFile = directoryFile ?? path.resolve(process.cwd(), 'server', 'data', 'players.json');
     this.cloudConfig = cloudConfig;
+    const rawGrace = options?.disconnectGraceMs;
+    this.disconnectGraceMs =
+      typeof rawGrace === 'number' && Number.isFinite(rawGrace) && rawGrace >= 0
+        ? Math.floor(rawGrace)
+        : 12_000;
     this.loadDirectory();
+  }
+
+  public destroy(): void {
+    for (const timer of this.disconnectTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.disconnectTimers.clear();
   }
 
   public async syncFromCloud(): Promise<boolean> {
@@ -232,7 +252,13 @@ export class Matchmaker {
     this.leaveRoomAndQueue(session);
 
     if (session.matchId) {
-      this.forfeitMatch(session, 'Rakip bağlantısı koptu');
+      const match = this.matches.get(session.matchId);
+      if (match && !match.ended) {
+        const player = match.players.find((p) => p.sessionId === sessionId);
+        if (player) {
+          this.beginDisconnectGrace(match, player, sessionId);
+        }
+      }
     }
 
     for (const [mId, recent] of this.recentMatches.entries()) {
@@ -316,9 +342,16 @@ export class Matchmaker {
           vsRating: session.vsRating,
           vsWins: session.vsWins,
         });
+
+        const resumedContext = this.tryResumeMatchOnHello(session);
+
         this.send(session, { type: 'welcome', sessionId: session.sessionId, presence: this.getPresenceSnapshot() });
         this.broadcastProfileUpdate(session);
         this.broadcastPresence();
+
+        if (resumedContext) {
+          this.sendMatchResumed(session, resumedContext.match, resumedContext.player, resumedContext.opp);
+        }
         break;
       }
 
@@ -944,10 +977,166 @@ export class Matchmaker {
     });
   }
 
+  private getDisconnectTimerKey(matchId: string, playerId: string): string {
+    return `${matchId}:${normalizePlayerIdKey(playerId)}`;
+  }
+
+  private clearDisconnectTimer(matchId: string, playerId: string): void {
+    const key = this.getDisconnectTimerKey(matchId, playerId);
+    const existing = this.disconnectTimers.get(key);
+    if (existing) {
+      clearTimeout(existing);
+      this.disconnectTimers.delete(key);
+    }
+  }
+
+  private clearMatchDisconnectTimers(matchId: string): void {
+    const prefix = `${matchId}:`;
+    for (const [key, timer] of this.disconnectTimers.entries()) {
+      if (key.startsWith(prefix)) {
+        clearTimeout(timer);
+        this.disconnectTimers.delete(key);
+      }
+    }
+  }
+
+  private findActiveMatchByPlayerId(
+    playerId: string
+  ): { match: ActiveMatch; player: MatchParticipant; opp: MatchParticipant } | null {
+    const targetKey = normalizePlayerIdKey(playerId);
+    if (!targetKey) return null;
+    for (const match of this.matches.values()) {
+      if (match.ended) continue;
+      const player = match.players.find((p) => normalizePlayerIdKey(p.playerId) === targetKey);
+      if (!player) continue;
+      const opp = match.players.find((p) => p !== player);
+      if (!opp) continue;
+      return { match, player, opp };
+    }
+    return null;
+  }
+
+  private beginDisconnectGrace(
+    match: ActiveMatch,
+    player: MatchParticipant,
+    disconnectedSessionId: string
+  ): void {
+    player.disconnected = true;
+
+    const opp = match.players.find((p) => p !== player);
+    if (opp && !opp.disconnected) {
+      const oppSession = this.sessions.get(opp.sessionId);
+      if (oppSession) {
+        this.send(oppSession, {
+          type: 'vs:opponent_status',
+          matchId: match.matchId,
+          connected: false,
+          graceMs: this.disconnectGraceMs,
+        });
+      }
+    }
+
+    this.clearDisconnectTimer(match.matchId, player.playerId);
+    const timerKey = this.getDisconnectTimerKey(match.matchId, player.playerId);
+    const timer = setTimeout(() => {
+      this.disconnectTimers.delete(timerKey);
+      const activeMatch = this.matches.get(match.matchId);
+      if (!activeMatch || activeMatch.ended) return;
+
+      const targetKey = normalizePlayerIdKey(player.playerId);
+      const currentPlayer = activeMatch.players.find(
+        (p) => normalizePlayerIdKey(p.playerId) === targetKey
+      );
+      if (!currentPlayer || !currentPlayer.disconnected) return;
+      if (currentPlayer.sessionId !== disconnectedSessionId) return;
+
+      const winner = activeMatch.players.find((p) => p !== currentPlayer);
+      this.finalizeMatch(
+        activeMatch,
+        winner ? winner.sessionId : null,
+        'Rakip bağlantısı koptu'
+      );
+    }, this.disconnectGraceMs);
+    timer.unref?.();
+    this.disconnectTimers.set(timerKey, timer);
+  }
+
+  private tryResumeMatchOnHello(
+    session: ClientSession
+  ): { match: ActiveMatch; player: MatchParticipant; opp: MatchParticipant } | null {
+    const active = this.findActiveMatchByPlayerId(session.playerId);
+    if (!active) return null;
+
+    const { match, player, opp } = active;
+    const isRebind = Boolean(player.disconnected) || player.sessionId !== session.sessionId;
+    if (!isRebind) return null;
+
+    this.clearDisconnectTimer(match.matchId, player.playerId);
+    if (player.sessionId !== session.sessionId) {
+      const staleSession = this.sessions.get(player.sessionId);
+      if (staleSession) {
+        staleSession.matchId = null;
+      }
+    }
+
+    player.sessionId = session.sessionId;
+    player.disconnected = false;
+    session.matchId = match.matchId;
+    session.queueTierId = null;
+    session.roomCode = null;
+    return { match, player, opp };
+  }
+
+  private sendMatchResumed(
+    session: ClientSession,
+    match: ActiveMatch,
+    player: MatchParticipant,
+    opp: MatchParticipant
+  ): void {
+    const elapsedSec = Math.max(0, Math.floor((Date.now() - match.startedAt) / 1000));
+    const remainingSec = Math.max(0, match.tier.durationSeconds - elapsedSec);
+
+    this.send(session, {
+      type: 'vs:match_resumed',
+      matchId: match.matchId,
+      seed: match.seed,
+      tierId: match.tier.id,
+      mode: match.roomMode,
+      roomMode: match.roomMode,
+      ...(match.roomCode ? { roomCode: match.roomCode } : {}),
+      myScore: player.score,
+      opponentScore: opp.score,
+      remainingSec,
+      opponent: {
+        playerId: opp.playerId,
+        username: opp.username,
+        country: opp.country,
+        vsRating: opp.vsRating,
+        connected: !opp.disconnected,
+      },
+    });
+
+    if (!opp.disconnected) {
+      const oppSession = this.sessions.get(opp.sessionId);
+      if (oppSession) {
+        this.send(oppSession, {
+          type: 'vs:opponent_status',
+          matchId: match.matchId,
+          connected: true,
+        });
+      }
+    }
+  }
+
   private forfeitMatch(leaver: ClientSession, reason: string) {
     if (!leaver.matchId) return;
     const match = this.matches.get(leaver.matchId);
     if (!match || match.ended) {
+      leaver.matchId = null;
+      return;
+    }
+    const me = match.players.find((p) => p.sessionId === leaver.sessionId);
+    if (!me) {
       leaver.matchId = null;
       return;
     }
@@ -966,6 +1155,7 @@ export class Matchmaker {
   private finalizeMatch(match: ActiveMatch, winnerSessionId: string | null, reason: string) {
     if (match.ended) return;
     match.ended = true;
+    this.clearMatchDisconnectTimers(match.matchId);
 
     const elapsedSec = Math.floor((Date.now() - match.startedAt) / 1000);
     const remainingSeconds = Math.max(0, match.tier.durationSeconds - elapsedSec);

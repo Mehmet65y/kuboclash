@@ -36,7 +36,7 @@ import {
   calculateAdventureStars,
   getAdventureLevel,
 } from '../systems/levels';
-import { multiplayer } from '../systems/multiplayer';
+import { MatchFoundPayload, multiplayer } from '../systems/multiplayer';
 import { ShareCardPreview } from '../systems/shareScoreCard';
 import { PlayArenaEndModal, PlayArenaEndState } from './arena/PlayArenaEndModal';
 import { LiveEventSpec } from '../systems/liveEvents';
@@ -131,6 +131,30 @@ interface DragState {
  */
 function getTouchLiftOffsetPx(cellSize: number): number {
   return Math.round(Math.max(SPACING_TOKENS.touchLiftOffsetPx, cellSize * 1.7));
+}
+
+export function clampDragOverlayCoords(params: {
+  pointerX: number;
+  pointerY: number;
+  pieceWidth: number;
+  pieceHeight: number;
+  cellSize: number;
+  isTouch: boolean;
+  viewportWidth: number;
+  viewportHeight: number;
+}): { x: number; y: number } {
+  const scale = VFX_BUDGET_TOKENS.dragScaleMultiplier;
+  const halfW = (params.pieceWidth * params.cellSize * scale) / 2;
+  const halfH = (params.pieceHeight * params.cellSize * scale) / 2;
+  const minX = Math.min(halfW + 6, params.viewportWidth / 2);
+  const maxX = Math.max(minX, params.viewportWidth - halfW - 6);
+  const clampedX = Math.max(minX, Math.min(maxX, params.pointerX));
+
+  const rawY = params.pointerY - (params.isTouch ? getTouchLiftOffsetPx(params.cellSize) : 0);
+  const minY = Math.min(halfH + 6, params.viewportHeight / 2);
+  const maxY = Math.max(minY, params.viewportHeight - halfH - 6);
+  const clampedY = Math.max(minY, Math.min(maxY, rawY));
+  return { x: clampedX, y: clampedY };
 }
 
 export const PlayArena: React.FC<PlayArenaProps> = ({
@@ -232,7 +256,15 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [vsLeaveConfirmOpen, setVsLeaveConfirmOpen] = useState(false);
   const [vsRescuesLeft, setVsRescuesLeft] = useState(1);
   const [vsEliminated, setVsEliminated] = useState(false);
+  const vsEliminatedRef = useRef(false);
+  vsEliminatedRef.current = vsEliminated;
   const [vsRescueBanner, setVsRescueBanner] = useState<string | null>(null);
+  const [vsConnectionLost, setVsConnectionLost] = useState(false);
+  const [vsOppStatusNotice, setVsOppStatusNotice] = useState<string | null>(null);
+  const [vsResumedNotice, setVsResumedNotice] = useState<string | null>(null);
+  const vsResumedNoticeTimerRef = useRef<number | null>(null);
+  const vsOfflineFinishFallbackRef = useRef<number | null>(null);
+  const vsResumedFinishFallbackRef = useRef<number | null>(null);
   const liveMatchIdRef = useRef<string | null>(vsConfig?.liveMatch?.matchId ?? null);
   const [emotesMuted, setEmotesMuted] = useState<boolean>(false);
   const emotesMutedRef = useRef(false);
@@ -271,6 +303,8 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
   const scoreRef = useRef(score);
   scoreRef.current = score;
+  const gridRef = useRef<Grid>(grid);
+  gridRef.current = grid;
   const linesTotalRef = useRef(0);
   const maxStreakRef = useRef(0);
   const sessionReportedRef = useRef(false);
@@ -394,9 +428,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   }, []);
 
   const initSession = useCallback(
-    (options: boolean | { rematchSameOpponent?: VsOpponentProfile } = false) => {
+    (
+      options:
+        | boolean
+        | { rematchSameOpponent?: VsOpponentProfile; rematchLiveMatch?: MatchFoundPayload } = false
+    ) => {
       const forceFreshQueue = options === true;
       const rematchOpp = typeof options === 'object' ? options.rematchSameOpponent : undefined;
+      const rematchLive = typeof options === 'object' ? options.rematchLiveMatch : undefined;
       vsFinishedRef.current = false;
       vsEndTimeMsRef.current = null;
       vsTimeoutSentRef.current = false;
@@ -410,6 +449,18 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         window.clearTimeout(oppEmoteReplyTimerRef.current);
         oppEmoteReplyTimerRef.current = null;
       }
+      if (vsResumedNoticeTimerRef.current) {
+        window.clearTimeout(vsResumedNoticeTimerRef.current);
+        vsResumedNoticeTimerRef.current = null;
+      }
+      if (vsOfflineFinishFallbackRef.current) {
+        window.clearTimeout(vsOfflineFinishFallbackRef.current);
+        vsOfflineFinishFallbackRef.current = null;
+      }
+      if (vsResumedFinishFallbackRef.current) {
+        window.clearTimeout(vsResumedFinishFallbackRef.current);
+        vsResumedFinishFallbackRef.current = null;
+      }
       if (deadlockDelayTimerRef.current) {
         window.clearTimeout(deadlockDelayTimerRef.current);
         deadlockDelayTimerRef.current = null;
@@ -417,8 +468,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setDeadlockNotice(null);
       setEndModalCollapsed(false);
       setVsRescuesLeft(1);
+      vsEliminatedRef.current = false;
       setVsEliminated(false);
       setVsRescueBanner(null);
+      setVsConnectionLost(false);
+      setVsOppStatusNotice(null);
+      setVsResumedNotice(null);
       setSelfEmoteBubble(null);
       setOppEmoteBubble(null);
       setOppRadarAlert(null);
@@ -451,17 +506,28 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setHoverCoord(null);
 
       if (mode === 'vs') {
-        const live = forceFreshQueue || rematchOpp ? undefined : vsConfig?.liveMatch;
+        const live = rematchLive
+          ? {
+              matchId: rematchLive.matchId,
+              seed: rematchLive.seed,
+              opponentName: rematchLive.opponent.username,
+              opponentRating: rematchLive.opponent.vsRating,
+              opponentCountry: rematchLive.opponent.country,
+              opponentCrown: rematchLive.opponent.equippedCrown,
+            }
+          : forceFreshQueue || rematchOpp
+            ? undefined
+            : vsConfig?.liveMatch;
         liveMatchIdRef.current = live ? live.matchId : null;
         const resolvedRoomMode: VsRoomMode = forceFreshQueue
           ? 'ranked'
-          : rematchOpp
+          : rematchOpp || rematchLive
             ? activeRoomModeRef.current
             : (vsConfig?.roomMode ?? (vsConfig?.roomCode ? 'public_room' : 'ranked'));
         activeRoomModeRef.current = resolvedRoomMode;
         setActiveRoomMode(resolvedRoomMode);
         vsBotRoomRef.current = Boolean(
-          rematchOpp || (!forceFreshQueue && vsConfig?.forcedOpponentName && !live)
+          rematchOpp || (!forceFreshQueue && !rematchLive && vsConfig?.forcedOpponentName && !live)
         );
         const seed = live
           ? live.seed
@@ -484,6 +550,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               forcedRating: forceFreshQueue ? undefined : vsConfig?.forcedOpponentRating,
             });
 
+        isLiveHumanRef.current = Boolean(live);
         setIsLiveHumanMatch(Boolean(live));
         setVsOpponent(opp);
         setVsRemaining(vsTotalSeconds);
@@ -565,6 +632,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (ev.type === 'vs:match_found' && !matchedLive) {
         matchedLive = true;
         liveMatchIdRef.current = ev.matchId;
+        isLiveHumanRef.current = true;
         setIsLiveHumanMatch(true);
         botRef.current = null;
         setVsOpponent({
@@ -583,8 +651,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setGrid(initialGrid);
         setTray(firstTray);
         setOppGrid(createEmptyGrid());
-        sound.playMatchStart();
-        setVsStage('playing');
       }
     });
 
@@ -603,7 +669,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         multiplayer.leaveQueue();
       }
     };
-  }, [mode, vsStage, vsConfig?.liveMatch, activeVsTier.id, activeMmrFilter.id]);
+  }, [mode, vsStage, isLiveHumanMatch, vsConfig?.liveMatch, activeVsTier.id, activeMmrFilter.id]);
 
   const reportSessionOnce = useCallback(
     (modeKey: 'classic' | 'adventure' | 'vs', finalScore: number, won?: boolean) => {
@@ -677,9 +743,23 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setDrag(null);
         setHoverCoord(null);
         if (isLiveHumanRef.current) {
-          if (!vsTimeoutSentRef.current) {
-            vsTimeoutSentRef.current = true;
-            multiplayer.sendFinish(scoreRef.current, false);
+          if (multiplayer.connected) {
+            if (!vsTimeoutSentRef.current) {
+              vsTimeoutSentRef.current = true;
+              multiplayer.sendFinish(scoreRef.current, vsEliminatedRef.current);
+            }
+          } else {
+            setVsConnectionLost(true);
+            if (vsOfflineFinishFallbackRef.current === null) {
+              vsOfflineFinishFallbackRef.current = window.setTimeout(() => {
+                vsOfflineFinishFallbackRef.current = null;
+                if (!vsFinishedRef.current) {
+                  const pScore = scoreRef.current;
+                  const oScore = oppScoreRef.current;
+                  finishVsMatch(pScore > oScore, pScore === oScore, 0);
+                }
+              }, 10000);
+            }
           }
         } else {
           const pScore = scoreRef.current;
@@ -700,8 +780,88 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     document.addEventListener('visibilitychange', onVisibility);
 
     if (isLiveHumanMatch) {
+      setVsConnectionLost(!multiplayer.connected);
       const unsub = multiplayer.subscribe((ev) => {
-        if (ev.type === 'vs:opponent_progress') {
+        if (ev.type === 'connection') {
+          if (!ev.connected) {
+            setVsConnectionLost(true);
+            return;
+          }
+          setVsConnectionLost(false);
+          if (vsOfflineFinishFallbackRef.current !== null) {
+            window.clearTimeout(vsOfflineFinishFallbackRef.current);
+            vsOfflineFinishFallbackRef.current = null;
+          }
+          if (!vsFinishedRef.current) {
+            if (vsRemainingRef.current <= 0) {
+              vsTimeoutSentRef.current = true;
+              multiplayer.sendFinish(scoreRef.current, vsEliminatedRef.current);
+            } else {
+              multiplayer.sendProgress(
+                scoreRef.current,
+                vsEliminatedRef.current,
+                false,
+                encodeMiniBoard(gridRef.current),
+                0
+              );
+            }
+          }
+        } else if (ev.type === 'vs:opponent_status') {
+          if (ev.matchId && liveMatchIdRef.current && ev.matchId !== liveMatchIdRef.current) return;
+          if (!ev.connected) {
+            setVsOppStatusNotice(ev.message || 'Rakip bağlantısı koptu, bekleniyor...');
+          } else {
+            setVsOppStatusNotice(null);
+          }
+        } else if (ev.type === 'vs:match_resumed') {
+          if (ev.matchId && liveMatchIdRef.current && ev.matchId !== liveMatchIdRef.current) return;
+          if (ev.matchId) liveMatchIdRef.current = ev.matchId;
+          setVsConnectionLost(false);
+          if (vsOfflineFinishFallbackRef.current !== null) {
+            window.clearTimeout(vsOfflineFinishFallbackRef.current);
+            vsOfflineFinishFallbackRef.current = null;
+          }
+          if (typeof ev.opponentScore === 'number') {
+            setOppScore(ev.opponentScore);
+          }
+          if (typeof ev.opponentEliminated === 'boolean') {
+            setOppStuck(ev.opponentEliminated);
+          }
+          if (ev.opponentBoard) {
+            const decoded = decodeMiniBoard(ev.opponentBoard);
+            if (decoded) setOppGrid(decoded);
+          }
+          if (typeof ev.remainingSeconds === 'number') {
+            const rem = Math.max(0, Math.ceil(ev.remainingSeconds));
+            vsEndTimeMsRef.current = Date.now() + rem * 1000;
+            setVsRemaining(rem);
+          }
+          if (ev.finished || (typeof ev.remainingSeconds === 'number' && ev.remainingSeconds <= 0)) {
+            if (!vsFinishedRef.current) {
+              vsTimeoutSentRef.current = true;
+              multiplayer.sendFinish(scoreRef.current, vsEliminatedRef.current);
+              if (ev.finished && vsResumedFinishFallbackRef.current === null) {
+                const oppFinalScore = ev.opponentScore ?? oppScoreRef.current;
+                vsResumedFinishFallbackRef.current = window.setTimeout(() => {
+                  vsResumedFinishFallbackRef.current = null;
+                  if (!vsFinishedRef.current) {
+                    const pScore = scoreRef.current;
+                    finishVsMatch(pScore > oppFinalScore, pScore === oppFinalScore, 0);
+                  }
+                }, 1500);
+              }
+            }
+          } else {
+            setVsResumedNotice('Bağlantı yenilendi • Maç devam ediyor');
+            if (vsResumedNoticeTimerRef.current !== null) {
+              window.clearTimeout(vsResumedNoticeTimerRef.current);
+            }
+            vsResumedNoticeTimerRef.current = window.setTimeout(() => {
+              vsResumedNoticeTimerRef.current = null;
+              setVsResumedNotice(null);
+            }, 2500);
+          }
+        } else if (ev.type === 'vs:opponent_progress') {
           const prevOpp = oppScoreRef.current;
           setOppScore(ev.score);
           setOppStuck(ev.eliminated);
@@ -721,6 +881,16 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           showOppEmote(ev.emoteId);
         } else if (ev.type === 'vs:result' && !vsFinishedRef.current) {
           vsFinishedRef.current = true;
+          if (vsOfflineFinishFallbackRef.current !== null) {
+            window.clearTimeout(vsOfflineFinishFallbackRef.current);
+            vsOfflineFinishFallbackRef.current = null;
+          }
+          if (vsResumedFinishFallbackRef.current !== null) {
+            window.clearTimeout(vsResumedFinishFallbackRef.current);
+            vsResumedFinishFallbackRef.current = null;
+          }
+          setVsConnectionLost(false);
+          setVsOppStatusNotice(null);
           liveMatchIdRef.current = ev.matchId;
           setOppScore(ev.opponentScore);
           setVsStage('finished');
@@ -799,10 +969,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       } else if (ev.type === 'vs:rematch_declined' && (!liveMatchIdRef.current || ev.matchId === liveMatchIdRef.current)) {
         setRematchState('declined');
         setRematchMessage(ev.message);
+      } else if (ev.type === 'vs:match_found') {
+        initSession({ rematchLiveMatch: ev });
       }
     });
     return () => unsub();
-  }, [mode, vsStage, isLiveHumanMatch]);
+  }, [mode, vsStage, isLiveHumanMatch, initSession]);
 
   useEffect(() => {
     return () => {
@@ -814,6 +986,9 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
       if (recordTimerRef.current) window.clearTimeout(recordTimerRef.current);
       if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
+      if (vsResumedNoticeTimerRef.current) window.clearTimeout(vsResumedNoticeTimerRef.current);
+      if (vsOfflineFinishFallbackRef.current) window.clearTimeout(vsOfflineFinishFallbackRef.current);
+      if (vsResumedFinishFallbackRef.current) window.clearTimeout(vsResumedFinishFallbackRef.current);
     };
   }, []);
 
@@ -1253,6 +1428,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           if (stuck) {
             sound.playLose();
             haptics.heavy();
+            vsEliminatedRef.current = true;
             setVsEliminated(true);
             effectSeqRef.current += 1;
             setEffectEvent({
@@ -1342,8 +1518,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const boardCellEstimateRef = useRef<number>(40);
   const dragRef = useRef<DragState | null>(null);
   dragRef.current = drag;
-  const gridRef = useRef<Grid>(grid);
-  gridRef.current = grid;
   const commitPlacementRef = useRef(commitPlacement);
   commitPlacementRef.current = commitPlacement;
   const isDragging = Boolean(drag);
@@ -1364,11 +1538,19 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       if (dragOverlayRef.current) {
         const cellEst = boardCellEstimateRef.current;
-        const halfW = (activeDrag.piece.width * cellEst * VFX_BUDGET_TOKENS.dragScaleMultiplier) / 2;
         const vw = typeof window !== 'undefined' ? window.innerWidth : 440;
-        const clampedX = Math.max(halfW + 6, Math.min(vw - halfW - 6, e.clientX));
-        const dragY = e.clientY - (activeDrag.isTouch ? getTouchLiftOffsetPx(cellEst) : 0);
-        dragOverlayRef.current.style.transform = `translate3d(${clampedX}px, ${dragY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`;
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 820;
+        const { x: clampedX, y: clampedY } = clampDragOverlayCoords({
+          pointerX: e.clientX,
+          pointerY: e.clientY,
+          pieceWidth: activeDrag.piece.width,
+          pieceHeight: activeDrag.piece.height,
+          cellSize: cellEst,
+          isTouch: activeDrag.isTouch,
+          viewportWidth: vw,
+          viewportHeight: vh,
+        });
+        dragOverlayRef.current.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`;
       }
 
       const nextCoord = getDropCoord(activeDrag.piece, e.clientX, e.clientY, activeDrag.isTouch);
@@ -1410,16 +1592,24 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setHoverCoord(null);
     };
 
+    const handleLostPointerCapture = (e: Event) => {
+      const activeDrag = dragRef.current;
+      if (!activeDrag) return;
+      const pointerId = 'pointerId' in e ? (e as PointerEvent).pointerId : undefined;
+      if (pointerId !== activeDrag.pointerId) return;
+      handleCancelAll();
+    };
+
     window.addEventListener('pointermove', handleMove, { passive: false });
     window.addEventListener('pointerup', handleUp);
     window.addEventListener('pointercancel', handleUp);
-    window.addEventListener('lostpointercapture', handleCancelAll, true);
+    window.addEventListener('lostpointercapture', handleLostPointerCapture, true);
     window.addEventListener('blur', handleCancelAll);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
-      window.removeEventListener('lostpointercapture', handleCancelAll, true);
+      window.removeEventListener('lostpointercapture', handleLostPointerCapture, true);
       window.removeEventListener('blur', handleCancelAll);
     };
   }, [isDragging, getDropCoord]);
@@ -1486,7 +1676,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   };
 
   const handleAbilityClick = (type: AbilityType) => {
-    if (mode === 'vs' || endState || deadlockNotice) return;
+    if (dragRef.current || mode === 'vs' || endState || deadlockNotice) return;
     if (profile.abilities[type] <= 0) return;
 
     if (type === 'reroll') {
@@ -1559,6 +1749,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   boardCellEstimateRef.current = boardCellEstimate;
 
   const handleHeaderBack = useCallback(() => {
+    if (restockAbility) {
+      sound.playClick();
+      setRestockAbility(null);
+      return;
+    }
     if (mode === 'vs' && vsStage === 'playing') {
       sound.playClick();
       setVsLeaveConfirmOpen(true);
@@ -1570,14 +1765,24 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       return;
     }
     onBack();
-  }, [mode, vsStage, endState, onBack]);
+  }, [restockAbility, mode, vsStage, endState, onBack]);
 
-  // Android hardware back button listener while inside PlayArena
+  // Android hardware back & local modal close listener while inside PlayArena
   useEffect(() => {
     const onHwBack = () => handleHeaderBack();
+    const onCloseLocalModal = (e: Event) => {
+      if (restockAbility) {
+        e.preventDefault();
+        setRestockAbility(null);
+      }
+    };
     window.addEventListener('kuboclash:hardware-back', onHwBack);
-    return () => window.removeEventListener('kuboclash:hardware-back', onHwBack);
-  }, [handleHeaderBack]);
+    window.addEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+    return () => {
+      window.removeEventListener('kuboclash:hardware-back', onHwBack);
+      window.removeEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+    };
+  }, [handleHeaderBack, restockAbility]);
 
   // Auto-pause & cancel active drag when app/tab goes to background
   useEffect(() => {
@@ -1950,6 +2155,24 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             <div className="vs-rescue-banner">{vsRescueBanner}</div>
           )}
 
+          {vsConnectionLost && vsStage === 'playing' && (
+            <div className="vs-knockout-banner" role="status" aria-live="polite">
+              <strong>Bağlantı Koptu</strong> — Sunucuya yeniden bağlanılıyor...
+            </div>
+          )}
+
+          {!vsConnectionLost && vsResumedNotice && vsStage === 'playing' && (
+            <div className="vs-rescue-banner" role="status" aria-live="polite">
+              {vsResumedNotice}
+            </div>
+          )}
+
+          {vsOppStatusNotice && vsStage === 'playing' && (
+            <div className="vs-rescue-banner" role="status" aria-live="polite">
+              {vsOppStatusNotice}
+            </div>
+          )}
+
           {vsEliminated && vsStage === 'playing' && (
             <div className="vs-knockout-banner">
               <strong>Hamle Kalmadı (Nakavt!)</strong> — Skorun ({score.toLocaleString('tr-TR')}) kilitlendi. Rakibin süresi izleniyor...
@@ -2185,6 +2408,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 key={ab.id}
                 className={`ability-btn ${activeAbility === ab.id ? 'active' : ''}`}
                 onClick={() => {
+                  if (dragRef.current) return;
                   if (count <= 0) {
                     sound.playClick();
                     setRestockAbility(ab.id);
@@ -2243,10 +2467,18 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       {/* Floating Dragged Piece (Portal to body so arena-stage transform never shifts fixed coords) */}
       {drag && (() => {
-        const halfW = (drag.piece.width * boardCellEstimate * VFX_BUDGET_TOKENS.dragScaleMultiplier) / 2;
         const vw = typeof window !== 'undefined' ? window.innerWidth : 440;
-        const clampedX = Math.max(halfW + 6, Math.min(vw - halfW - 6, drag.pointerX));
-        const dragY = drag.pointerY - (drag.isTouch ? getTouchLiftOffsetPx(boardCellEstimate) : 0);
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 820;
+        const { x: clampedX, y: clampedY } = clampDragOverlayCoords({
+          pointerX: drag.pointerX,
+          pointerY: drag.pointerY,
+          pieceWidth: drag.piece.width,
+          pieceHeight: drag.piece.height,
+          cellSize: boardCellEstimate,
+          isTouch: drag.isTouch,
+          viewportWidth: vw,
+          viewportHeight: vh,
+        });
         const overlay = (
           <div
             ref={dragOverlayRef}
@@ -2254,7 +2486,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             style={{
               left: 0,
               top: 0,
-              transform: `translate3d(${clampedX}px, ${dragY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
+              transform: `translate3d(${clampedX}px, ${clampedY}px, 0) translate(-50%, -50%) scale(${VFX_BUDGET_TOKENS.dragScaleMultiplier})`,
             }}
           >
             <PieceMini piece={drag.piece} skin={skin} cellSize={boardCellEstimate} />

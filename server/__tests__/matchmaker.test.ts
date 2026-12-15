@@ -425,4 +425,179 @@ describe('Unique Player IDs, Friends, Public/Private Rooms & Live Invites', () =
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('resumes an active VS match via vs:match_resumed when a disconnected player reconnects inside disconnectGraceMs', () => {
+    vi.useFakeTimers();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-grace-resume-'));
+    let mm: Matchmaker | null = null;
+    try {
+      const lb = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+      mm = new Matchmaker(lb, path.join(tmpDir, 'players.json'));
+
+      const ws1 = new MockSocket();
+      const ws2 = new MockSocket();
+      const s1 = mm.registerSocket(ws1 as unknown as WebSocket);
+      const s2 = mm.registerSocket(ws2 as unknown as WebSocket);
+
+      mm.handleMessage(s1, JSON.stringify({ type: 'hello', playerId: 'KC-REC001', username: 'Ali', vsRating: 400 }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'hello', playerId: 'KC-REC002', username: 'Veli', vsRating: 410 }));
+
+      mm.handleMessage(s1, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+
+      const found = ws1.sent.find((m) => m.type === 'vs:match_found') as { matchId: string; seed: number };
+      expect(found?.matchId).toBeTruthy();
+
+      // Advance 5s and exchange live progress before disconnect
+      vi.advanceTimersByTime(5_000);
+      mm.handleMessage(s1, JSON.stringify({ type: 'vs:progress', score: 300, eliminated: false }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'vs:progress', score: 450, eliminated: false }));
+
+      // Player 1 drops connection during live match -> opponent receives offline status + graceMs, no immediate forfeit
+      mm.handleDisconnect(s1.sessionId);
+      expect(ws2.sent.some((m) => m.type === 'vs:result')).toBe(false);
+      expect(ws2.sent).toContainEqual({
+        type: 'vs:opponent_status',
+        matchId: found.matchId,
+        connected: false,
+        graceMs: 12_000,
+      });
+
+      // Advance 6s inside default 12_000ms grace window -> still active
+      vi.advanceTimersByTime(6_000);
+      expect(ws2.sent.some((m) => m.type === 'vs:result')).toBe(false);
+
+      // Player 1 reconnects on a new socket with the same playerId
+      const ws1Reconn = new MockSocket();
+      const s1Reconn = mm.registerSocket(ws1Reconn as unknown as WebSocket);
+      mm.handleMessage(s1Reconn, JSON.stringify({ type: 'hello', playerId: 'KC-REC001', username: 'Ali' }));
+
+      expect(s1Reconn.matchId).toBe(found.matchId);
+      const resumed = ws1Reconn.sent.find((m) => m.type === 'vs:match_resumed');
+      expect(resumed).toMatchObject({
+        type: 'vs:match_resumed',
+        matchId: found.matchId,
+        seed: found.seed,
+        tierId: 'blitz_1000',
+        mode: 'ranked',
+        roomMode: 'ranked',
+        myScore: 300,
+        opponentScore: 450,
+        remainingSec: 49,
+      });
+      expect(ws2.sent).toContainEqual({
+        type: 'vs:opponent_status',
+        matchId: found.matchId,
+        connected: true,
+      });
+
+      // Duplicate hello on the same already-bound live socket must not spam vs:match_resumed
+      mm.handleMessage(s1Reconn, JSON.stringify({ type: 'hello', playerId: 'KC-REC001', username: 'Ali' }));
+      expect(ws1Reconn.sent.filter((m) => m.type === 'vs:match_resumed').length).toBe(1);
+
+      // Advancing well past original 12s grace window must NOT forfeit after reconnect
+      vi.advanceTimersByTime(10_000);
+      expect(ws2.sent.some((m) => m.type === 'vs:result')).toBe(false);
+
+      // Player 1 finishes match on the resumed socket and wins cleanly
+      vi.advanceTimersByTime(5_000);
+      mm.handleMessage(s1Reconn, JSON.stringify({ type: 'vs:progress', score: 1000, eliminated: false }));
+      const res1 = ws1Reconn.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean } } | undefined;
+      const res2 = ws2.sent.find((m) => m.type === 'vs:result') as { reward: { won: boolean } } | undefined;
+      expect(res1?.reward.won).toBe(true);
+      expect(res2?.reward.won).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      mm?.destroy();
+      vi.useRealTimers();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('forfeits after disconnectGraceMs expires, keeps explicit vs:forfeit immediate, and clears timers on destroy()', () => {
+    vi.useFakeTimers();
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-grace-forfeit-'));
+    let mm: Matchmaker | null = null;
+    try {
+      const lb = new LeaderboardStore(path.join(tmpDir, 'lb.json'));
+      lb.submitVsRating({ playerId: 'KC-FORF01', username: 'Ayrilan', country: 'TR', vsRating: 400, vsWins: 5 });
+      lb.submitVsRating({ playerId: 'KC-FORF02', username: 'Kalan', country: 'TR', vsRating: 400, vsWins: 5 });
+      lb.submitVsRating({ playerId: 'KC-FORF03', username: 'Teslim', country: 'TR', vsRating: 400, vsWins: 5 });
+      lb.submitVsRating({ playerId: 'KC-FORF04', username: 'Kopan', country: 'TR', vsRating: 400, vsWins: 5 });
+
+      mm = new Matchmaker(lb, path.join(tmpDir, 'players.json'), undefined, { disconnectGraceMs: 4_000 });
+
+      const ws1 = new MockSocket();
+      const ws2 = new MockSocket();
+      const s1 = mm.registerSocket(ws1 as unknown as WebSocket);
+      const s2 = mm.registerSocket(ws2 as unknown as WebSocket);
+
+      mm.handleMessage(s1, JSON.stringify({ type: 'hello', playerId: 'KC-FORF01', username: 'Ayrilan' }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'hello', playerId: 'KC-FORF02', username: 'Kalan' }));
+
+      mm.handleMessage(s1, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      const m1 = ws2.sent.find((m) => m.type === 'vs:match_found') as { matchId: string };
+      expect(m1?.matchId).toBeTruthy();
+
+      vi.advanceTimersByTime(5_000);
+      mm.handleMessage(s2, JSON.stringify({ type: 'vs:progress', score: 250, eliminated: false }));
+
+      // Player 1 disconnects and never comes back
+      mm.handleDisconnect(s1.sessionId);
+      expect(ws2.sent).toContainEqual({
+        type: 'vs:opponent_status',
+        matchId: m1.matchId,
+        connected: false,
+        graceMs: 4_000,
+      });
+
+      // Just before 4_000ms -> still no result
+      vi.advanceTimersByTime(3_999);
+      expect(ws2.sent.some((m) => m.type === 'vs:result')).toBe(false);
+
+      // At 4_000ms -> forfeit victory delivered to remaining player and MMR persisted
+      vi.advanceTimersByTime(1);
+      const forfeitRes = ws2.sent.find((m) => m.type === 'vs:result') as
+        | { matchId: string; reward: { won: boolean; mmrDelta: number } }
+        | undefined;
+      expect(forfeitRes?.matchId).toBe(m1.matchId);
+      expect(forfeitRes?.reward.won).toBe(true);
+      expect(forfeitRes?.reward.mmrDelta).toBeGreaterThan(0);
+      expect(s2.matchId).toBeNull();
+      expect(lb.getVsPlayer('KC-FORF02')!.vsRating).toBeGreaterThan(400);
+      expect(lb.getVsPlayer('KC-FORF01')!.vsRating).toBeLessThan(400);
+
+      // Explicit vs:forfeit must still resolve immediately without waiting for grace timer
+      const ws3 = new MockSocket();
+      const s3 = mm.registerSocket(ws3 as unknown as WebSocket);
+      mm.handleMessage(s3, JSON.stringify({ type: 'hello', playerId: 'KC-FORF03', username: 'Teslim' }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      mm.handleMessage(s3, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      const m2 = [...ws2.sent].reverse().find((m) => m.type === 'vs:match_found') as { matchId: string };
+      mm.handleMessage(s3, JSON.stringify({ type: 'vs:forfeit' }));
+      const immediateRes = [...ws2.sent].reverse().find((m) => m.type === 'vs:result') as { matchId: string; reward: { won: boolean } };
+      expect(immediateRes.matchId).toBe(m2.matchId);
+      expect(immediateRes.reward.won).toBe(true);
+
+      // Pending grace timers are cancelled cleanly by destroy()
+      const ws4 = new MockSocket();
+      const s4 = mm.registerSocket(ws4 as unknown as WebSocket);
+      mm.handleMessage(s4, JSON.stringify({ type: 'hello', playerId: 'KC-FORF04', username: 'Kopan' }));
+      mm.handleMessage(s2, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      mm.handleMessage(s4, JSON.stringify({ type: 'vs:queue_join', tierId: 'blitz_1000', mmrFilter: 'same_league' }));
+      const m3 = [...ws2.sent].reverse().find((m) => m.type === 'vs:match_found') as { matchId: string };
+      mm.handleDisconnect(s4.sessionId);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+      mm.destroy();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(10_000);
+      expect(ws2.sent.some((m) => m.type === 'vs:result' && m.matchId === m3.matchId)).toBe(false);
+    } finally {
+      mm?.destroy();
+      vi.useRealTimers();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

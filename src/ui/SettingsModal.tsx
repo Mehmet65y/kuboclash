@@ -79,8 +79,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         }
       }
     };
+    const onCloseLocalModal = (e: Event) => {
+      if (resetConfirmOpen) {
+        e.preventDefault();
+        setResetConfirmOpen(false);
+      }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('kuboclash:close-local-modal', onCloseLocalModal);
+    };
   }, [onClose, resetConfirmOpen]);
 
   const handleCopyId = () => {

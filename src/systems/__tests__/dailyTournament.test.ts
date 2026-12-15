@@ -34,4 +34,46 @@ describe('10-Player Daily Mini-Tournament (Günün Masası)', () => {
     expect(claimRes?.claimed.trophies).toBe(90);
     expect(claimRes?.nextProfile.abilities.bomb).toBe(profile.abilities.bomb + 1);
   });
+
+  it('preserves an existing unclaimed pendingReward across multi-day rollovers', () => {
+    const day1 = new Date('2026-12-03T18:00:00Z');
+    const day2 = new Date('2026-12-04T12:00:00Z');
+    const day3 = new Date('2026-12-05T12:00:00Z');
+    const day4 = new Date('2026-12-06T12:00:00Z');
+
+    let profile = { ...createDefaultProfile(), id: 'KC-MULTI1', bestClassicScore: 1500 };
+
+    // Day 1: #1 rank -> 90 trophies + 1 bomb pending on rollover
+    const day1Rec = recordTournamentScore(profile, 9500, day1);
+    expect(day1Rec.newRank).toBe(1);
+    profile = {
+      ...day1Rec.nextProfile,
+      dailyTournament: syncDailyTournamentState(day1Rec.nextProfile, day2),
+    };
+    const originalPending = profile.dailyTournament?.pendingReward;
+    expect(originalPending?.dayKey).toBe('2026-12-03');
+    expect(originalPending?.rank).toBe(1);
+    expect(originalPending?.trophies).toBe(90);
+
+    // Day 2: player plays with a lower score without claiming Day 1's pendingReward
+    const day2Rec = recordTournamentScore(profile, 200, day2);
+    profile = day2Rec.nextProfile;
+
+    // Rollover to Day 3 & Day 4 must NOT overwrite the unclaimed Day 1 reward
+    const syncedDay3 = syncDailyTournamentState(profile, day3);
+    expect(syncedDay3.dayKey).toBe('2026-12-05');
+    expect(syncedDay3.bestDayScore).toBe(0);
+    expect(syncedDay3.pendingReward).toEqual(originalPending);
+
+    const syncedDay4 = syncDailyTournamentState(
+      { ...profile, dailyTournament: syncedDay3 },
+      day4
+    );
+    expect(syncedDay4.dayKey).toBe('2026-12-06');
+    expect(syncedDay4.pendingReward).toEqual(originalPending);
+
+    const claimRes = claimDailyTournamentReward({ ...profile, dailyTournament: syncedDay4 }, day4);
+    expect(claimRes?.claimed).toEqual(originalPending);
+    expect(claimRes?.nextProfile.dailyTournament?.pendingReward).toBeNull();
+  });
 });
