@@ -25,6 +25,11 @@ describe('20-Level Adventure Worlds, Move Limits & 3-Star Chest System', () => {
 
     const moveLimitedCount = ADVENTURE_LEVELS.filter((l) => typeof l.maxMoves === 'number').length;
     expect(moveLimitedCount).toBeGreaterThanOrEqual(6);
+
+    const lvl20 = getAdventureLevel(20);
+    expect(lvl20.maxMoves).toBe(36);
+    expect(lvl20.targetScore).toBe(2600);
+    expect(lvl20.targetIceBreak).toBe(8);
   });
 
   it('calculates 1-3 stars accurately and unlocks milestone star chests', () => {

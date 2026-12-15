@@ -1,6 +1,6 @@
 import { Grid, Piece, ShapeCell, SpecialType } from './types';
 import { SeededRng } from './rng';
-import { findFirstPlacement, placePieceAndResolve } from './board';
+import { canPlacePiece, findFirstPlacement, placePieceAndResolve } from './board';
 
 interface ShapeDef {
   id: string;
@@ -229,5 +229,69 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
     tray.push(piece);
   }
 
+  // S_3 3-piece wave solvability guard (Classic / Adventure only):
+  // If no placement order can resolve all 3 pieces, refresh Slot 2 once toward a solvable compact shape.
+  if (fittingDefs.length > 0 && !canTrayWaveBeSolved(grid, tray)) {
+    const compactPool = SHAPE_CATALOG.filter((d) => d.cells.length <= 3);
+    const orderedCandidates: ShapeDef[] = [];
+    for (let k = 0; k < 3; k++) {
+      orderedCandidates.push(pickWeightedShape(rng, compactPool));
+    }
+    const dotDef = SHAPE_CATALOG[0]; // 1x1 dot fallback
+    if (!orderedCandidates.some((d) => d.id === dotDef.id)) {
+      orderedCandidates.push(dotDef);
+    }
+    const slot2Special = tray[2].cells.find((c) => c.special)?.special;
+    for (const candDef of orderedCandidates) {
+      const candidatePiece = buildPiece(
+        candDef,
+        tray[2].colorIndex,
+        slot2Special ? { cellIdx: 0, type: slot2Special } : maybeAttachSpecial(candDef, 2),
+        'p'
+      );
+      const nextTray = [tray[0], tray[1], candidatePiece];
+      if (canTrayWaveBeSolved(grid, nextTray)) {
+        tray[2] = candidatePiece;
+        break;
+      }
+    }
+  }
+
   return tray;
+}
+
+/**
+ * Checks if there exists at least one ordering and valid placement sequence (in S_3)
+ * that places all pieces of the tray onto `grid` (accounting for line clears & bombs).
+ */
+export function canTrayWaveBeSolved(grid: Grid, tray: readonly Piece[], maxStates = 250): boolean {
+  const remaining = tray.filter((p) => p !== null);
+  if (remaining.length === 0) return true;
+
+  let visited = 0;
+  const search = (curGrid: Grid, piecesLeft: readonly Piece[]): boolean => {
+    if (piecesLeft.length === 0) return true;
+    if (visited >= maxStates) return false;
+
+    for (let i = 0; i < piecesLeft.length; i++) {
+      const piece = piecesLeft[i];
+      const nextRemaining = piecesLeft.filter((_, idx) => idx !== i);
+      const maxR = curGrid.length - piece.height;
+      const maxC = curGrid[0].length - piece.width;
+
+      for (let r = 0; r <= maxR; r++) {
+        for (let c = 0; c <= maxC; c++) {
+          if (!canPlacePiece(curGrid, piece, r, c)) continue;
+          visited += 1;
+          if (visited > maxStates) return false;
+          if (nextRemaining.length === 0) return true;
+          const res = placePieceAndResolve(curGrid, piece, r, c);
+          if (search(res.nextGrid, nextRemaining)) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  return search(grid, remaining);
 }

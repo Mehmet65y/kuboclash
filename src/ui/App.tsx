@@ -850,7 +850,7 @@ const MainGameApp: React.FC = () => {
       finalProfile = clubRes.nextProfile;
       let tableMsg = '';
       let latestTableRank = 0;
-      if (ev.mode === 'classic' && ev.score > 0) {
+      if (ev.mode === 'classic' && ev.score > 0 && !activeLiveEvent) {
         const tbl = recordTournamentScore(finalProfile, ev.score);
         finalProfile = tbl.nextProfile;
         latestTableRank = tbl.newRank;
@@ -1084,27 +1084,29 @@ const MainGameApp: React.FC = () => {
   const handleClassicFinish = (score: number, earnedTrophies: number) => {
     const scoreMult = getActiveScoreMultiplier(profile);
     const boostedScore = Math.round(score * scoreMult);
-    const isNewRecord = boostedScore > profile.bestClassicScore && boostedScore >= 300;
+    const isNewRecord = !activeLiveEvent && score > profile.bestClassicScore && score >= 300;
     const nextGames =
       (profile.classicGamesPlayed ?? (profile.bestClassicScore > 0 ? 1 : 0)) +
       profile.vsWins +
       profile.vsLosses +
       profile.completedLevels.length +
       1;
-    void multiplayer.submitClassicScore(profile, boostedScore);
+    // Ranked Classic leaderboard only receives unboosted scores from standard Classic (no liveEvent or potion inflation)
+    if (!activeLiveEvent) {
+      void multiplayer.submitClassicScore(profile, score);
+    }
     updateProfile(
       (prev) => {
         const trophyMult = getActiveTrophyMultiplier(prev);
-        const prevScoreMult = getActiveScoreMultiplier(prev);
         const boostedTrophies = Math.round(earnedTrophies * trophyMult);
-        const finalBoostedScore = Math.round(score * prevScoreMult);
+        const personalScore = activeLiveEvent ? 0 : Math.max(score, boostedScore);
         const base = {
           ...prev,
           ftueCompleted: true,
           classicGamesPlayed: (prev.classicGamesPlayed ?? (prev.bestClassicScore > 0 ? 1 : 0)) + 1,
           trophies: prev.trophies + boostedTrophies,
-          bestClassicScore: Math.max(prev.bestClassicScore, finalBoostedScore),
-          weeklyBestScore: Math.max(prev.weeklyBestScore, finalBoostedScore),
+          bestClassicScore: activeLiveEvent ? prev.bestClassicScore : Math.max(prev.bestClassicScore, personalScore),
+          weeklyBestScore: activeLiveEvent ? prev.weeklyBestScore : Math.max(prev.weeklyBestScore, score),
         };
         return addPiggyBankTrophies(base, score >= 500 ? 18 : 10).nextProfile;
       },

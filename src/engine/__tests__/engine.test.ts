@@ -9,7 +9,7 @@ import {
   encodeMiniBoard,
   placePieceAndResolve,
 } from '../board';
-import { buildPiece, generateTray, rotatePiece90, SHAPE_CATALOG } from '../pieces';
+import { buildPiece, canTrayWaveBeSolved, generateTray, rotatePiece90, SHAPE_CATALOG } from '../pieces';
 import { fitPieceCellSize } from '../../render/PieceMini';
 import { createRng } from '../rng';
 import {
@@ -22,7 +22,7 @@ import {
 } from '../scoring';
 import { evaluateAchievements } from '../../systems/achievements';
 import { createDefaultProfile, settleVsSeason, settleWeeklyPeriod } from '../../systems/economy';
-import { VsBotRunner } from '../../systems/vsBot';
+import { matchOpponentForRating, VsBotRunner } from '../../systems/vsBot';
 import { getVsTierById } from '../../systems/vsModes';
 
 describe('KuboClash core engine', () => {
@@ -92,25 +92,26 @@ describe('KuboClash core engine', () => {
     expect(res.nextGrid[1][4].filled).toBe(false);
   });
 
-  it('applies 3x3 ability bomb cleanly', () => {
+  it('applies 3x3 ability bomb cleanly including ice and gold_cup cells', () => {
     const grid = createEmptyGrid();
     grid[3][3] = { filled: true, colorIndex: 1, special: 'ice', iceHp: 2 };
-    grid[4][4] = { filled: true, colorIndex: 2, special: 'none' };
+    grid[4][4] = { filled: true, colorIndex: 2, special: 'gold_cup' };
     const res = applyAbilityBomb(grid, 3, 3);
     expect(res.clearedCoords.length).toBe(2);
     expect(res.iceBroken).toBe(1);
+    expect(res.goldCubesCleared).toBe(1);
     expect(res.nextGrid[3][3].filled).toBe(false);
     expect(res.nextGrid[4][4].filled).toBe(false);
   });
 
-  it('computes Block Blast combo grace, quadratic 1-4-9x line scaling, 30x streak ceiling, and Royal Shock Revive', () => {
+  it('computes Block Blast combo grace, quadratic 1-4-9x line scaling, 12x streak ceiling, L=0 break guard, and Royal Shock Revive', () => {
     expect(getStreakMultiplier(1)).toBe(1);
     expect(getStreakMultiplier(2)).toBe(1.35);
     expect(getStreakMultiplier(3)).toBe(1.78);
     expect(getStreakMultiplier(6)).toBe(3.55);
     expect(getStreakMultiplier(10)).toBe(7.03);
-    expect(getStreakMultiplier(15)).toBe(13.18);
-    expect(getStreakMultiplier(30)).toBe(30);
+    expect(getStreakMultiplier(15)).toBe(12);
+    expect(getStreakMultiplier(30)).toBe(12);
 
     // 2-line cross clear from streak 1 gains +2 streak momentum -> streak 3 (1.78x)
     const crossScore = calculateMoveScore({
@@ -330,11 +331,18 @@ describe('KuboClash core engine', () => {
     }
   });
 
-  it('performs seasonal MMR soft-reset and archives permanent Past Season Rank Badges', () => {
+  it('performs continuous monotone seasonal MMR soft-reset with zero threshold jumps and archives badges', () => {
     expect(calculateSeasonSoftResetMmr(120)).toBe(120);
-    expect(calculateSeasonSoftResetMmr(500)).toBe(300);
-    expect(calculateSeasonSoftResetMmr(1400)).toBe(770);
-    expect(calculateSeasonSoftResetMmr(2400)).toBe(1100);
+    expect(calculateSeasonSoftResetMmr(500)).toBe(230);
+    expect(calculateSeasonSoftResetMmr(1400)).toBe(635);
+    expect(calculateSeasonSoftResetMmr(2400)).toBe(1105);
+
+    for (let mmr = 0; mmr < 4500; mmr++) {
+      const curr = calculateSeasonSoftResetMmr(mmr);
+      const next = calculateSeasonSoftResetMmr(mmr + 1);
+      expect(next).toBeGreaterThanOrEqual(curr);
+      expect(next - curr).toBeLessThanOrEqual(1);
+    }
 
     const p = {
       ...createDefaultProfile(),
@@ -548,5 +556,45 @@ describe('KuboClash core engine', () => {
       const largeCount = tray.filter((p) => p.cells.length >= 5).length;
       expect(largeCount).toBeLessThanOrEqual(1);
     }
+  });
+
+  it('prevents fever placement surge on streak-breaking L=0 moves, improves S3 wave solvability, and scales upper-tier VS bot pacing', () => {
+    const breakMove = calculateMoveScore({
+      placedCells: 4,
+      linesCleared: 0,
+      currentStreak: 10,
+      streakGraceUsed: 2,
+      bombCount: 0,
+      prismCount: 0,
+      allClear: false,
+    });
+    expect(breakMove.newStreak).toBe(0);
+    expect(breakMove.streakBroken).toBe(true);
+    expect(breakMove.placementPoints).toBe(40);
+    expect(breakMove.total).toBe(40);
+
+    // S_3 wave solvability: on moderate occupancy Classic boards, Slot 2 guard resolves waves cleanly
+    const rng = createRng(77777);
+    let solvedCount = 0;
+    for (let i = 0; i < 40; i++) {
+      const grid = createEmptyGrid();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if ((r + c) % 3 === 0 && r < 6) {
+            grid[r][c] = { filled: true, colorIndex: 1, special: 'none' };
+          }
+        }
+      }
+      const tray = generateTray(grid, rng, { strictSeeded: false });
+      if (canTrayWaveBeSolved(grid, tray)) solvedCount += 1;
+    }
+    expect(solvedCount).toBeGreaterThanOrEqual(36);
+
+    const masterBot = matchOpponentForRating(2100, { forcedRating: 2100 });
+    const gmBot = matchOpponentForRating(2900, { forcedRating: 2900 });
+    const legendBot = matchOpponentForRating(3600, { forcedRating: 3600 });
+    expect(masterBot.moveIntervalMs).toBe(1320);
+    expect(gmBot.moveIntervalMs).toBe(1150);
+    expect(legendBot.moveIntervalMs).toBe(1000);
   });
 });

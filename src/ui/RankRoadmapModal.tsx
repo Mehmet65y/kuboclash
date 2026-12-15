@@ -201,7 +201,7 @@ export const RankRoadmapModal: React.FC<RankRoadmapModalProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 2 }}>
                     <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8' }}>{rangeLabel}</span>
                     <span className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                      Haftalık +{tier.weeklyRewardTrophies} <TrophyArt size={12} />
+                      Sezonluk +{tier.weeklyRewardTrophies} <TrophyArt size={12} />
                     </span>
                   </div>
 

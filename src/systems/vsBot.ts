@@ -41,7 +41,9 @@ export function matchOpponentForRating(
   const league = getLeagueForRating(rating);
 
   let moveIntervalMs = 2600;
-  if (rating >= 1800) moveIntervalMs = 1320;
+  if (rating >= 3300) moveIntervalMs = 1000;
+  else if (rating >= 2500) moveIntervalMs = 1150;
+  else if (rating >= 1800) moveIntervalMs = 1320;
   else if (rating >= 1100) moveIntervalMs = 1620;
   else if (rating >= 650) moveIntervalMs = 1920;
   else if (rating >= 300) moveIntervalMs = 2220;

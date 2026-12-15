@@ -40,21 +40,21 @@ export function calculateSeasonSoftResetMmr(finalMmr: number): number {
     return Math.min(mmr, 150);
   }
   if (mmr < 700) {
-    return 250 + Math.round((mmr - 300) * 0.25);
+    return 150 + Math.round((mmr - 300) * 0.4);
   }
   if (mmr < 1200) {
-    return 450 + Math.round((mmr - 700) * 0.3);
+    return 310 + Math.round((mmr - 700) * 0.45);
   }
   if (mmr < 1800) {
-    return 700 + Math.round((mmr - 1200) * 0.35);
+    return 535 + Math.round((mmr - 1200) * 0.5);
   }
   if (mmr < 2500) {
-    return 950 + Math.round((mmr - 1800) * 0.25);
+    return 835 + Math.round((mmr - 1800) * 0.45);
   }
   if (mmr < 3300) {
-    return 1125 + Math.round((mmr - 2500) * 0.25);
+    return 1150 + Math.round((mmr - 2500) * 0.35);
   }
-  return 1325 + Math.min(475, Math.round((mmr - 3300) * 0.22));
+  return 1430 + Math.min(470, Math.round((mmr - 3300) * 0.25));
 }
 
 /** Number of non-clearing setup moves tolerated before an active streak resets (Block Blast 3-move cycle). */
@@ -63,13 +63,13 @@ export const COMBO_GRACE_MOVES = 2;
 /**
  * Progressive Block Blast-inspired multiplier curve with KuboClash balance:
  * - Early streaks (1–3) stay paced for 1v1 duels (1.0x -> 1.35x -> 1.78x)
- * - Sustained streaks accelerate cleanly toward a 30.0x ceiling for 20k–50k+ Classic runs.
+ * - Sustained streaks accelerate cleanly toward a 12.0x ceiling to curb runaway Classic inflation.
  */
 export function getStreakMultiplier(streak: number): number {
   const s = Math.max(0, Math.floor(streak));
   if (s <= 1) return 1;
   const raw = 1 + 0.35 * (s - 1) + 0.04 * (s - 1) * (s - 2);
-  return Math.min(30, Number(raw.toFixed(2)));
+  return Math.min(12, Number(raw.toFixed(2)));
 }
 
 export function calculateMoveScore(params: {
@@ -88,14 +88,13 @@ export function calculateMoveScore(params: {
   const graceUsed = Math.max(0, Math.floor(params.streakGraceUsed ?? 0));
 
   if (lines === 0) {
-    // Fever placement surge keeps high-streak setup pieces rewarding
-    const feverBonus =
-      params.currentStreak >= 6
-        ? Math.round(basePlacement * Math.min(1.5, (params.currentStreak - 4) * 0.15))
-        : 0;
-    const placementPoints = basePlacement + feverBonus;
-
     if (params.currentStreak > 0 && graceUsed < COMBO_GRACE_MOVES) {
+      // Fever placement surge applies only while preserving an active streak inside grace window
+      const feverBonus =
+        params.currentStreak >= 6
+          ? Math.round(basePlacement * Math.min(1.5, (params.currentStreak - 4) * 0.15))
+          : 0;
+      const placementPoints = basePlacement + feverBonus;
       return {
         total: placementPoints,
         placementPoints,
@@ -113,8 +112,8 @@ export function calculateMoveScore(params: {
     }
 
     return {
-      total: placementPoints,
-      placementPoints,
+      total: basePlacement,
+      placementPoints: basePlacement,
       linePoints: 0,
       crossBonus: 0,
       comboBonus: 0,

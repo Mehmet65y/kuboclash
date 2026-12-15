@@ -30,6 +30,7 @@ import { sound } from '../render/audio';
 import { BoardCanvas, BoardEffectEvent } from '../render/BoardCanvas';
 import { fitPieceCellSize, PieceMini } from '../render/PieceMini';
 import { ABILITY_CATALOG, PlayerProfile } from '../systems/economy';
+import { getActiveTrophyMultiplier } from '../systems/potions';
 import { haptics } from '../systems/haptics';
 import {
   AdventureLevel,
@@ -1155,7 +1156,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (scoreMet && linesMet && iceMet) {
         const stars = calculateAdventureStars(level, newScore, usedMoves);
         const bonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
-        const totalReward = level.rewardTrophies + bonus;
+        const alreadyDone = profile.completedLevels.includes(level.id);
+        const prevStars = profile.adventureStars?.[level.id] ?? 0;
+        const improvedStars = Math.max(0, stars - prevStars);
+        const trophyMult = getActiveTrophyMultiplier(profile);
+        const totalReward = Math.round(
+          (alreadyDone ? Math.max(2, improvedStars * 5) : level.rewardTrophies + bonus) * trophyMult
+        );
         sound.playWin();
         void haptics.success();
         setEndState({ kind: 'adventure_win', earnedTrophies: totalReward, stars });
@@ -1165,7 +1172,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       }
       return false;
     },
-    [mode, level, onAdventureWin, reportSessionOnce]
+    [mode, level, profile, onAdventureWin, reportSessionOnce]
   );
 
   const handleDeadlockGameOver = useCallback(
@@ -1449,9 +1456,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         }
 
         if (stuck) {
-          const won = nextScore > oppScoreRef.current;
-          const draw = nextScore === oppScoreRef.current;
-          finishVsMatch(won, draw, vsRemainingRef.current);
+          if (botRef.current?.stuck) {
+            const won = nextScore > oppScoreRef.current;
+            const draw = nextScore === oppScoreRef.current;
+            finishVsMatch(won, draw, vsRemainingRef.current);
+          } else {
+            // Player deadlocked twice while bot is still active: opponent wins cleanly (no self-deadlock win exploit)
+            finishVsMatch(false, false, vsRemainingRef.current);
+          }
         }
         return true;
       }
@@ -1727,6 +1739,11 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     setGrid(res.nextGrid);
     const nextIce = iceBrokenTotal + res.iceBroken;
     setIceBrokenTotal(nextIce);
+    if (res.goldCubesCleared > 0 && !isTrialMode) {
+      const bonusTrophies = res.goldCubesCleared * 2;
+      onEarnBonusTrophies?.(bonusTrophies, 'Altın Ateş Küpü');
+      sound.playUnlock();
+    }
     sound.playBomb();
     void haptics.heavy();
     effectSeqRef.current += 1;
@@ -1736,8 +1753,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       bombExplosions: [coord],
       prismChains: [],
       floatingText: 'BOMBA!',
-      floatingSubtitle: res.clearedCoords.length > 0 ? `${res.clearedCoords.length} KÜP` : undefined,
-      floatingColor: '#fb923c',
+      floatingSubtitle:
+        res.goldCubesCleared > 0 && !isTrialMode
+          ? `+${res.goldCubesCleared * 2} KUPA`
+          : res.clearedCoords.length > 0
+            ? `${res.clearedCoords.length} KÜP`
+            : undefined,
+      floatingColor: res.goldCubesCleared > 0 && !isTrialMode ? '#facc15' : '#fb923c',
       anchorCoord: coord,
       shake: true,
     });
