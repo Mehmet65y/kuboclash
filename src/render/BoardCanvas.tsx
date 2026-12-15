@@ -9,7 +9,7 @@ import {
 } from '../design/tokens';
 import { ClearPreview, Coord, GRID_SIZE, Grid, Piece } from '../engine/types';
 import { BlockSkin, GameTheme } from '../systems/themes';
-import { drawRoundedRect, drawStyledBlock } from './drawBlock';
+import { drawRoundedRect, drawStyledBlock, onBlenderSpritesReady } from './drawBlock';
 import { BoardEffectEvent, BoardVfxEngine } from './vfx';
 
 export type { BoardEffectEvent };
@@ -680,10 +680,13 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
     };
     document.addEventListener('visibilitychange', onVisibility);
 
+    const unsubSprites = onBlenderSpritesReady(requestRender);
+
     requestRender();
 
     return () => {
       destroyed = true;
+      unsubSprites();
       if (rafId !== 0) {
         cancelAnimationFrame(rafId);
       }

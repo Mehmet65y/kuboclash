@@ -94,6 +94,7 @@ export const TrophyArt: React.FC<IconProps> = ({ size = 20, className, style }) 
         height={size}
         alt=""
         aria-hidden="true"
+        decoding="async"
         className={className}
         style={{
           objectFit: 'contain',
@@ -184,6 +185,7 @@ export const CrownArt: React.FC<IconProps> = ({
         height={size}
         alt=""
         aria-hidden="true"
+        decoding="async"
         className={className}
         style={{
           objectFit: 'contain',
@@ -293,6 +295,7 @@ export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: str
         height={size}
         alt=""
         aria-hidden="true"
+        decoding="async"
         className={className}
         style={{
           objectFit: 'contain',
@@ -383,6 +386,7 @@ export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: str
           height={size}
           alt=""
           aria-hidden="true"
+          decoding="async"
           className={className}
           style={{
             objectFit: 'contain',
@@ -569,6 +573,7 @@ export const AbilityIconArt: React.FC<{
         height={size}
         alt=""
         aria-hidden="true"
+        decoding="async"
         style={{
           objectFit: 'contain',
           filter: 'drop-shadow(0 4px 8px rgba(9, 16, 42, 0.45))',
@@ -724,6 +729,7 @@ export const IcePowerup3DArt: React.FC<IconProps> = ({ size = 36, className, sty
     height={size}
     alt=""
     aria-hidden="true"
+    decoding="async"
     className={className}
     style={{ objectFit: 'contain', filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))', ...style }}
   />
@@ -737,6 +743,7 @@ export const PrismPowerup3DArt: React.FC<IconProps> = ({ size = 36, className, s
     height={size}
     alt=""
     aria-hidden="true"
+    decoding="async"
     className={className}
     style={{ objectFit: 'contain', filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))', ...style }}
   />
@@ -750,6 +757,7 @@ export const LuckyWheel3DArt: React.FC<IconProps> = ({ size = 48, className, sty
     height={size}
     alt=""
     aria-hidden="true"
+    decoding="async"
     className={className}
     style={{ objectFit: 'contain', filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.46))', ...style }}
   />
@@ -763,6 +771,7 @@ export const PiggyBank3DArt: React.FC<IconProps> = ({ size = 56, className, styl
     height={size}
     alt=""
     aria-hidden="true"
+    decoding="async"
     className={className}
     style={{ objectFit: 'contain', filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.46))', ...style }}
   />
@@ -776,6 +785,43 @@ export const BlockSetSample3DArt: React.FC<IconProps> = ({ size = 56, className,
     height={size}
     alt=""
     aria-hidden="true"
+    decoding="async"
+    className={className}
+    style={{
+      objectFit: 'contain',
+      filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.44))',
+      ...style,
+    }}
+  />
+);
+
+/** Blender 3D Emerald Jade Block Set Cluster */
+export const BlockSetEmerald3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
+  <img
+    src="/assets/3d/block-set-emerald.webp"
+    width={size}
+    height={size}
+    alt=""
+    aria-hidden="true"
+    decoding="async"
+    className={className}
+    style={{
+      objectFit: 'contain',
+      filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.44))',
+      ...style,
+    }}
+  />
+);
+
+/** Blender 3D Royal Gold Block Set Cluster */
+export const BlockSetGold3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
+  <img
+    src="/assets/3d/block-set-gold.webp"
+    width={size}
+    height={size}
+    alt=""
+    aria-hidden="true"
+    decoding="async"
     className={className}
     style={{
       objectFit: 'contain',
@@ -793,6 +839,7 @@ export const Chest3DArt: React.FC<IconProps> = ({ size = 64, className, style })
     height={size}
     alt=""
     aria-hidden="true"
+    decoding="async"
     className={className}
     style={{
       objectFit: 'contain',

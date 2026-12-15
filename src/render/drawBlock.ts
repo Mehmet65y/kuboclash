@@ -195,6 +195,123 @@ function applyCeramicMicroTexture(
 const MAX_TILE_SPRITES = 256;
 const tileSpriteCache = new Map<string, HTMLCanvasElement>();
 
+const BLENDER_TILE_URL_MAP: Record<string, string> = {
+  sky: '/assets/3d/block-tile-sky.webp',
+  rose: '/assets/3d/block-tile-rose.webp',
+  amber: '/assets/3d/block-tile-amber.webp',
+  emerald: '/assets/3d/block-tile-emerald.webp',
+  violet: '/assets/3d/block-tile-violet.webp',
+  orange: '/assets/3d/block-tile-orange.webp',
+  teal: '/assets/3d/block-tile-teal.webp',
+};
+
+const BLENDER_SPECIAL_URL_MAP: Partial<Record<SpecialType, string>> = {
+  bomb: '/assets/3d/powerup-bomb.webp',
+  ice: '/assets/3d/powerup-ice.webp',
+  prism: '/assets/3d/powerup-prism.webp',
+  gold_cup: '/assets/3d/trophy-royal.webp',
+};
+
+const blenderSpriteImages = new Map<string, HTMLImageElement>();
+const spriteReadyListeners = new Set<() => void>();
+let spritesPreloaded = false;
+
+function evictBakedSkinSprites(skinPrefix: string) {
+  const prefix = `${skinPrefix}:`;
+  for (const [key, sprite] of tileSpriteCache.entries()) {
+    if (key.startsWith(prefix)) {
+      sprite.width = 0;
+      sprite.height = 0;
+      tileSpriteCache.delete(key);
+    }
+  }
+}
+
+function notifySpritesReady() {
+  for (const listener of spriteReadyListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore individual subscriber errors so other canvases still refresh
+    }
+  }
+}
+
+/**
+ * Subscribe to asynchronous Blender 3D WebP sprite load completions.
+ * Returns an unsubscribe cleanup callback.
+ */
+export function onBlenderSpritesReady(listener: () => void): () => void {
+  spriteReadyListeners.add(listener);
+  return () => {
+    spriteReadyListeners.delete(listener);
+  };
+}
+
+/**
+ * Preload all Blender-rendered 3D ceramic tile WebPs and special powerup WebPs once.
+ * Safe no-op in SSR/headless environments lacking global `Image`.
+ */
+export function preloadBlenderBlockSprites(): void {
+  if (spritesPreloaded || typeof Image === 'undefined') return;
+  spritesPreloaded = true;
+
+  const loadEntry = (cacheKey: string, url: string, skinToInvalidate: string | null) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (skinToInvalidate) {
+        evictBakedSkinSprites(skinToInvalidate);
+      }
+      notifySpritesReady();
+    };
+    img.src = url;
+    blenderSpriteImages.set(cacheKey, img);
+  };
+
+  for (const [colorId, url] of Object.entries(BLENDER_TILE_URL_MAP)) {
+    loadEntry(`tile:${colorId}`, url, 'classic');
+  }
+  for (const [special, url] of Object.entries(BLENDER_SPECIAL_URL_MAP)) {
+    if (url) {
+      loadEntry(`special:${special}`, url, null);
+    }
+  }
+}
+
+export function getBlenderTileSprite(colorId: string): HTMLImageElement | null {
+  preloadBlenderBlockSprites();
+  const img = blenderSpriteImages.get(`tile:${colorId}`);
+  if (img && img.complete && img.naturalWidth > 0) {
+    return img;
+  }
+  return null;
+}
+
+export function getBlenderSpecialSprite(special: SpecialType): HTMLImageElement | null {
+  if (special === 'none') return null;
+  preloadBlenderBlockSprites();
+  const img = blenderSpriteImages.get(`special:${special}`);
+  if (img && img.complete && img.naturalWidth > 0) {
+    return img;
+  }
+  return null;
+}
+
+function drawCenteredSpecialSprite(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  cx: number,
+  cy: number,
+  spriteSize: number
+) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, cx - spriteSize / 2, cy - spriteSize / 2, spriteSize, spriteSize);
+  ctx.restore();
+}
+
 export function clearBlockSpriteCache() {
   for (const sprite of tileSpriteCache.values()) {
     sprite.width = 0;
@@ -234,6 +351,19 @@ function renderBaseTileToContext(
   drawRoundedRect(ctx, bx + shadowOffsetX, by + shadowOffsetY, bs, bs, radius);
   ctx.fillStyle = skin.shadow || SHADOW_TOKENS.blockCastShadow;
   ctx.fill();
+
+  // Bake AAA Blender 3D ceramic tile into offscreen cache for the classic studio skin when loaded
+  if (skin.id === 'classic') {
+    const blenderTile = getBlenderTileSprite(token.id);
+    if (blenderTile) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(blenderTile, bx, by, bs, bs);
+      ctx.restore();
+      return;
+    }
+  }
 
   // Clip all 4 beveled facets + plateau + micro-texture cleanly inside rounded silhouette
   ctx.save();
@@ -675,7 +805,8 @@ export function drawStyledBlock(
     skin.id === 'galaxy' ||
     (special === 'ice' && iceHp > 1) ||
     special === 'bomb' ||
-    special === 'prism';
+    special === 'prism' ||
+    special === 'gold_cup';
 
   // Fast path: plain cached block with no scale/alpha/special avoids ctx.save/restore stack churn
   if (sprite && alpha === 1 && scaleX === 1 && scaleY === 1 && !needsSpecialOverlay) {
@@ -757,35 +888,40 @@ export function drawStyledBlock(
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const arm = bs * 0.26;
-    ctx.lineCap = 'round';
-    // Deep arctic navy backing stroke for instant contrast
-    ctx.strokeStyle = '#0c4a6e';
-    ctx.lineWidth = Math.max(2.1, bs * 0.085);
-    for (let i = 0; i < 3; i++) {
-      const ang = (Math.PI / 3) * i;
+    const ice3d = getBlenderSpecialSprite('ice');
+    if (ice3d) {
+      drawCenteredSpecialSprite(ctx, ice3d, cx, cy, bs * 0.80);
+    } else {
+      const arm = bs * 0.26;
+      ctx.lineCap = 'round';
+      // Deep arctic navy backing stroke for instant contrast
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = Math.max(2.1, bs * 0.085);
+      for (let i = 0; i < 3; i++) {
+        const ang = (Math.PI / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(ang) * arm, cy - Math.sin(ang) * arm);
+        ctx.lineTo(cx + Math.cos(ang) * arm, cy + Math.sin(ang) * arm);
+        ctx.stroke();
+      }
+      // Crisp frost white crystal arms
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = Math.max(1.1, bs * 0.042);
+      for (let i = 0; i < 3; i++) {
+        const ang = (Math.PI / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(ang) * (arm * 0.9), cy - Math.sin(ang) * (arm * 0.9));
+        ctx.lineTo(cx + Math.cos(ang) * (arm * 0.9), cy + Math.sin(ang) * (arm * 0.9));
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(cx - Math.cos(ang) * arm, cy - Math.sin(ang) * arm);
-      ctx.lineTo(cx + Math.cos(ang) * arm, cy + Math.sin(ang) * arm);
+      ctx.arc(cx, cy, bs * 0.08, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
-    // Crisp frost white crystal arms
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = Math.max(1.1, bs * 0.042);
-    for (let i = 0; i < 3; i++) {
-      const ang = (Math.PI / 3) * i;
-      ctx.beginPath();
-      ctx.moveTo(cx - Math.cos(ang) * (arm * 0.9), cy - Math.sin(ang) * (arm * 0.9));
-      ctx.lineTo(cx + Math.cos(ang) * (arm * 0.9), cy + Math.sin(ang) * (arm * 0.9));
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#f8fafc';
-    ctx.strokeStyle = '#0c4a6e';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, bs * 0.08, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
   } else if (special === 'bomb') {
     const pulse = 0.7 + 0.3 * Math.sin(timeMs * 0.011);
     drawRoundedRect(ctx, bx + 1, by + 1, bs - 2, bs - 2, radius);
@@ -793,39 +929,44 @@ export function drawStyledBlock(
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // High-contrast deep navy-slate bomb core (zero #000000)
-    const r = bs * 0.27;
-    ctx.fillStyle = '#111e42';
-    ctx.beginPath();
-    ctx.arc(cx - 1, cy + 2, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fb923c';
-    ctx.lineWidth = 1.65;
-    ctx.stroke();
+    const bomb3d = getBlenderSpecialSprite('bomb');
+    if (bomb3d) {
+      drawCenteredSpecialSprite(ctx, bomb3d, cx, cy, bs * 0.84);
+    } else {
+      // High-contrast deep navy-slate bomb core (zero #000000)
+      const r = bs * 0.27;
+      ctx.fillStyle = '#111e42';
+      ctx.beginPath();
+      ctx.arc(cx - 1, cy + 2, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 1.65;
+      ctx.stroke();
 
-    // 135-deg top-left highlight crescent on bomb sphere
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.56)';
-    ctx.beginPath();
-    ctx.arc(cx - r * 0.42, cy + 2 - r * 0.38, r * 0.27, 0, Math.PI * 2);
-    ctx.fill();
+      // 135-deg top-left highlight crescent on bomb sphere
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.56)';
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.42, cy + 2 - r * 0.38, r * 0.27, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Fuse & live pulsing ember spark
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 1.9;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx + r * 0.4, cy + 2 - r * 0.8);
-    ctx.quadraticCurveTo(cx + r * 0.9, cy - r * 1.2, cx + r * 1.15, cy - r * 0.85);
-    ctx.stroke();
+      // Fuse & live pulsing ember spark
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + r * 0.4, cy + 2 - r * 0.8);
+      ctx.quadraticCurveTo(cx + r * 0.9, cy - r * 1.2, cx + r * 1.15, cy - r * 0.85);
+      ctx.stroke();
 
-    ctx.fillStyle = '#fb923c';
-    ctx.beginPath();
-    ctx.arc(cx + r * 1.15, cy - r * 0.85, bs * (0.085 + 0.03 * pulse), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef9c3';
-    ctx.beginPath();
-    ctx.arc(cx + r * 1.15, cy - r * 0.85, bs * 0.044, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(cx + r * 1.15, cy - r * 0.85, bs * (0.085 + 0.03 * pulse), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(cx + r * 1.15, cy - r * 0.85, bs * 0.044, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (special === 'prism') {
     const pulse = 0.72 + 0.28 * Math.sin(timeMs * 0.009);
     // Multi-faceted crystalline cut overlay
@@ -862,24 +1003,29 @@ export function drawStyledBlock(
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // High-contrast 8-point prism star with navy outline so it pops on bright blocks too
-    const outer = bs * 0.31;
-    const inner = bs * 0.105;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const rad = i % 2 === 0 ? outer : inner;
-      const ang = (Math.PI / 4) * i - Math.PI / 2;
-      const px = cx + Math.cos(ang) * rad;
-      const py = cy + Math.sin(ang) * rad;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    const prism3d = getBlenderSpecialSprite('prism');
+    if (prism3d) {
+      drawCenteredSpecialSprite(ctx, prism3d, cx, cy, bs * 0.86);
+    } else {
+      // High-contrast 8-point prism star with navy outline so it pops on bright blocks too
+      const outer = bs * 0.31;
+      const inner = bs * 0.105;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rad = i % 2 === 0 ? outer : inner;
+        const ang = (Math.PI / 4) * i - Math.PI / 2;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
+      ctx.lineWidth = Math.max(1.5, bs * 0.055);
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
     }
-    ctx.closePath();
-    ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
-    ctx.lineWidth = Math.max(1.5, bs * 0.055);
-    ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
-    ctx.fill();
   } else if (special === 'gold_cup') {
     const pulse = 0.72 + 0.28 * Math.sin(timeMs * 0.01);
     drawRoundedRect(ctx, bx + 1, by + 1, bs - 2, bs - 2, radius);
@@ -887,22 +1033,27 @@ export function drawStyledBlock(
     ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    // Sculpted Gold Cup / Trophy Crest inside block
-    const r = bs * 0.25;
-    ctx.fillStyle = '#fef08a';
-    ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
-    ctx.lineWidth = Math.max(1.4, bs * 0.05);
-    ctx.beginPath();
-    ctx.moveTo(cx - r, cy - r * 0.8);
-    ctx.lineTo(cx + r, cy - r * 0.8);
-    ctx.lineTo(cx + r * 0.65, cy + r * 0.25);
-    ctx.lineTo(cx - r * 0.65, cy + r * 0.25);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const cup3d = getBlenderSpecialSprite('gold_cup');
+    if (cup3d) {
+      drawCenteredSpecialSprite(ctx, cup3d, cx, cy, bs * 0.84);
+    } else {
+      // Sculpted Gold Cup / Trophy Crest inside block
+      const r = bs * 0.25;
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = SHADOW_TOKENS.popupStroke;
+      ctx.lineWidth = Math.max(1.4, bs * 0.05);
+      ctx.beginPath();
+      ctx.moveTo(cx - r, cy - r * 0.8);
+      ctx.lineTo(cx + r, cy - r * 0.8);
+      ctx.lineTo(cx + r * 0.65, cy + r * 0.25);
+      ctx.lineTo(cx - r * 0.65, cy + r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillRect(cx - r * 0.22, cy + r * 0.25, r * 0.44, r * 0.5);
-    ctx.fillRect(cx - r * 0.6, cy + r * 0.72, r * 1.2, r * 0.28);
+      ctx.fillRect(cx - r * 0.22, cy + r * 0.25, r * 0.44, r * 0.5);
+      ctx.fillRect(cx - r * 0.6, cy + r * 0.72, r * 1.2, r * 0.28);
+    }
   }
 
   ctx.restore();
