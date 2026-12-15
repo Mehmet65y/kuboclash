@@ -1,6 +1,11 @@
 import { VsRewardResult, VsRoomMode } from '../engine/types';
 import { PlayerProfile } from './economy';
 import { LeaderboardEntry, LeaderboardTab } from './leaderboard';
+import {
+  clearCachedSessionToken,
+  getOrCreateSessionToken,
+  requestSessionToken,
+} from './sessionClient';
 import { isValidVsEmoteId, MmrFilterMode, VsArenaTier, VsEmoteId, VsOpenRoom } from './vsModes';
 
 export interface PresenceSnapshot {
@@ -145,7 +150,6 @@ export class MultiplayerClient {
   private lastProfile: PlayerProfile | null = null;
   private lastHelloSignature: string | null = null;
   private onlineCleanup: (() => void) | null = null;
-  private sessionTokens = new Map<string, { token: string; expiresAt: number }>();
 
   public connected = false;
   public presence: PresenceSnapshot | null = null;
@@ -388,11 +392,21 @@ export class MultiplayerClient {
     }
     if (type === 'vs:match_resumed') {
       const rawRemSec =
-        typeof data.remainingSeconds === 'number'
-          ? data.remainingSeconds
-          : typeof data.remainingMs === 'number'
-            ? Math.ceil(data.remainingMs / 1000)
-            : undefined;
+        typeof data.remainingSec === 'number'
+          ? data.remainingSec
+          : typeof data.remainingSeconds === 'number'
+            ? data.remainingSeconds
+            : typeof data.remainingMs === 'number'
+              ? Math.ceil(data.remainingMs / 1000)
+              : undefined;
+      const rawYourScore =
+        typeof data.myScore === 'number'
+          ? data.myScore
+          : typeof data.yourScore === 'number'
+            ? data.yourScore
+            : typeof data.score === 'number'
+              ? data.score
+              : undefined;
       this.emit({
         type: 'vs:match_resumed',
         matchId: String(data.matchId || ''),
@@ -404,12 +418,7 @@ export class MultiplayerClient {
             ? data.roomMode
             : undefined,
         remainingSeconds: rawRemSec,
-        yourScore:
-          typeof data.yourScore === 'number'
-            ? data.yourScore
-            : typeof data.score === 'number'
-              ? data.score
-              : undefined,
+        yourScore: rawYourScore,
         opponentScore: typeof data.opponentScore === 'number' ? data.opponentScore : undefined,
         opponentEliminated: typeof data.opponentEliminated === 'boolean' ? data.opponentEliminated : undefined,
         opponentBoard: typeof data.opponentBoard === 'string' ? data.opponentBoard : undefined,
@@ -424,12 +433,18 @@ export class MultiplayerClient {
         typeof data.connected === 'boolean'
           ? data.connected
           : rawStatus !== 'disconnected' && rawStatus !== 'offline';
+      const rawGraceSec =
+        typeof data.graceSeconds === 'number'
+          ? data.graceSeconds
+          : typeof data.graceMs === 'number'
+            ? Math.ceil(data.graceMs / 1000)
+            : undefined;
       this.emit({
         type: 'vs:opponent_status',
         matchId: String(data.matchId || ''),
         status: rawStatus,
         connected: isConnected,
-        graceSeconds: typeof data.graceSeconds === 'number' ? data.graceSeconds : undefined,
+        graceSeconds: rawGraceSec,
         message: typeof data.message === 'string' ? data.message : undefined,
       });
       return;
@@ -627,76 +642,14 @@ export class MultiplayerClient {
     }
   }
 
-  private static readonly SESSION_TOKEN_TTL_MS = 14 * 60 * 1000;
-  private static readonly SESSION_REFRESH_BUFFER_MS = 60 * 1000;
-
-  private decodeTokenExpiry(token: string): number {
-    const fallback = Date.now() + MultiplayerClient.SESSION_TOKEN_TTL_MS;
-    try {
-      const parts = token.split('.');
-      const payloadSegment = parts.length === 3 ? parts[1] : parts.length === 2 ? parts[0] : null;
-      if (!payloadSegment) return fallback;
-      const base64 = payloadSegment.replace(/-/g, '+').replace(/_/g, '/');
-      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-      const jsonStr =
-        typeof atob === 'function'
-          ? atob(padded)
-          : typeof Buffer !== 'undefined'
-            ? Buffer.from(padded, 'base64').toString('utf8')
-            : '';
-      if (!jsonStr) return fallback;
-      const payload = JSON.parse(jsonStr) as { exp?: unknown };
-      if (typeof payload.exp === 'number' && Number.isFinite(payload.exp)) {
-        return payload.exp < 1e12 ? payload.exp * 1000 : payload.exp;
-      }
-    } catch {
-      // Ignore malformed token payload and use client TTL fallback
-    }
-    return fallback;
-  }
-
-  private async getSessionToken(playerId: string, forceRefresh = false): Promise<string | null> {
-    if (!playerId) return null;
-    if (!forceRefresh) {
-      const cached = this.sessionTokens.get(playerId);
-      if (cached && cached.expiresAt - Date.now() > MultiplayerClient.SESSION_REFRESH_BUFFER_MS) {
-        return cached.token;
-      }
-    }
-    this.sessionTokens.delete(playerId);
-    try {
-      const res = await fetch(`${getApiBase()}/api/session`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId }),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json().catch(() => null)) as {
-        token?: string;
-        sessionToken?: string;
-        session?: string;
-      } | null;
-      const token = data?.token ?? data?.sessionToken ?? data?.session ?? null;
-      if (typeof token === 'string' && token.length > 0) {
-        this.sessionTokens.set(playerId, {
-          token,
-          expiresAt: this.decodeTokenExpiry(token),
-        });
-        return token;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
   public async submitClassicScore(profile: PlayerProfile, score: number): Promise<void> {
+    const apiBase = getApiBase();
     const postScore = async (sessionToken: string | null) => {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (sessionToken) {
         headers['X-Kubo-Session'] = sessionToken;
       }
-      return fetch(`${getApiBase()}/api/leaderboard/submit`, {
+      return fetch(`${apiBase}/api/leaderboard/submit`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -709,11 +662,11 @@ export class MultiplayerClient {
     };
 
     try {
-      const sessionToken = await this.getSessionToken(profile.id);
+      const sessionToken = await getOrCreateSessionToken(apiBase, profile.id);
       const res = await postScore(sessionToken);
       if (res.status === 401) {
-        this.sessionTokens.delete(profile.id);
-        const freshToken = await this.getSessionToken(profile.id, true);
+        clearCachedSessionToken(profile.id);
+        const freshToken = await requestSessionToken(apiBase, profile.id);
         if (freshToken) {
           await postScore(freshToken);
         }

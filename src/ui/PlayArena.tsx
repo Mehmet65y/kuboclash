@@ -821,6 +821,10 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
             window.clearTimeout(vsOfflineFinishFallbackRef.current);
             vsOfflineFinishFallbackRef.current = null;
           }
+          if (typeof ev.yourScore === 'number' && ev.yourScore > scoreRef.current) {
+            scoreRef.current = ev.yourScore;
+            setScore(ev.yourScore);
+          }
           if (typeof ev.opponentScore === 'number') {
             setOppScore(ev.opponentScore);
           }

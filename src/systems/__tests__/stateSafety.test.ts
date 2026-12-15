@@ -283,8 +283,8 @@ describe('MultiplayerClient: Online Recovery, syncProfile & VS Resume Events', (
       data: JSON.stringify({
         type: 'vs:opponent_status',
         matchId: 'm_99',
-        status: 'disconnected',
-        graceSeconds: 15,
+        connected: false,
+        graceMs: 12_000,
       }),
     });
 
@@ -292,7 +292,8 @@ describe('MultiplayerClient: Online Recovery, syncProfile & VS Resume Events', (
       data: JSON.stringify({
         type: 'vs:match_resumed',
         matchId: 'm_99',
-        remainingMs: 41_200,
+        remainingSec: 42,
+        myScore: 310,
         opponentScore: 640,
         opponentEliminated: false,
         finished: false,
@@ -304,7 +305,7 @@ describe('MultiplayerClient: Online Recovery, syncProfile & VS Resume Events', (
       matchId: 'm_99',
       status: 'disconnected',
       connected: false,
-      graceSeconds: 15,
+      graceSeconds: 12,
       message: undefined,
     });
 
@@ -316,7 +317,7 @@ describe('MultiplayerClient: Online Recovery, syncProfile & VS Resume Events', (
       roomCode: undefined,
       roomMode: undefined,
       remainingSeconds: 42,
-      yourScore: undefined,
+      yourScore: 310,
       opponentScore: 640,
       opponentEliminated: false,
       opponentBoard: undefined,
@@ -326,5 +327,37 @@ describe('MultiplayerClient: Online Recovery, syncProfile & VS Resume Events', (
 
     unsub();
     client.disconnect();
+  });
+
+  it('submits classic scores through shared sessionClient with deviceSecret binding', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ token: 'tok.payload.sig' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new MultiplayerClient();
+    const profile = { ...createDefaultProfile(), id: `player_mp_${Date.now()}` };
+    await client.submitClassicScore(profile, 1450);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [sessionUrl, sessionInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(sessionUrl).toContain('/api/session');
+    const sessionBody = JSON.parse(String(sessionInit.body));
+    expect(sessionBody.playerId).toBe(profile.id);
+    expect(typeof sessionBody.deviceSecret).toBe('string');
+    expect(sessionBody.deviceSecret.length).toBeGreaterThanOrEqual(24);
+
+    const [submitUrl, submitInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(submitUrl).toContain('/api/leaderboard/submit');
+    expect((submitInit.headers as Record<string, string>)['X-Kubo-Session']).toBe('tok.payload.sig');
   });
 });
