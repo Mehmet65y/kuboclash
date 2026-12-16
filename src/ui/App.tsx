@@ -109,7 +109,7 @@ import { HomeScreen } from './HomeScreen';
 import {
   addPiggyBankTrophies,
 } from '../systems/piggyBank';
-import { applyLuckyWheelSpin, WheelWedge } from '../systems/luckyWheel';
+import { applyLuckyWheelSpin, canAdSpinWheel, WheelWedge } from '../systems/luckyWheel';
 import {
   activatePotion,
   getActiveScoreMultiplier,
@@ -1274,6 +1274,10 @@ const MainGameApp: React.FC = () => {
     mode: 'free' | 'ad' | 'trophies'
   ): Promise<{ wedge: WheelWedge; wedgeIndex: number } | null> => {
     if (wheelSpinning) return null;
+    if (mode === 'ad' && !canAdSpinWheel(profileRef.current.luckyWheel)) {
+      showToast('Bugünkü reklamlı çark hakkını zaten kullandın.');
+      return null;
+    }
     setWheelSpinning(true);
     if (mode === 'ad') {
       const outcome = await claimRewardedAd('daily_trophies');

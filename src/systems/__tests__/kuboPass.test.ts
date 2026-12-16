@@ -9,6 +9,7 @@ import {
   claimKuboPassTier,
   countClaimableKuboPassRewards,
   KUBO_PASS_GOLD_COST,
+  KUBO_PASS_TIERS,
   syncKuboPassState,
   unlockKuboPassGold,
 } from '../kuboPass';
@@ -16,7 +17,15 @@ import { KUBO_PASS_GOLD_BUNDLE } from '../storeBundles';
 
 describe('Kubo Pass 20-Tier Seasonal Progression', () => {
   it('awards XP even on short/lost sessions and unlocks free + gold track rewards', () => {
-    let profile = { ...createDefaultProfile(), trophies: 300 };
+    expect(KUBO_PASS_GOLD_COST).toBe(450);
+    const totalGoldDirectTrophies = KUBO_PASS_TIERS.reduce(
+      (sum, tier) => sum + (tier.goldReward.kind === 'trophies' ? (tier.goldReward.trophies ?? 0) : 0),
+      0
+    );
+    expect(totalGoldDirectTrophies).toBe(264);
+    expect(KUBO_PASS_TIERS[19].goldReward.themeId).toBe('aurora-forge');
+
+    let profile = { ...createDefaultProfile(), trophies: 500 };
 
     // Lost/short game still gives >= 15 XP
     const shortRes = awardKuboPassXp(profile, { score: 80, linesCleared: 0, won: false }, '2026-12');
@@ -33,10 +42,10 @@ describe('Kubo Pass 20-Tier Seasonal Progression', () => {
     // Gold track cannot be claimed before unlock
     expect(claimKuboPassTier(profile, 1, 'gold', '2026-12')).toBeNull();
 
-    // Unlock Gold Pass for 250 trophies
+    // Unlock Gold Pass for 450 trophies
     const unlocked = unlockKuboPassGold(profile, '2026-12');
     expect(unlocked).not.toBeNull();
-    expect(unlocked!.trophies).toBe(300 - KUBO_PASS_GOLD_COST);
+    expect(unlocked!.trophies).toBe(500 - KUBO_PASS_GOLD_COST);
     profile = unlocked!;
 
     const free1 = claimKuboPassTier(profile, 1, 'free', '2026-12');

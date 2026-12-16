@@ -22,11 +22,16 @@ import {
 } from '../piggyBank';
 import {
   applyLuckyWheelSpin,
+  canAdSpinWheel,
   canFreeSpinWheel,
+  getRemainingWheelAdSpins,
   getWheelDropRates,
   LUCKY_WHEEL_TROPHY_COST,
+  MAX_DAILY_WHEEL_AD_SPINS,
+  pickWeightedWedgeIndex,
   WHEEL_WEDGES,
 } from '../luckyWheel';
+import { createRng } from '../../engine/rng';
 import {
   activatePotion,
   formatRemainingBuff,
@@ -265,5 +270,58 @@ describe('Kubo Kumbara (Piggy Bank) & Şans Çarkı (Lucky Wheel)', () => {
     expect(claimLoginStreakReward(profile, day1Past)).toBeNull();
     expect(claimDailyAllQuestsChest(profile, day1Past)).toBeNull();
     expect(claimDailyQuestReward(profile, quests[0].id, day1Past)).toBeNull();
+  });
+
+  it('caps Lucky Wheel rewarded ad spins to 1/day, resets next day, and stays backward-compatible with v1 profiles', () => {
+    const day1 = new Date('2026-12-10T12:00:00Z');
+    const day2 = new Date('2026-12-11T12:00:00Z');
+    const day0Past = new Date('2026-12-09T12:00:00Z');
+
+    // Legacy v1 profile without adSpinsToday / lastAdSpinDateKey fields
+    const legacyProfile = {
+      ...createDefaultProfile(),
+      luckyWheel: {
+        lastFreeSpinDateKey: null,
+        totalSpins: 3,
+      },
+    };
+    expect(MAX_DAILY_WHEEL_AD_SPINS).toBe(1);
+    expect(canAdSpinWheel(legacyProfile.luckyWheel, day1)).toBe(true);
+    expect(getRemainingWheelAdSpins(legacyProfile.luckyWheel, day1)).toBe(1);
+
+    const ad1 = applyLuckyWheelSpin(legacyProfile, 'ad', day1, 0.25);
+    expect(ad1).not.toBeNull();
+    expect(canAdSpinWheel(ad1!.nextProfile.luckyWheel, day1)).toBe(false);
+    expect(getRemainingWheelAdSpins(ad1!.nextProfile.luckyWheel, day1)).toBe(0);
+
+    // 2nd ad spin on the same day is blocked
+    expect(applyLuckyWheelSpin(ad1!.nextProfile, 'ad', day1, 0.25)).toBeNull();
+
+    // Clock rollback to day0Past is also blocked
+    expect(canAdSpinWheel(ad1!.nextProfile.luckyWheel, day0Past)).toBe(false);
+    expect(applyLuckyWheelSpin(ad1!.nextProfile, 'ad', day0Past, 0.25)).toBeNull();
+
+    // Next day resets to 1 ad spin
+    expect(canAdSpinWheel(ad1!.nextProfile.luckyWheel, day2)).toBe(true);
+    expect(getRemainingWheelAdSpins(ad1!.nextProfile.luckyWheel, day2)).toBe(1);
+  });
+
+  it('proves Lucky Wheel empirical RNG frequencies match stated drop rates across 100,000 spins', () => {
+    const rng = createRng(20261215);
+    const totalSpins = 100_000;
+    const counts = new Array<number>(WHEEL_WEDGES.length).fill(0);
+
+    for (let i = 0; i < totalSpins; i++) {
+      counts[pickWeightedWedgeIndex(rng.next())] += 1;
+    }
+
+    const stated = getWheelDropRates();
+    expect(stated.reduce((sum, r) => sum + r.percentage, 0)).toBeCloseTo(100, 1);
+
+    for (let i = 0; i < WHEEL_WEDGES.length; i++) {
+      const empiricalPct = (counts[i] / totalSpins) * 100;
+      const diffPct = Math.abs(empiricalPct - stated[i].percentage);
+      expect(diffPct).toBeLessThanOrEqual(0.5);
+    }
   });
 });

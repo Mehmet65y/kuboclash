@@ -164,11 +164,14 @@ describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
     }
     for (const bundle of TL_STORE_BUNDLES) {
       if (bundle.artworkUrl) {
+        expect(bundle.artworkUrl.endsWith('.svg')).toBe(false);
         const filePath = path.join(publicDir, bundle.artworkUrl.replace(/^\//, ''));
         expect(fs.existsSync(filePath)).toBe(true);
       }
       for (const tId of bundle.contents.themes ?? []) {
-        expect(GAME_THEMES.some((t) => t.id === tId)).toBe(true);
+        const theme = GAME_THEMES.find((t) => t.id === tId);
+        expect(theme).toBeDefined();
+        expect(theme!.imageUrl.endsWith('.webp')).toBe(true);
       }
       for (const sId of bundle.contents.skins ?? []) {
         expect(BLOCK_SKINS.some((s) => s.id === sId)).toBe(true);

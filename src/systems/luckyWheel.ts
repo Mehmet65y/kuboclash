@@ -7,6 +7,8 @@ export interface LuckyWheelState {
   lastFreeSpinDateKey: string | null;
   totalSpins: number;
   maxSeenDateKey?: string;
+  adSpinsToday?: number;
+  lastAdSpinDateKey?: string | null;
 }
 
 export type WheelWedgeRarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -34,6 +36,7 @@ export interface WheelWedge {
 }
 
 export const LUCKY_WHEEL_TROPHY_COST = 90;
+export const MAX_DAILY_WHEEL_AD_SPINS = 1;
 
 export const WHEEL_WEDGES: readonly WheelWedge[] = [
   {
@@ -128,6 +131,8 @@ export function createInitialLuckyWheelState(): LuckyWheelState {
   return {
     lastFreeSpinDateKey: null,
     totalSpins: 0,
+    adSpinsToday: 0,
+    lastAdSpinDateKey: null,
   };
 }
 
@@ -140,15 +145,22 @@ export function syncLuckyWheelState(
     typeof state?.lastFreeSpinDateKey === 'string' && state.lastFreeSpinDateKey.length > 0
       ? state.lastFreeSpinDateKey
       : null;
-  const prevMax = [state?.maxSeenDateKey, lastFree]
+  const lastAd =
+    typeof state?.lastAdSpinDateKey === 'string' && state.lastAdSpinDateKey.length > 0
+      ? state.lastAdSpinDateKey
+      : null;
+  const prevMax = [state?.maxSeenDateKey, lastFree, lastAd]
     .filter((d): d is string => typeof d === 'string' && d.length > 0)
     .sort()
     .pop();
   const maxSeenDateKey = prevMax && prevMax > today ? prevMax : today;
+  const adSpinsToday = lastAd === today ? Math.max(0, Math.floor(Number(state?.adSpinsToday) || 0)) : 0;
   return {
     lastFreeSpinDateKey: lastFree,
     totalSpins: Math.max(0, Math.floor(Number(state?.totalSpins) || 0)),
     maxSeenDateKey,
+    adSpinsToday,
+    lastAdSpinDateKey: lastAd,
   };
 }
 
@@ -158,7 +170,7 @@ export function canFreeSpinWheel(
 ): boolean {
   const today = getTurkeyDateKey(now);
   const maxSeen =
-    [state?.maxSeenDateKey, state?.lastFreeSpinDateKey]
+    [state?.maxSeenDateKey, state?.lastFreeSpinDateKey, state?.lastAdSpinDateKey]
       .filter((d): d is string => typeof d === 'string' && d.length > 0)
       .sort()
       .pop() ?? '';
@@ -166,6 +178,33 @@ export function canFreeSpinWheel(
     return false;
   }
   return state?.lastFreeSpinDateKey !== today;
+}
+
+export function getRemainingWheelAdSpins(
+  state: LuckyWheelState | undefined,
+  now = new Date()
+): number {
+  const today = getTurkeyDateKey(now);
+  const maxSeen =
+    [state?.maxSeenDateKey, state?.lastFreeSpinDateKey, state?.lastAdSpinDateKey]
+      .filter((d): d is string => typeof d === 'string' && d.length > 0)
+      .sort()
+      .pop() ?? '';
+  if (maxSeen && today < maxSeen) {
+    return 0;
+  }
+  const usedToday =
+    state?.lastAdSpinDateKey === today
+      ? Math.max(0, Math.floor(Number(state?.adSpinsToday) || 0))
+      : 0;
+  return Math.max(0, MAX_DAILY_WHEEL_AD_SPINS - usedToday);
+}
+
+export function canAdSpinWheel(
+  state: LuckyWheelState | undefined,
+  now = new Date()
+): boolean {
+  return getRemainingWheelAdSpins(state, now) > 0;
 }
 
 export function pickWeightedWedgeIndex(randomRoll = Math.random()): number {
@@ -186,6 +225,9 @@ export function applyLuckyWheelSpin(
 ): { nextProfile: PlayerProfile; wedge: WheelWedge; wedgeIndex: number } | null {
   const today = getTurkeyDateKey(now);
   if (paymentMode === 'free' && !canFreeSpinWheel(profile.luckyWheel, now)) {
+    return null;
+  }
+  if (paymentMode === 'ad' && !canAdSpinWheel(profile.luckyWheel, now)) {
     return null;
   }
   if (paymentMode === 'trophies' && profile.trophies < LUCKY_WHEEL_TROPHY_COST) {
@@ -225,6 +267,10 @@ export function applyLuckyWheelSpin(
           paymentMode === 'free' ? today : syncedWheel.lastFreeSpinDateKey,
         totalSpins: syncedWheel.totalSpins + 1,
         maxSeenDateKey: syncedWheel.maxSeenDateKey,
+        adSpinsToday:
+          paymentMode === 'ad' ? (syncedWheel.adSpinsToday ?? 0) + 1 : syncedWheel.adSpinsToday ?? 0,
+        lastAdSpinDateKey:
+          paymentMode === 'ad' ? today : syncedWheel.lastAdSpinDateKey ?? null,
       },
     },
   };

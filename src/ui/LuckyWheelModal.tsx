@@ -4,6 +4,7 @@ import { PlayerProfile } from '../systems/economy';
 import { haptics } from '../systems/haptics';
 import {
   canFreeSpinWheel,
+  getRemainingWheelAdSpins,
   getWheelDropRates,
   LUCKY_WHEEL_TROPHY_COST,
   WHEEL_WEDGES,
@@ -84,6 +85,7 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
   const [rotationDeg, setRotationDeg] = useState(0);
   const tickTimersRef = useRef<number[]>([]);
   const freeReady = canFreeSpinWheel(profile.luckyWheel);
+  const wheelAdsRemaining = Math.min(remainingAds, getRemainingWheelAdSpins(profile.luckyWheel));
   const totalPotions = getTotalPotionCount(profile);
   const dropRates = useMemo(() => getWheelDropRates(), []);
   const totalWeight = useMemo(
@@ -379,7 +381,7 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
             </button>
           )}
 
-          {remainingAds > 0 && (
+          {wheelAdsRemaining > 0 && (
             <button
               type="button"
               className="btn-game btn-gold tabular-nums"
@@ -388,7 +390,7 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
               onClick={() => void triggerSpin('ad')}
             >
               <FilmRewardIcon size={16} />
-              {spinning ? 'Dönüyor...' : `Video İzle & Çevir (${remainingAds} Hak)`}
+              {spinning ? 'Dönüyor...' : `Video İzle & Çevir (${wheelAdsRemaining} Hak)`}
             </button>
           )}
 

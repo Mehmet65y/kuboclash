@@ -1017,7 +1017,7 @@ export function runEconomySim(options?: { days?: number; wheelSpins?: number }):
       abilityConsumePerActiveDay: 0.75,
     },
     {
-      name: 'Ad-Max F2P (3 Wheel Ads/d)',
+      name: 'Ad-Max F2P (1 Wheel Ad/d cap)',
       seed: 303_003,
       playDaysPerWeek: 7,
       classicRunsPerActiveDay: 2,
@@ -1092,7 +1092,7 @@ export function formatEconomySimMarkdown(res: EconomySimResult): string {
     `- Free Track: **+${res.kuboPassAudit.freeTrackTrophies}🏆**, +${res.kuboPassAudit.freeTrackAbilities} abilities`
   );
   lines.push(
-    `- Gold Track Direct: **+${res.kuboPassAudit.goldTrackDirectTrophies}🏆** - ${res.kuboPassAudit.goldCostTrophies}🏆 cost = **${res.kuboPassAudit.season1NetTrophyDelta >= 0 ? '+' : ''}${res.kuboPassAudit.season1NetTrophyDelta}🏆 net** (Season 1) + ${res.kuboPassAudit.goldTrackAbilities} abilities + 3 skins (${res.kuboPassAudit.goldTrackCosmeticCatalogValue.toLocaleString('en-US')}🏆 catalog value) + \`golden-empire\``
+    `- Gold Track Direct: **+${res.kuboPassAudit.goldTrackDirectTrophies}🏆** - ${res.kuboPassAudit.goldCostTrophies}🏆 cost = **${res.kuboPassAudit.season1NetTrophyDelta >= 0 ? '+' : ''}${res.kuboPassAudit.season1NetTrophyDelta}🏆 net** (Season 1) + ${res.kuboPassAudit.goldTrackAbilities} abilities + 3 skins (${res.kuboPassAudit.goldTrackCosmeticCatalogValue.toLocaleString('en-US')}🏆 catalog value) + \`${KUBO_PASS_TIERS[KUBO_PASS_TIERS.length - 1]?.goldReward.themeId ?? 'aurora-forge'}\``
   );
   lines.push(
     `- Gold Track Repeat Season (duplicate skin/theme conversions +${res.kuboPassAudit.goldTrackDuplicateConversionTrophies}🏆): **+${res.kuboPassAudit.repeatSeasonNetTrophyDelta}🏆 net**`

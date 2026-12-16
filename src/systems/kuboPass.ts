@@ -2,7 +2,7 @@ import { AbilityType } from '../engine/types';
 import { getVsSeasonId, type PlayerProfile } from './economy';
 import type { BlockSkinStyle } from './themes';
 
-export const KUBO_PASS_GOLD_COST = 250;
+export const KUBO_PASS_GOLD_COST = 450;
 export const KUBO_PASS_XP_PER_TIER = 120;
 export const KUBO_PASS_MAX_TIER = 20;
 
@@ -55,13 +55,13 @@ export const KUBO_PASS_TIERS: readonly KuboPassTierSpec[] = Array.from(
     } else if (tier === 15) {
       goldReward = { kind: 'skin', label: 'Altın Bloklar', skinId: 'gold' };
     } else if (tier === 20) {
-      goldReward = { kind: 'theme', label: 'Altın İmparatorluk', themeId: 'golden-empire' };
+      goldReward = { kind: 'theme', label: 'Kuzey Işıkları', themeId: 'aurora-forge' };
     } else if (tier % 4 === 0) {
       goldReward = { kind: 'ability', label: '2× Bomba', ability: 'bomb', abilityCount: 2 };
     } else if (tier % 2 === 0) {
       goldReward = { kind: 'ability', label: '2× Yenile', ability: 'reroll', abilityCount: 2 };
     } else {
-      goldReward = { kind: 'trophies', label: `${25 + tier * 4} Kupa`, trophies: 25 + tier * 4 };
+      goldReward = { kind: 'trophies', label: `${13 + tier * 2} Kupa`, trophies: 13 + tier * 2 };
     }
 
     return { tier, xpRequired, freeReward, goldReward };
