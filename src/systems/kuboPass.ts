@@ -55,7 +55,7 @@ export const KUBO_PASS_TIERS: readonly KuboPassTierSpec[] = Array.from(
     } else if (tier === 15) {
       goldReward = { kind: 'skin', label: 'Altın Bloklar', skinId: 'gold' };
     } else if (tier === 20) {
-      goldReward = { kind: 'theme', label: 'Kuzey Işıkları', themeId: 'aurora-forge' };
+      goldReward = { kind: 'theme', label: 'Aurora Demirhanesi', themeId: 'aurora-forge' };
     } else if (tier % 4 === 0) {
       goldReward = { kind: 'ability', label: '2× Bomba', ability: 'bomb', abilityCount: 2 };
     } else if (tier % 2 === 0) {

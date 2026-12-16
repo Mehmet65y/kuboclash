@@ -157,7 +157,7 @@ export const LuckyWheelModal: React.FC<LuckyWheelModalProps> = ({
 
   const quickSpinMode: 'free' | 'ad' | 'trophies' | null = freeReady
     ? 'free'
-    : remainingAds > 0
+    : wheelAdsRemaining > 0
       ? 'ad'
       : profile.trophies >= LUCKY_WHEEL_TROPHY_COST
         ? 'trophies'

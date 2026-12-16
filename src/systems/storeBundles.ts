@@ -308,12 +308,12 @@ export const KUBO_PASS_GOLD_BUNDLE: StoreBundle = {
   id: 'kubo_pass_gold',
   playProductId: 'com.kuboclash.pass_gold',
   name: 'Kubo Pass • Altın Yol',
-  tagline: 'Sezon boyunca çift ödül yolu, 3 blok görünümü ve Altın İmparatorluk!',
+  tagline: 'Sezon boyunca çift ödül yolu, 3 blok görünümü ve Aurora Demirhanesi!',
   priceTRY: 69.99,
   originalPriceTRY: 119.99,
   badge: 'Sezon Bileti',
   accentGradient: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)',
-  artworkUrl: '/themes/golden-empire.webp',
+  artworkUrl: '/themes/aurora-forge.webp',
   oneTimeOnly: false,
   contents: {
     trophies: 50,
@@ -321,7 +321,7 @@ export const KUBO_PASS_GOLD_BUNDLE: StoreBundle = {
   highlights: [
     '20 Kademe Altın Ödül Yolu',
     'Kristal, Zümrüt & Altın Bloklar',
-    'Altın İmparatorluk Teması',
+    'Aurora Demirhanesi Teması',
     '+50 Anında Kupa',
   ],
 };

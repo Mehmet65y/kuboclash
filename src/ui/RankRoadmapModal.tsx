@@ -30,7 +30,7 @@ const LEAGUE_PERKS: Record<string, string> = {
   bronze: '1.000 & 1.500 Puan 1v1 Arenaları açık',
   silver: '2.500 Puan Usta Arenası (2.6× Çarpan) açılır',
   gold: '4.000 Puan Efsane Finali (3.0× Çarpan) açılır',
-  diamond: 'Safir Elmas arması + yüksek haftalık kupa (+160)',
+  diamond: 'Safir Elmas arması + yüksek sezonluk kupa (+160)',
   master: 'Zümrüt Kanatlı Usta arması + prestij ödülleri (+240)',
   grandmaster: 'Yakut Büyük Usta arması • elit rekabet kademesi (+330)',
   legend: 'Altın Hâleli Efsane nişanı • dev sezon ödülü (+440)',

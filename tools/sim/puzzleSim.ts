@@ -840,7 +840,7 @@ function simulateMode(params: {
     maxStreaks.push(maxStreak);
     sumMoves += moves;
     sumLines += lines;
-    if (getStreakMultiplier(maxStreak) >= 30 || maxStreak >= 25) {
+    if (getStreakMultiplier(maxStreak) >= 12 || maxStreak >= 14) {
       streakCapCount += 1;
     }
     sumBaseTrophies += baseTrophies;
@@ -916,7 +916,7 @@ export function formatPuzzleSimMarkdown(res: PuzzleSimResult): string {
   const lines: string[] = [];
   lines.push(`## 1. Puzzle & Classic Engine Simulation (${res.gamesPerMode.toLocaleString('en-US')} games/mode, ${res.durationMs}ms)`);
   lines.push('');
-  lines.push('| Mode | Games | Mean Score | Median | P95 Score | P95 Max Streak | 30x Cap (>=25) % | Base Trophy/g | Gold Cup/g | Total Trophy/g | S3 Unsolvable % |');
+  lines.push('| Mode | Games | Mean Score | Median | P95 Score | P95 Max Streak | 12x Cap (>=14) % | Base Trophy/g | Gold Cup/g | Total Trophy/g | S3 Unsolvable % |');
   lines.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const m of [res.classic, res.bombRain]) {
     lines.push(

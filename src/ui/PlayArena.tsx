@@ -1157,7 +1157,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         const stars = calculateAdventureStars(level, newScore, usedMoves);
         const bonus = stars === 3 ? 10 : stars === 2 ? 4 : 0;
         const alreadyDone = profile.completedLevels.includes(level.id);
-        const prevStars = profile.adventureStars?.[level.id] ?? 0;
+        const prevStars = profile.adventureStars?.[level.id] ?? (alreadyDone ? 1 : 0);
         const improvedStars = Math.max(0, stars - prevStars);
         const trophyMult = getActiveTrophyMultiplier(profile);
         const totalReward = Math.round(
@@ -1201,7 +1201,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setDeadlockNotice(null);
         if (mode === 'classic') {
           const earnedTrophies = calculateClassicTrophies(currentScore);
-          const isNewRecord = currentScore > previousBestRef.current && currentScore > 0;
+          const isNewRecord = !liveEvent && currentScore > previousBestRef.current && currentScore > 0;
           setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
           reportSessionOnce('classic', currentScore);
           onClassicFinish(currentScore, earnedTrophies);
@@ -1211,7 +1211,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         }
       }, 1100);
     },
-    [isTrialMode, initSession, mode, reportSessionOnce, onClassicFinish]
+    [isTrialMode, initSession, mode, liveEvent, reportSessionOnce, onClassicFinish]
   );
 
   const commitPlacement = useCallback(
@@ -1278,6 +1278,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
 
       const crossedRecord =
         mode === 'classic' &&
+        !liveEvent &&
         !isTrialMode &&
         previousBestRef.current > 0 &&
         nextScore > previousBestRef.current &&
@@ -1935,7 +1936,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         setHoverCoord(null);
         sound.playWin();
         const earnedTrophies = calculateClassicTrophies(scoreRef.current);
-        const isNewRecord = scoreRef.current > previousBestRef.current && scoreRef.current > 0;
+        const isNewRecord = !liveEvent && scoreRef.current > previousBestRef.current && scoreRef.current > 0;
         setEndState({ kind: 'classic_over', earnedTrophies, isNewRecord });
         reportSessionOnce('classic', scoreRef.current);
         onClassicFinish(scoreRef.current, earnedTrophies);
@@ -2960,6 +2961,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
         oppScore={oppScore}
         profile={profile}
         level={level}
+        isLiveEvent={Boolean(liveEvent)}
         endState={endState}
         endModalCollapsed={endModalCollapsed}
         onSetEndModalCollapsed={setEndModalCollapsed}

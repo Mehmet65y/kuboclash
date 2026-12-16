@@ -147,7 +147,7 @@ export const KuboPassModal: React.FC<KuboPassModalProps> = ({
                   ALTIN PASS KİLİDİNİ AÇ
                 </div>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: '#78350f' }}>
-                  3 blok görünümü, Altın İmparatorluk &amp; +50 Anında Kupa!
+                  3 blok görünümü, Aurora Demirhanesi &amp; +50 Anında Kupa!
                 </div>
               </div>
             </div>

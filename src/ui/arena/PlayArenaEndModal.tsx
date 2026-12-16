@@ -36,6 +36,7 @@ export interface PlayArenaEndModalProps {
   oppScore: number;
   profile: PlayerProfile;
   level?: AdventureLevel | null;
+  isLiveEvent?: boolean;
   endState: PlayArenaEndState | null;
   endModalCollapsed: boolean;
   onSetEndModalCollapsed: (collapsed: boolean) => void;
@@ -66,6 +67,7 @@ export const PlayArenaEndModal: React.FC<PlayArenaEndModalProps> = ({
   oppScore,
   profile,
   level,
+  isLiveEvent = false,
   endState,
   endModalCollapsed,
   onSetEndModalCollapsed,
@@ -372,7 +374,9 @@ export const PlayArenaEndModal: React.FC<PlayArenaEndModalProps> = ({
             />
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-mid)', fontWeight: 700 }}>
               {endState.kind === 'classic_over'
-                ? 'Skorun Haftalık ve Global sıralamalarına işlendi.'
+                ? isLiveEvent
+                  ? 'Etkinlik koşusu tamamlandı • Kazandığın kupalar cüzdanına eklendi.'
+                  : 'Skorun Haftalık ve Global sıralamalarına işlendi.'
                 : endState.kind === 'adventure_win'
                   ? `${endState.stars}/3 Yıldız • Kupa ödülün cüzdanına eklendi.`
                   : endState.outOfMoves

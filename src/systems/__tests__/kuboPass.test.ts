@@ -24,6 +24,9 @@ describe('Kubo Pass 20-Tier Seasonal Progression', () => {
     );
     expect(totalGoldDirectTrophies).toBe(264);
     expect(KUBO_PASS_TIERS[19].goldReward.themeId).toBe('aurora-forge');
+    expect(KUBO_PASS_TIERS[19].goldReward.label).toBe('Aurora Demirhanesi');
+    expect(KUBO_PASS_GOLD_BUNDLE.artworkUrl).toBe('/themes/aurora-forge.webp');
+    expect(KUBO_PASS_GOLD_BUNDLE.highlights.some((h) => h.includes('Aurora Demirhanesi'))).toBe(true);
 
     let profile = { ...createDefaultProfile(), trophies: 500 };
 
