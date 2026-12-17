@@ -7,15 +7,28 @@
 
 ## 1. Blender MCP ile Üretilen Özgün 3D Sprite Varlıkları (`public/assets/3d/`)
 
-Tamamı bu projede yazılan özgün prosedürel Blender Python (`bmesh` + EEVEE PBR) scriptleriyle Blender 5.3.1 ortamında üretilmiş, şeffaf `RGBA` WebP olarak dışa aktarılmıştır (`26` dosya, toplam `283,578 byte`).
+### 1A. Faz 3 — Royal Gem & Forged Gold (Alternatif A, Cycles + AgX) Dikey Dilim Varlıkları
+
+Kullanıcı tarafından Faz 3.1'de seçilen **Alternatif A (`Royal Gem & Forged Gold`)** doğrultusunda canlı Blender 5.3.1 Cycles + AgX + 135° ışık rig'i ile `art-source/render_vertical_slice_v2.py` üzerinden şeffaf `RGBA` WebP (`2x` ve `1x/`), `7×1` sprite atlası ve `9:16` Colosseum sahnesi olarak üretilmiştir.
+
+| Grup | `2x` Dosyalar (`public/`) | `1x` Kopyalar (`1x/` veya `thumbs/`) | Kaynak `.blend` & Script | Lisans / Köken |
+|---|---|---|---|---|
+| **Sanat Yönü Karşılaştırması** | `docs/art-direction/style-{a-royal-gem,b-artisan-ceramic}.png` (`.webp`) | — | [`art-source/render_art_direction_compare.py`](../../art-source/render_art_direction_compare.py), `style_a_royal_gem.blend`, `style_b_artisan_ceramic.blend` | Özgün KuboClash üretimi (ticari kullanım serbest) |
+| **7 Mücevher Karo + `7×1` Atlas** | `assets/3d/block-tile-{sky,rose,amber,emerald,violet,orange,teal}.webp` (`256×256`), `block-tiles-classic-atlas.webp` (`1792×256`, `25,440 B`) | `assets/3d/1x/block-tile-*.webp` (`128×128`), `1x/block-tiles-classic-atlas.webp` (`896×128`, `7,932 B`) | [`art-source/render_vertical_slice_v2.py`](../../art-source/render_vertical_slice_v2.py), [`art-source/v2_vertical_slice_royal_gem.blend`](../../art-source/v2_vertical_slice_royal_gem.blend) | Özgün KuboClash üretimi |
+| **Kahraman Blok Kümesi + Bomba + Sandık** | `assets/3d/sample-block-set.webp` (`10,186 B`), `powerup-bomb.webp` (`16,146 B`), `sample-chest.webp` (`13,814 B`) (`512×512`) | `assets/3d/1x/sample-block-set.webp`, `powerup-bomb.webp`, `sample-chest.webp` (`256×256`) | [`art-source/render_vertical_slice_v2.py`](../../art-source/render_vertical_slice_v2.py), [`art-source/v2_vertical_slice_royal_gem.blend`](../../art-source/v2_vertical_slice_royal_gem.blend) | Özgün KuboClash üretimi |
+| **Lig Armaları (Dikey Dilim)** | `assets/3d/sample-league-crest.webp` (`15,676 B`), `crest-bronze.webp` (`15,096 B`) (`512×512`) | `assets/3d/1x/sample-league-crest.webp`, `crest-bronze.webp` (`256×256`) | [`art-source/render_vertical_slice_v2.py`](../../art-source/render_vertical_slice_v2.py), [`art-source/v2_vertical_slice_royal_gem.blend`](../../art-source/v2_vertical_slice_royal_gem.blend) | Özgün KuboClash üretimi |
+| **Klasik Arena Teması** | `themes/classic-arena.webp` (`720×1280`) | `themes/thumbs/classic-arena.webp` (`360×640`) | [`art-source/render_vertical_slice_v2.py`](../../art-source/render_vertical_slice_v2.py), [`art-source/v2_theme_classic_arena.blend`](../../art-source/v2_theme_classic_arena.blend) | Özgün KuboClash üretimi |
+
+### 1B. Faz 0–1 Taban Varlıkları (Faz 3.3 Seri Üretimde Güncellenecek Kalan Varlıklar)
+
+Önceki prosedürel Blender Python (`bmesh` + EEVEE) scriptleriyle üretilmiş olup Dikey Dilim dışındaki kalemler Faz 3.3 seri üretim kapısında **Royal Gem & Forged Gold** standardına yükseltilecektir:
 
 | Grup | Varlık Dosyaları | Üretim Scripti & `.blend` Kaynağı | Lisans / Köken |
 |---|---|---|---|
-| **7 Seramik Blok Karosu (`256×256` Ortho)** | `block-tile-{sky,rose,amber,emerald,violet,orange,teal}.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py), [`art-source/kuboclash_aaa_assets.blend`](../../art-source/kuboclash_aaa_assets.blend) | Özgün KuboClash üretimi (ticari kullanım serbest) |
-| **3 Blok Seti Kümesi (`512×512`)** | `sample-block-set.webp`, `block-set-emerald.webp`, `block-set-gold.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py) | Özgün KuboClash üretimi |
-| **8 Lig Arması (`512×512`)** | `crest-{bronze,silver,gold,master,grandmaster,legend,emperor}.webp`, `sample-league-crest.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py) | Özgün KuboClash üretimi |
-| **3 Güçlendirme (`512×512`)** | `powerup-{bomb,ice,prism}.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py) | Özgün KuboClash üretimi |
-| **5 Ödül / İlerleme (`512×512`)** | `sample-chest.webp`, `trophy-royal.webp`, `crown-royal.webp`, `lucky-wheel.webp`, `piggy-bank.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py), [`art-source/studio_aaa_v2.py`](../../art-source/studio_aaa_v2.py) | Özgün KuboClash üretimi |
+| **Ek Blok Seti Örnekleri (`512×512`)** | `block-set-emerald.webp`, `block-set-gold.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py) | Özgün KuboClash üretimi |
+| **Diğer 6 Lig Arması (`512×512`)** | `crest-{silver,gold,master,grandmaster,legend,emperor}.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py) | Özgün KuboClash üretimi |
+| **Diğer 2 Güçlendirme (`512×512`)** | `powerup-{ice,prism}.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py) | Özgün KuboClash üretimi |
+| **Diğer Ödül / Ekonomi (`512×512`)** | `trophy-royal.webp`, `crown-royal.webp`, `lucky-wheel.webp`, `piggy-bank.webp` | [`art-source/render_aaa_all.py`](../../art-source/render_aaa_all.py), [`art-source/studio_aaa_v2.py`](../../art-source/studio_aaa_v2.py) | Özgün KuboClash üretimi |
 
 ## 2. Tipografi (`public/fonts/`)
 

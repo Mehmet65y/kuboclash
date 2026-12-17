@@ -1,12 +1,17 @@
 # KuboClash — Studio Art Bible & Görsel Mimari Anayasası
 
-> **Sürüm:** 2.1 (GATE 1 Onaylı Stüdyo Anayasası — Ajan 2 Token Kilidi)  
-> **Durum:** GATE 1 Onaylandı → Tasarım Sistemi (`docs/DESIGN_SYSTEM.md`) Kilitlendi (GATE 2 Hazır)  
+> **Sürüm:** 3.0 (Faz 3 Kullanıcı Onaylı Yön: **Alternatif A — Royal Gem & Forged Gold**)  
+> **Durum:** Faz 3.1 Onaylandı (`Alternatif A`) → Faz 3.2 Dikey Dilim Renderlandı & Doğrulandı  
 > **Hedef Platform:** Android Mobil (Capacitor 8, dikey `9:16` / `max-width: 440px`) & Web  
-> **Teknik Motor:** React 19 + TypeScript 5.8 + HTML5 Canvas 2D (60 FPS) + Web Audio API  
-> **Bağlayıcı Referanslar:** `PROJECT_CONTEXT.md` (Kilitli Tasarım Kuralları), `docs/DESIGN_SYSTEM.md`, `src/design/tokens.ts`, `src/render/drawBlock.ts`, `src/render/BoardCanvas.tsx`, `src/render/vfx.ts`, `src/styles.css`
+> **Teknik Motor:** React 19 + TypeScript 5.8 + HTML5 Canvas 2D (60 FPS) + Web Audio API + Blender 5.3.1 (Cycles + AgX + OIDN)  
+> **Bağlayıcı Referanslar:** `PROJECT_CONTEXT.md`, `docs/DESIGN_SYSTEM.md`, `docs/PROVENANCE.md`, `src/design/tokens.ts`, `src/render/drawBlock.ts`, `src/render/BoardCanvas.tsx`, `src/render/vfx.ts`, `src/styles.css`
 
-> **GATE 1 Kilitli Kararlar (Kullanıcı Onaylı):**
+> **Faz 3.1 Kilitli Sanat Yönü (Kullanıcı Seçimi — 2026-12-17):**
+> 1. **Seçilen Stil (`Alternatif A`):** **Royal Gem & Forged Gold (`Kraliyet Mücevher & Yontulmuş Altın`)** — Cycles + AgX + 135° sol-üst ana ışık rig'i üzerinde derin safir/yakut/zümrüt mücevher yüzeyleri (`coat 1.0`, `roughness 0.075`), yontulmuş 24K altın şeritler (`metallic 0.98`), platin kanatlar, AO oluk derinliği ve koyu safir-altın ayrım yakası (`#000000` gölge yok).
+> 2. **Çözünürlük & Atlas Standardı:** Her 3D sprite için `2x` (`public/assets/3d/*.webp`, 256px karo / 512px kahraman) ve `1x` (`public/assets/3d/1x/*.webp`, 128px / 256px) çıktıları + `7×1` klasik karo sprite atlası (`block-tiles-classic-atlas.webp`).
+> 3. **Dikey Dilim Kapsamı (`v2_vertical_slice_royal_gem.blend` & `v2_theme_classic_arena.blend`):** 7 ortografik mücevher karo + `sample-block-set.webp`, `powerup-bomb.webp`, `sample-chest.webp`, `sample-league-crest.webp` + `crest-bronze.webp`, `public/themes/classic-arena.webp` (+ `thumbs/`).
+
+> **GATE 1 Kilitli Kararlar (Kullanıcı Onaylı — Önceki Sürüm Kaydı):**
 > 1. **Referanslar:** Mevcut `public/themes/*.jpg` sahneleri + Block Blast / Royal Match standardı (`/references` olmadan devam).
 > 2. **Ana Blok Yüzeyi (`2 -> A`):** **Seçenek A — Mat Stylized 3D ("Toy-Crafted Seramik & Taş")**.
 > 3. **Tema Kapsamı (`3 -> 3B`):** **Odaklı İmza Seti** — 8 imza boyama `.jpg` tema ana vitrin (`CURATED_THEME_IDS`), 3 boyama `.jpg` sezonluk rezerv, 7 ilkel `.svg` tema emekli/gizli (`THEME_MIGRATION_MAP`).
