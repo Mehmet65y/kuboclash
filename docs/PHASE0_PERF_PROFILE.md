@@ -248,6 +248,24 @@ $pkg = "com.kuboclash.game"
   - Cold start `TotalTime <= 2.2s`
 - **Escalate to Option A (Unity `6000.7.0f1`)** only if physical ADB testing proves mid-tier Chromium WebView GPU/compositor overhead still drops frames or causes `MODERATE/SEVERE` thermal throttling even after removing React score-rollup and CSS filter bottlenecks, **or** if product roadmap requires heavy 3D/shader gameplay beyond 2D board puzzles.
 
+### 4.5 Executed Real-Device Telemetry (2026-12-17 — Samsung Galaxy A34 `SM-A346E`)
+
+> **Measured Build:** Play Store closed-test build **`com.kuboclash.game` `v1.0.5` (`versionCode=7`)**, wireless ADB (`192.168.1.46:46077`, no USB charging heat). Note: device ran with **Android Power Saver ON** (`power-save-on`, CPU frequencies `1053 MHz` / `1430 MHz`), and `v1.0.5` predates `overhaul/v2` changes; release build blocks `chrome://inspect` flamegraphs.
+
+| Metric / Probe | T0 Baseline (Idle Post-Launch) | Post-Play (~30 min Screen-On Session) | Section 4.4 Gate Check |
+|---|---:|---:|---|
+| **Device / SoC / WebView** | `SM-A346E`, `mt6877`, Android `16` (SDK `36`), `1080×2340` @ `450 dpi`, WebView `159.0.8154.58` | Same | Mid-tier reference device |
+| **Cold Start (`am start -W`, 3 trials)** | `465 ms`, `535 ms`, `379 ms` (**avg `460 ms`**; `WaitTime` `421–550 ms`) | — | **PASS** (`<= 2.2s`) |
+| **Frame Pacing (`dumpsys gfxinfo`)** | Reset at T0 | `12,492` frames: modern jank **`1` (`0.01%`)**, **legacy 16ms jank `3,322` (`26.59%`)**, P50 **`19 ms`**, P90 `25 ms`, P95 **`34 ms`**, P99 `69 ms`; GPU P50 `5 ms`, P95 `10 ms`, P99 `12 ms`; `Missed Vsync: 0`, `Slow UI: 0`, `High input latency: 24,982` | **MIXED / CONCERN** (GPU fast `<= 10 ms` P95, but CPU/WebView 16ms legacy P50=`19 ms` & P95=`34 ms` exceed `< 5%` under `power-save-on`) |
+| **Thermal Status (`thermalservice`)** | `Thermal Status: 0` (`NONE`) | **`Thermal Status: 0` (`NONE`)** — zero throttling | **PASS** (`NONE`) |
+| **Temperatures (`AP / BAT / SKIN`)** | `AP: 30.5°C` · `BAT: 23.7°C` · `SKIN: 30.7°C` | `AP: 29.7°C` · `BAT: 23.5°C` (`-0.2°C`) · `SKIN: 32.9°C` (`+2.2°C`) | **PASS** (`<= +6°C`, zero overheating) |
+| **Battery Drain (`batterystats`)** | `38%` (`AC/USB: false`) | `34%` (`-4%`, **`78.6 mAh`** across `30m 03s` screen-on, `power-save-on`) | **PASS** (`~157 mAh/hr` modest drain) |
+| **Memory (`dumpsys meminfo`)** | Main PSS **`227,768 KB` (`222.4 MB`)** (`Graphics: 98.3 MB`) + WebView renderer RSS `165.7 MB` | Main PSS **`272,433 KB` (`266.0 MB`)** (`Graphics: 133.3 MB`, `+35.0 MB`) + WebView renderer (`PID 15207`) PSS **`110,971 KB` (`108.4 MB`)** = **`~374.4 MB` combined PSS** | **FAIL / OVER BUDGET** (`374.4 MB` combined PSS vs `< 260 MB` target; `+35.0 MB` Graphics growth) |
+
+**Engineering Interpretation:**
+- The mid-tier WebView build **does not overheat** (`Thermal Status: 0`, `BAT: 23.5°C`, `SKIN: +2.2°C` over 30 min) and starts in **`~460 ms`**.
+- GPU raster work is light (`10 ms` P95 GPU), **but** combined App+WebView memory (`~374.4 MB` PSS, `+35 MB` Graphics growth) and legacy 16ms frame times (`P50 = 19 ms`, `P95 = 34 ms`, `26.59%` >16ms under `power-save-on`) confirm both the **WebView RAM overhead** and the **main-thread/compositor hotspots** identified in Section 3 (`setDisplayScore`, `.drag-overlay` `drop-shadow`, `backdropFilter`, DPR mismatch).
+
 ---
 
 ## 5. Technical Performance & Risk Matrix: Option A vs Option B

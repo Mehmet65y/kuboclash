@@ -15,7 +15,7 @@
 | **Repo İçi `.agents/skills/`** | `61` eski skill (temizlik/hizalama gerek) | `6` ad global `agentic-gamedev-curated` ile çakışıyor (çalışma alanı önceliği); `threejs-3d-graphics` / `ai-game-art-generation` gibi eski kalıntılar mevcut |
 | **Repo Yönetişim Dosyaları (`AGENTS.md`, `.agents/docs/`, `production/`)** | Eksik (karar kapısı sonrası kurulacak) | Bkz. [`docs/adoption-plan-2026-12-17.md`](./adoption-plan-2026-12-17.md) — `BLOCKING` kurulum eylemi olarak listelendi |
 | **Unity Kurulumu** | Yüklü (`6000.7.0f1`) | `C:\Program Files\Unity\Hub\Editor\6000.7.0f1` hazır; `Unity Hub.exe` varsayılan yolda bulunamadı; `C:\Projeler\kuboclash-unity` henüz oluşturulmadı |
-| **Android ADB** | Yüklü (`0` bağlı cihaz) | `C:\Users\Furka\AppData\Local\Android\Sdk\platform-tools\adb.exe` kurulu ancak fiziksel cihaz bağlı değil (`adb devices` boş) |
+| **Android ADB** | Bağlandı ve ölçüldü (`SM-A346E`) | Wireless ADB (`192.168.1.46:46077`) üzerinden Samsung Galaxy A34 (`mt6877`, Android 16) ile **gerçek cihaz ölçümü alındı** |
 | **Uygulama Kodu Bütünlüğü** | Değiştirilmedi (`0` kod değişikliği) | `git diff --name-only e30b8b4 -- ':!docs/' ':!design/'` boş |
 
 ---
@@ -29,7 +29,7 @@
 | **Web Üretim Build'i** | `pnpm run build` (`tsc -b && vite build`) | Başarılı (`9.37s`); `dist/` toplam **`3,013.01 kB`** (`2.94 MB`), ana JS `316.53 kB`, `PlayArena` `106.88 kB`, `react-vendor` `223.21 kB`, CSS `209.58 kB` (`204.67 KB`) |
 | **Android Yayın AAB** | `android/app/build/outputs/bundle/release/app-release.aab` | **`10.65 MB`** (`11,165,083` bayt, son yazım `2026-12-15T23:08:28`) |
 | **Denge & Ekonomi Simülasyonu** | `pnpm run sim` (`tsx tools/sim/runAll.ts`, `58.3s`) | **Puzzle:** Classic ortalama `128,385` (`S_3` çözülemezlik `%0.01`), Bomb Rain `133,363` (`S_3` `%0.00`). **Adventure (20 bölüm):** `0` işaretli `<%35` zorluk hatası (en zor Lv19 `%44.5` 0Ab / `%84.0` 1Ab, Lv14 `%49.5` / `%86.0`). **VS Soft Reset:** sınır sıçraması `+0`. **Ekonomi (365 gün):** Core F2P gün 135 doygunluk (`471.7🏆/gün`), Lucky Wheel 100k maks sapma `%0.231`. |
-| **Fiziksel Android Cihaz Profiling** | `adb devices` | **YAPILMADI (`0` bağlı cihaz)** — `gfxinfo` framestats, ısınma (`thermalservice`), soğuk açılış ve PSS bellek ölçümleri gerçek cihaz bağlandığında çalıştırılmalı. |
+| **Fiziksel Android Cihaz Profiling** (`SM-A346E`, `v1.0.5`) | `adb shell dumpsys` (T0 → ~30 dk oynanış) | **Soğuk Açılış (3 deneme):** `465 / 535 / 379 ms` (**ort `460 ms`** — GEÇTİ). **Termal:** `Status: 0 (NONE)`, `BAT: 23.7→23.5°C`, `SKIN: 30.7→32.9°C` (`+2.2°C`), pil `38%→34%` (`78.6 mAh` / 30 dk — **ısınma yok, GEÇTİ**). **FPS / Kare Hızı (`12,492` kare):** GPU P95 `10 ms` hızlı, ancak `power-save-on` altında legacy 16ms jank **`%26.59`** (P50 `19 ms`, P95 `34 ms` — **SINIRDA/DÜZELTME GEREK**). **Bellek:** Ana süreç `222.4→266.0 MB` + WebView `108.4 MB` = **`~374.4 MB` PSS** (`<260 MB` hedefini **AŞTI**). |
 
 ### Canlı Çoklu Çözünürlük Duman Testi (`http://127.0.0.1:5174/`)
 > *Not: Yerleşik WebView otomasyon ortamı yalıtılmış Worker kullandığından guest-JS `requestAnimationFrame` FPS ölçümü `N/A` olarak raporlanmıştır; sayfa yükleme süresi, DOM taşma kontrolü, kırık görsel taraması ve Classic tahta blok yerleştirme akışı doğrudan ölçülmüştür.*
@@ -79,13 +79,13 @@
 | **Mevcut Yatırım & Regresyon Riski** | **Yüksek Risk:** `93` TS/TSX dosyası, `139` test, `KuboBillingPlugin.java` (`454` satır), AdMob UMP, 11 dil ve deterministik VS RNG birebir yeniden yazılır; kapalı test 2–3 ay durur | **Düşük–Orta Risk:** `139` test, `server/`, Billing/AdMob köprüleri ve 11 dil korunur; kapalı test `versionCode 9+` ile kesintisiz güncellenir |
 | **Ortak Zorunluluk** | Sunucu tarafı P0 güvenlik açıkları (`/ws` auth, skor simülasyonu, sunucu cüzdanı) **her iki seçenekte de** çözülmek zorunda | Aynı `1–1.5` haftalık sunucu P0 işi |
 
-> **Ortak Mühendislik Tavsiyesi (`TD` + `Producer`):** Önce **fiziksel bir Android cihaz bağlayıp 15 dakikalık `adb` + `chrome://inspect` sıcaklık/FPS ölçümü almak**, ardından hot-path düzeltmeleri yetiyorsa **Seçenek B (mevcut yapıda optimizasyon ve sertleştirme)** ile devam etmek; yalnızca WebView ölçümü iyileştirme sonrası bile 60 FPS / ısınma eşiğini (`Janky < %5`, `<= +6°C`, `PSS < 260 MB`) geçemezse veya uzun süreli Unity hedefi kesin isteniyorsa **Seçenek A (Unity `6000.7.0f1`)**'ya geçmek. *(Not: Nihai karar tamamen kullanıcınındır.)*
+> **Güncel Mühendislik Değerlendirmesi (Gerçek `SM-A346E` Ölçümü Dahil):** Cihazda **ısınma yok** (`Thermal Status: 0`, `BAT: 23.5°C`, 30 dk `SKIN: +2.2°C`, `78.6 mAh`), soğuk açılış **460 ms** ve GPU P95 **10 ms** hızlıdır; ancak Güç Tasarrufu modu (`power-save-on`) + eski `v1.0.5` build'de 16ms legacy kare süresi (`P50 19 ms`, `P95 34 ms`, `%26.59` >16ms) ve birleşik bellek (`~374.4 MB` PSS) hedefin üstündedir. Bu nedenle mevcut React/Canvas/Capacitor yapısında sıcak-döngü iyileştirmeleri (**Seçenek B**) ile hedefe ulaşmak çok daha düşük riskli ve 4–8 hafta daha hızlıdır; **Seçenek A (Unity `6000.7.0f1`)** ise yalnızca sıfırdan yerli C#/URP 2D mimarisi ve en yüksek FPS/bellek tavanı isteniyorsa seçilmelidir. *(Nihai karar kullanıcınındır.)*
 
 ---
 
 ## 6. 4 Direktör Paneli & Faz 0 Gate Kararı
 
-- **Technical Director (`TD-PHASE-GATE`):** **`CONCERNS`** — Faz 0 teşhisi karar kapısı için yeterli; `adb devices = 0` ölçüm boşluğu, **4 P0** güvenlik açığı ve repo governance eksikliği kayıtlı. Seçenek B + ön ADB ölçümü önerilir.
+- **Technical Director (`TD-PHASE-GATE`):** **`CONCERNS`** — Faz 0 teşhisi + gerçek `SM-A346E` ADB ölçümü tamamlandı; legacy 16ms P50 (`19 ms`) / birleşik PSS (`374.4 MB`), **4 P0** güvenlik açığı ve repo governance eksikliği kayıtlı. Seçenek B önerilir.
 - **Creative Director (`CD-PHASE-GATE`):** **`CONCERNS`** — Faz 1'e geçişe yeşil ışık; ancak **3 kilit ekran** (§4.4 Giriş, VS Arama, Maç Sonu), dürüst bot/online sayı gösterimi, ölü `'hold'`/`classic_revive` temizliği ve `360x640`/`390x844` metin kırpılması (`"Kraliyet Are..."`) Faz 1–4'te çözülmeli.
 - **Producer (`PR-PHASE-GATE`):** **`CONCERNS`** — Karar kapısına hazır; kapalı test ivmesini korumak için önce Seçenek B + sunucu P0'ları (veya Unity kararı netleşirse yeni repo kurulumu) önerilir.
 - **Art Director (`AD-PHASE-GATE`):** **`CONCERNS`** — Blender kalıntıları temiz (`e30b8b4`), renk/emblem tabanı güçlü; Faz 1 `/art-bible` kapısında 2 görsel yön seçimi, Kubo maskotu, 13 `.webp` vs 7 `.svg` tema tutarsızlığı ve `PROVENANCE.md` ticari lisans disiplini kilitlenmeli.
@@ -98,7 +98,7 @@
 ## 7. Chain-of-Verification (`gate-check` §5a — 5 Doğrulama Sorusu)
 1. **Kod değiştirilmediği gerçekten doğrulandı mı? `[TOOL ACTION]`:** Evet — `git diff --name-only e30b8b4 -- ':!docs/' ':!design/'` sıfır satır döndürdü, `git status --short` yalnızca `docs/` ve `design/` dosyalarını gösterdi.
 2. **Alıntılanan test, build ve simülasyon sayıları güncel koşulardan mı alındı?** Evet — `pnpm test` (`23/23` dosya, `139/139` test, `7.70s`), `pnpm run build` (`3,013.01 kB`, `10.65 MB` AAB) ve `pnpm run sim` (`58,317 ms`) `studio/phase-0` üzerinde doğrudan çalıştırıldı.
-3. **Tarayıcı FPS veya fiziksel Android sıcaklığı varsayıldı mı?** Hayır — yalıtılmış Worker kısıtı nedeniyle tarayıcı FPS'i dürüstçe `N/A`, fiziksel Android profili ise `adb devices` boş olduğu için **YAPILMADI** olarak işaretlendi.
+3. **Tarayıcı FPS veya fiziksel Android sıcaklığı varsayıldı mı?** Hayır — yalıtılmış Worker kısıtı nedeniyle tarayıcı FPS'i dürüstçe `N/A` tutuldu; fiziksel Android verileri ise doğrudan `SM-A346E` üzerinden `adb shell dumpsys` ile ölçüldü (`power-save-on` ve `v1.0.5` koşulları açıkça belirtildi).
 4. **Denetimlerde belirtilen temel kod satırları gerçekten yerinde mi? `[TOOL ACTION]`:** Evet — `Select-String` ile `PlayArena.tsx:664` (`3500` ms timeout), `PlayArena.tsx:1889` (`setDisplayScore`), `economy.ts:134` (`kuboclash_profile_v1`), `VsLobbyScreen.tsx:277` (`getOnlineCountForTier`) ve `server/index.ts:695` (`wss.on('connection')`) doğrudan doğrulandı.
 5. **CONCERNS kararı herhangi bir P0/FAIL engelini yumuşattı mı?** Hayır — **4 P0** güvenlik engeli açıkça `Yayın NO-GO` olarak etiketlendi; Faz 0'ın amacı kod yazmadan motor kararı ve Faz 1 şartlarını raporlamak olduğu için `CONCERNS` en doğru ve şeffaf karardır.
 - **Chain-of-Verification Sonucu:** `5/5` soru doğrulandı — karar `CONCERNS` olarak sabit kaldı.
