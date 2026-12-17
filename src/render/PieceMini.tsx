@@ -31,7 +31,7 @@ export function fitPieceCellSize(
   return Math.max(minCellSize, Math.min(maxCellSize, fitW, fitH));
 }
 
-export const PieceMini: React.FC<PieceMiniProps> = ({
+export const PieceMini: React.FC<PieceMiniProps> = React.memo(({
   piece,
   skin,
   cellSize = 20,
@@ -43,13 +43,17 @@ export const PieceMini: React.FC<PieceMiniProps> = ({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const cssW = piece.width * cellSize;
     const cssH = piece.height * cellSize;
-    canvas.width = Math.max(1, Math.round(cssW * dpr));
-    canvas.height = Math.max(1, Math.round(cssH * dpr));
-    canvas.style.width = `${cssW}px`;
-    canvas.style.height = `${cssH}px`;
+    const targetW = Math.max(1, Math.round(cssW * dpr));
+    const targetH = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+    }
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -76,4 +80,4 @@ export const PieceMini: React.FC<PieceMiniProps> = ({
   }, [piece, skin, cellSize, dimmed, timeMs]);
 
   return <canvas ref={ref} className="tray-piece-canvas" style={{ display: 'block', pointerEvents: 'none' }} />;
-};
+});

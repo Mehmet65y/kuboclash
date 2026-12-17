@@ -192,7 +192,7 @@ function applyCeramicMicroTexture(
 
 // Offscreen sprite atlas cache for 60 FPS performance: key = `${skinId}:${colorIdx}:${pxSize}:${dpr}`
 // Strictly bounded with LRU eviction to prevent WebView bitmap memory growth across skin/size changes.
-const MAX_TILE_SPRITES = 256;
+const MAX_TILE_SPRITES = 96;
 const tileSpriteCache = new Map<string, HTMLCanvasElement>();
 
 export function clearBlockSpriteCache() {
@@ -614,7 +614,7 @@ function getBlockCellPadding(size: number): number {
 function getBakedTileSprite(size: number, colorIndex: number, skin: BlockSkin): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   const quantSize = Math.max(10, Math.round(size));
-  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
   const idx = colorIndex % skin.palette.length;
   const key = `${skin.id}:${idx}:${quantSize}:${dpr}`;
   const existing = tileSpriteCache.get(key);

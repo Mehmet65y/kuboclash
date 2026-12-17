@@ -42,7 +42,6 @@ body,
   overscroll-behavior: none;
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 .font-display {

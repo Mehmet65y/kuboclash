@@ -494,7 +494,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           style={{
             zIndex: 140,
             background: 'rgba(2, 6, 23, 0.86)',
-            backdropFilter: 'blur(8px)',
           }}
           onClick={(e) => {
             e.stopPropagation();

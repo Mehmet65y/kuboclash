@@ -1415,12 +1415,11 @@
   pointer-events: none;
   z-index: 999;
   transform: translate3d(0, 0, 0) translate(-50%, -50%);
-  filter: drop-shadow(0 16px 24px rgba(7, 13, 34, 0.56));
   will-change: transform;
 }
 
 .drag-overlay.lifted {
-  filter: drop-shadow(0 20px 26px rgba(7, 13, 34, 0.62));
+  opacity: 0.98;
 }
 
 .modal-enter {

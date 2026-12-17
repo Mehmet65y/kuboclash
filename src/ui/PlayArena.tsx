@@ -40,6 +40,7 @@ import {
 import { MatchFoundPayload, multiplayer } from '../systems/multiplayer';
 import { ShareCardPreview } from '../systems/shareScoreCard';
 import { PlayArenaEndModal, PlayArenaEndState } from './arena/PlayArenaEndModal';
+import { AnimatedScoreValue } from './arena/AnimatedScoreValue';
 import { LiveEventSpec } from '../systems/liveEvents';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
@@ -208,10 +209,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const [grid, setGrid] = useState<Grid>(() => createEmptyGrid());
   const [tray, setTray] = useState<Array<Piece | null>>([null, null, null]);
   const [score, setScore] = useState(0);
-  const [displayScore, setDisplayScore] = useState(0);
-  const displayScoreRef = useRef(0);
-  const [scoreTickActive, setScoreTickActive] = useState(false);
-  const scoreTickTimerRef = useRef<number | null>(null);
   const [streak, setStreak] = useState(0);
   const [restockAbility, setRestockAbility] = useState<AbilityType | null>(null);
   const [restockAdBusy, setRestockAdBusy] = useState(false);
@@ -990,7 +987,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       if (oppRadarTimerRef.current) window.clearTimeout(oppRadarTimerRef.current);
       if (rematchBotTimerRef.current) window.clearTimeout(rematchBotTimerRef.current);
       if (recordTimerRef.current) window.clearTimeout(recordTimerRef.current);
-      if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
       if (vsResumedNoticeTimerRef.current) window.clearTimeout(vsResumedNoticeTimerRef.current);
       if (vsOfflineFinishFallbackRef.current) window.clearTimeout(vsOfflineFinishFallbackRef.current);
       if (vsResumedFinishFallbackRef.current) window.clearTimeout(vsResumedFinishFallbackRef.current);
@@ -1856,58 +1852,6 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
     };
   }, [mode, endState]);
 
-  // Smooth easeOutCubic score roll-up (240-320ms) + scoreTick vertical pulse class trigger
-  useEffect(() => {
-    const startVal = displayScoreRef.current;
-    if (startVal === score) return;
-    if (score === 0) {
-      displayScoreRef.current = 0;
-      setDisplayScore(0);
-      setScoreTickActive(false);
-      return;
-    }
-
-    const delta = Math.abs(score - startVal);
-    const duration = delta >= 220 ? 320 : ANIMATION_TOKENS.scoreTick.durationMs;
-    const startTime = performance.now();
-    let rafId = 0;
-
-    setScoreTickActive(false);
-    const tickPulseId = window.requestAnimationFrame(() => {
-      setScoreTickActive(true);
-    });
-    if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
-    scoreTickTimerRef.current = window.setTimeout(() => {
-      setScoreTickActive(false);
-    }, ANIMATION_TOKENS.scoreTick.durationMs);
-
-    const step = (now: number) => {
-      const t = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const nextVal = Math.round(startVal + (score - startVal) * eased);
-      displayScoreRef.current = nextVal;
-      setDisplayScore(nextVal);
-      if (t < 1) {
-        rafId = window.requestAnimationFrame(step);
-      } else {
-        displayScoreRef.current = score;
-        setDisplayScore(score);
-      }
-    };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.cancelAnimationFrame(tickPulseId);
-    };
-  }, [score]);
-
-  useEffect(() => {
-    return () => {
-      if (scoreTickTimerRef.current) window.clearTimeout(scoreTickTimerRef.current);
-    };
-  }, []);
-
   const trialOwned = trialThemeId ? profile.unlockedThemes.includes(trialThemeId) : false;
   const activePhase = getStreakTierVisual(streak);
   const graceTotal = COMBO_GRACE_MOVES + 1;
@@ -2015,9 +1959,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
           <div className="score-stack">
             <div className="score-box">
               <div className="score-label">{t(language, 'hud_score')}</div>
-              <div className={`score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}>
-                {formatNumber(language, displayScore)}
-              </div>
+              <AnimatedScoreValue
+                value={score}
+                language={language}
+                className="score-value tabular-nums"
+                pulseOnChange
+              />
             </div>
 
             {streak >= 2 && (
@@ -2037,12 +1984,16 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
               <div
                 className={`hero-best-badge ${recordLivePassed ? 'record-live-gold' : ''}`}
                 title={t(language, 'hud_record')}
-                aria-label={`${t(language, 'hud_record')}: ${formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}`}
+                aria-label={`${t(language, 'hud_record')}: ${formatNumber(language, Math.max(profile.bestClassicScore, score))}`}
               >
                 <CrownTierIcon size={20} color={recordLivePassed ? '#fef08a' : '#facc15'} />
-                <span className="hero-best-value tabular-nums">
-                  {formatNumber(language, Math.max(profile.bestClassicScore, displayScore))}
-                </span>
+                <AnimatedScoreValue
+                  as="span"
+                  value={score}
+                  floor={profile.bestClassicScore}
+                  language={language}
+                  className="hero-best-value tabular-nums"
+                />
               </div>
             ) : mode === 'adventure' ? (
               <div className="hero-best-badge hero-level-badge">
@@ -2089,12 +2040,13 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 </svg>
               </>
             )}
-            <div
-              className={`hero-score-value tabular-nums ${scoreTickActive ? 'is-ticking' : ''}`}
-              aria-label={t(language, 'hud_score')}
-            >
-              {formatNumber(language, displayScore)}
-            </div>
+            <AnimatedScoreValue
+              value={score}
+              language={language}
+              className="hero-score-value tabular-nums"
+              ariaLabel={t(language, 'hud_score')}
+              pulseOnChange
+            />
           </div>
 
           <div className="hero-hud-side hero-hud-right">
@@ -2226,9 +2178,14 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                   </div>
                   <div className="vs-player-meta">
                     <span className="vs-player-name-ellipsis">{profile.username}</span>
-                    <span className="vs-player-score tabular-nums" style={{ color: '#7dd3fc', flexShrink: 0 }}>
-                      {displayScore.toLocaleString('tr-TR')}
-                    </span>
+                    <AnimatedScoreValue
+                      as="span"
+                      value={score}
+                      language={language}
+                      localeOverride="tr-TR"
+                      className="vs-player-score tabular-nums"
+                      style={{ color: '#7dd3fc', flexShrink: 0 }}
+                    />
                   </div>
                   <div className="progress-track">
                     <div

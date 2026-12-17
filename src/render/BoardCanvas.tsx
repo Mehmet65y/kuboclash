@@ -181,7 +181,7 @@ function hasAnimatedBoardTiles(grid: Grid, skin: BlockSkin): boolean {
   return false;
 }
 
-export const BoardCanvas: React.FC<BoardCanvasProps> = ({
+export const BoardCanvas: React.FC<BoardCanvasProps> = React.memo(({
   grid,
   theme,
   skin,
@@ -296,10 +296,16 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
 
     const needsHighFreqAnimation = () => {
       const s = stateRef.current;
+      const hasPreClearBeam = Boolean(
+        s.hoverPiece !== null &&
+          s.hoverCoord !== null &&
+          s.clearPreview?.valid &&
+          (s.clearPreview.rows.length > 0 || s.clearPreview.cols.length > 0)
+      );
       return (
         vfxRef.current.hasActiveEffects() ||
         placeSquashRef.current.size > 0 ||
-        (s.hoverPiece !== null && s.hoverCoord !== null) ||
+        hasPreClearBeam ||
         (s.bombTargetMode && s.bombHoverCoord !== null)
       );
     };
@@ -737,4 +743,4 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
       }}
     />
   );
-};
+});

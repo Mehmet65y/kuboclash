@@ -994,16 +994,22 @@ export class BoardVfxEngine {
         const width = (i % 2 === 0 ? 5.2 : 3.2) * (1 - easeOutQuad(t) * 0.58);
         ctx.save();
         ctx.rotate(angle);
-        const grad = ctx.createLinearGradient(6, 0, len, 0);
-        grad.addColorStop(0, f.secondary);
-        grad.addColorStop(0.55, f.primary);
-        grad.addColorStop(1, 'rgba(254, 249, 195, 0)');
-        ctx.fillStyle = grad;
+        // 2-pass solid polygon fills avoid per-frame CanvasGradient allocations
+        ctx.fillStyle = f.primary;
         ctx.beginPath();
         ctx.moveTo(4, 0);
         ctx.lineTo(len * 0.38, -width);
         ctx.lineTo(len, 0);
         ctx.lineTo(len * 0.38, width);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = f.secondary;
+        ctx.beginPath();
+        ctx.moveTo(5, 0);
+        ctx.lineTo(len * 0.34, -width * 0.45);
+        ctx.lineTo(len * 0.64, 0);
+        ctx.lineTo(len * 0.34, width * 0.45);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
