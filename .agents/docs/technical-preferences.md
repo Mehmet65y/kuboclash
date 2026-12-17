@@ -24,7 +24,7 @@
 - **Components / Classes**: `PascalCase` (`PlayArena.tsx`, `AnimatedScoreValue.tsx`, `BoardCanvas.tsx`)
 - **Functions / Variables**: `camelCase`
 - **Signals / Events**: Typed action/event callbacks & WebSocket message unions (`server/matchmaker.ts`)
-- **Files**: `camelCase.ts` for logic modules, `PascalCase.tsx` for React UI, `kebab-case` for assets (`kubo_<cat>_<name>_<var>.webp`)
+- **Files**: `camelCase.ts` for logic modules, `PascalCase.tsx` for React UI, strictly lowercase `[a-z0-9_]` `_`-delimited names for new assets (`kubo_<cat>_<name>_<var>.<ext>`)
 - **Constants / Tokens**: `UPPER_SNAKE_CASE` (`src/design/tokens.ts`, `VFX_BUDGET_TOKENS`)
 
 ## Performance Budgets

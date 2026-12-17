@@ -269,17 +269,17 @@ All UI, HUD, navigation, shop, and social icons must belong to **one unified cus
 - Every Canvas tile bevel, board empty-socket recess, `GameIcons.tsx` highlight arc, UI `3D lip` top edge, and painted Kubo / arena illustration must cast highlights on the **top-left (`-X, -Y`)** and shadows toward **bottom-right (`+X, +Y`)**.
 
 ### Naming Convention & Directory Structure
-- **Canonical Asset Pattern**: `kubo_<category>_<name>_<variant>.<ext>` (lowercase `kebab-case`/`snake_case` segment parity with `technical-preferences.md`: `<category>` in `{char, env, ui, vfx, icon, card}`).
-  - Examples: `kubo_char_mascot_loading-wave@2x.webp`, `kubo_char_mascot_victory@1x.webp`, `kubo_env_loading_royal-arch@2x.webp`, `kubo_ui_badge_bot-rival.svg`.
+- **Canonical Asset Pattern**: `kubo_<category>_<name>_<variant>.<ext>` (strictly lowercase `[a-z0-9_]` `_`-delimited segments matching `asset-manifest.md` §1.1 & `technical-preferences.md`; zero uppercase, spaces, hyphens, or `@` symbols; `<category>` in `{char, env, tile, icon, ui, vfx, font, sfx, bgm}`).
+  - Examples: `kubo_char_kubo_loading_wave_2x.webp`, `kubo_char_kubo_victory_1x.webp`, `kubo_env_loading_royal_arch_2x.webp`, `kubo_ui_badge_bot_rival.svg`.
 - **Existing Runtime Theme Paths (Preserved Contract)**: `public/themes/<theme-id>.webp` (full portrait backdrop) and `public/themes/thumbs/<theme-id>.webp` (storefront card thumbnail) for the `13` painted themes.
 
 ### Resolution, Format & Bundle Budgets
 
 | Asset Category | `@1x` Target | `@2x` Master Max | Format & Color Space | File Size Budget | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Arena Backdrops (`env`)** | `540×960` | `720×1280` (up to `1080×1920` source) | `.webp` (lossy q82–88), **sRGB** | `<= 180 KB` | Zero baked text; central 55% low-contrast for board clarity |
-| **Theme Thumbnails (`env_thumb`)** | `240×160` | `360×240` | `.webp` (q80), **sRGB** | `<= 35 KB` | Cropped to showcase hero arch (`background-position: center 18%`) |
-| **Kubo Mascot States (`char`)** | `256×256` | `512×512` (hero loading up to `768×768`) | `.webp` (alpha lossless/q90) or clean `.png`, **sRGB** | `<= 120 KB` | Transparent cutout, `#0c183e` outline, zero baked text |
+| **Arena Backdrops (`env`)** | `540×960` | `720×1280` (up to `1080×1920` source) | `.webp` (lossy q82–88), **sRGB** | `<= 180 KB` master (`<= 95 KB` steady runtime per `asset-manifest.md`) | Zero baked text; central 55% low-contrast for board clarity |
+| **Theme Thumbnails (`env_thumb`)** | `240×160` | `360×240` | `.webp` (q80), **sRGB** | `<= 35 KB` master (`<= 25 KB` strict runtime cap) | Cropped to showcase hero arch (`background-position: center 18%`) |
+| **Kubo Mascot States (`char`)** | `256×256` | `384×384` runtime (`512×512` master) | `.webp` (alpha q90) or inline `.svg`, **sRGB** | `<= 120 KB` master (`<= 28 KB` `@2x` `.webp` / `<= 6 KB` SVG) | Transparent cutout, `#0c183e` outline, zero baked text |
 | **UI / HUD / League Icons (`icon`)** | Vector (`16–46px`) | Scalable SVG | Inline React SVG (`GameIcons.tsx`) | `<= 4 KB` / icon | Replaces `public/icons/3d-*.png` and `lucide-react` |
 | **Share Score Card (`card`)** | `720×900` | `720×900` | Runtime Canvas `.png` export, **sRGB** | In-memory export | Live `Baloo 2` + `Nunito` rendered at capture time |
 | **Total Release AAB Budget** | — | — | Android Capacitor Release Build | **`<= 18 MB`** *(observed baseline `10.65 MB`)* | Cold start `<= 2.2s`; PSS memory ceiling `< 260 MB` |

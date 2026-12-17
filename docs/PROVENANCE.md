@@ -1,7 +1,7 @@
 # KuboClash — Varlık Kaynak ve Lisans Envanteri (`PROVENANCE.md`)
 
 > **Amaç:** Oyunda kullanılan tüm görsel, yazı tipi, simge ve ses varlıklarının özgün kaynağını ve lisans durumunu izlemek (kopyalanmış 3. taraf karakter/arayüz sıfırdır).  
-> **Durum Notu (2026-12-17):** Blender MCP / 3D sprite hattı durdurulmuş ve `art-source/`, `public/assets/3d/` ve `docs/art-direction/` kaldırılmıştır. Oyun saf 2D Canvas prosedürel bloklar, özel vektör SVG ikonlar (`src/ui/GameIcons.tsx`), boyalı `.webp` tema sahneleri (`public/themes/`) ve `public/icons/` varlıklarına döndürülmüştür.
+> **Durum Notu (2026-12-17):** Blender MCP / 3D sprite hattı durdurulmuş ve `art-source/` ile `public/assets/3d/` kaldırılmıştır. Oyun saf 2D Canvas prosedürel bloklar, özel vektör SVG ikonlar (`src/ui/GameIcons.tsx`), boyalı `.webp` tema sahneleri (`public/themes/`) ve `docs/art-direction/` Faz 1 sanat yönü çapa görsellerine dayalı Karma 2D Hattına sabitlenmiştir.
 
 ---
 
