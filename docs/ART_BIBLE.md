@@ -1,5 +1,7 @@
 # KuboClash — Studio Art Bible & Görsel Mimari Anayasası
 
+> **Kanoniğe Yönlendirme (Faz 1 Güncellemesi — 2026-12-17):** Güncel, 9 bölümlü ve **Alternatif 1 (`Mat Seramik & Kraliyet Taşı / Toy-Crafted Royal Craft`)** yönünü kilitleyen tek yetkili Art Bible belgesi [`design/art/art-bible.md`](../design/art/art-bible.md) dosyasıdır. Bu eski `docs/ART_BIBLE.md` belgesi yalnızca Faz 0 tarihsel referans olarak korunmaktadır.
+
 > **Görsel Mimari Notu (2026-12-17 Geri Alındı):** Blender MCP 3D sprite/render hattı kullanıcı kararıyla kalıcı olarak durdurulmuş ve kaldırılmıştır. Oyun saf 2D Canvas prosedürel blok çizimi (`src/render/drawBlock.ts`), özel vektör SVG ikonlar (`src/ui/GameIcons.tsx`), boyalı `.webp` arena temaları (`public/themes/`) ve `public/icons/` simgeleri ile çalışır; Faz 1 (ödeme/güvenlik) ve Faz 2 (oyun matematiği/ekonomi) iyileştirmeleri korunmuştur.
 
 > **Sürüm:** 2.1 (GATE 1 Onaylı Stüdyo Anayasası — Ajan 2 Token Kilidi)  

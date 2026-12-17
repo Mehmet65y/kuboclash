@@ -133,17 +133,17 @@ flowchart LR
 > [!IMPORTANT]
 > **Hard Pipeline Rules (Non-Negotiable)**:
 > 1. **No Blender / No 3D Clay Bloat**: Zero Blender renders, zero heavy 3D mesh sheets, zero runtime 3D scene overhead. The game renders exclusively via **HTML5 Canvas 2D** (procedural bevels, gradients, particle/shader-like glow passes, LRU tile caching), **custom 2D SVG vector icons** (`GameIcons.tsx`), and **2D painted `.webp`/`.jpg` arenas**.
-> 2. **Zero Baked Text in Art Assets**: Backgrounds, Kubo mascot illustrations, league emblems, chests, and bundle visuals must contain **zero baked-in text**. All copy (`TR`/`EN`), numbers (`tabular-nums`), `BOT RAKİP` tags, and callouts (`SERİ`, `ALEV`, `HARİKA`, `EFSANE`) render live in DOM/Canvas using **Fredoka** + **Nunito**.
+> 2. **Zero Baked Text in Art Assets**: Backgrounds, Kubo mascot illustrations, league emblems, chests, and bundle visuals must contain **zero baked-in text**. All copy (`TR`/`EN` + 9 languages), numbers (`tabular-nums`), `BOT RAKİP` tags, and callouts (`SERİ`, `ALEV`, `HARİKA`, `EFSANE`) render live in DOM/Canvas using **`Baloo 2` + `Nunito`** (`public/fonts/`).
 
-### Pending Art Direction Choice: `Royal Craft` vs. `Luminous Crystal`
-While the current codebase tokens (`src/design/tokens.ts`) and `docs/ART_BIBLE.md` v2.1 reflect an earlier **Royal Craft** baseline, the **Visual Identity Anchor** for Phase 1 → `/art-bible` sign-off is explicitly framed as a two-option creative choice for the user—both 100% pure 2D Canvas + SVG + 2D painted art:
+### Locked Art Direction: Alternative 1 — `Mat Seramik & Kraliyet Taşı` (*Royal Craft*)
+Approved by User on 2026-12-17 ([concept-a-royal-craft.jpg](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/docs/art-direction/concept-a-royal-craft.jpg)), rendered via the **Hybrid 2D Pipeline** (HTML5 Canvas 2D + custom SVG vectors + 2D `image-generator` art for Kubo mascot & key screen backdrops, zero Blender):
 
-| Visual Criterion | Option A: **Royal Craft** *(Recommended — Codebase Aligned)* | Option B: **Luminous Crystal** |
-| :--- | :--- | :--- |
-| **Block Surface Material** | Matte toy-crafted ceramic & stone (`4`-facet `135°` bevel, satin highlight, `2.5–4%` procedural micro-grain, `1.35px` deep navy outline) | Faceted semi-translucent jewel & crystal (`135°` sharp specular facets, inner prism refraction lines, crisp bright rim edge on pure 2D Canvas) |
-| **Board & UI Framing** | Engraved deep-navy board recess; matte slate-stone UI cards (`#dce6f7 -> #c7d6ee`) with `3D lip` tactile buttons on Royal Blue stage | Deep sapphire crystal frame with high-contrast jewel accents and clean matte slate-navy HUD cards (still **no** blur glassmorphism) |
-| **Fever Energy (`Seri 2–5`)** | Warm Royal Gold → Amber → Sunburst Gold (`FEVER_PHASE_TOKENS`), maintaining warm tactile clarity | Prismatic Sapphire → Cyan-Gold → Radiant White-Gold arc pulses around the board rim (still **no** muddy `#000000` or generic neon-pink/purple synthwave) |
-| **Why Choose It** | Maximum figure-ground readability on mobile OLED, warmest *Royal Match*-grade tactility, aligns directly with `tokens.ts` | Higher jewel sparkle and arcade spectacle on clears while staying crisp and readable in 2D Canvas |
+| Visual Criterion | Locked Direction: **Mat Seramik & Kraliyet Taşı** (*Royal Craft*) |
+| :--- | :--- |
+| **Block Surface Material** | Matte toy-crafted satin-glazed ceramic & royal stone (`4`-facet `135°` bevel, controlled satin highlight, `2.5–4%` procedural micro-grain, `1.35px` deep navy outline `#0c183e`) |
+| **Board & UI Framing** | Engraved deep-navy board recess; matte slate-stone UI cards (`#dce6f7 -> #c7d6ee`) with `3D lip` tactile buttons and forged gold accents on Royal Sapphire evening arena (`#0b163b -> #1c3582`) |
+| **Fever Energy (`Seri 2–5`)** | Warm Royal Gold → Amber → Sunburst Gold (`FEVER_PHASE_TOKENS`), maintaining warm tactile clarity without neon blur |
+| **Store & Theme Unification** | All 11–13 curated arenas + UI icons must share this single crafted 2D standard (retiring primitive `.svg` themes, legacy mismatched PNGs, and `lucide-react` stock outline leaks) |
 
 ### Supporting Visual Principles (Apply Under Either Choice)
 1. **Single `135°` Top-Left Key Light**: Every Canvas block bevel, UI `3D lip` button, board frame highlight, and Kubo mascot highlight shares the same `(-0.707, -0.707)` light source so UI and board belong to one physical world.
@@ -156,9 +156,9 @@ While the current codebase tokens (`src/design/tokens.ts`) and `docs/ART_BIBLE.m
 
 ### 3 Key Screens (§4.4 Art Bible & UX Spec Anchors)
 
-1. **Key Screen 1 — Entry / Splash & Home Focus (`HomeScreen`)**:
-   - Presents the **Kubo mascot & emblem lockup** over a breathable Royal Blue canvas (`>=20%` open space, avoiding stacked dashboard pill bloat).
-   - Enforces a strict **3-tier visual hierarchy**: dominant bottom-thumb **`KLASİK OYNA`** hero CTA (`>=48dp`), clean split **`1v1 VS`** and **`Macera`** secondary triggers, and compact top profile/trophy status bar (`tabular-nums`).
+1. **Key Screen 1 — Royal Craft Loading / Entry Screen & Home Focus (`LoadingEntry` + `HomeScreen`)**:
+   - **Dedicated Royal Craft Loading Screen (User-Requested):** Seamless transition from inline HTML splash into a layered 2D *Royal Craft* scene featuring Kubo mascot (warm greeting wave over the Royal Sapphire arched backdrop), live `Baloo 2` title lockup (zero baked text), and a **real milestone-driven progress bar** tracking React hydration, `Baloo 2`/`Nunito` font load, active theme `.webp` decode, and local/session init (`<= 1.2s` target, zero fake wait timers, 100% offline-capable). First-time boot flows frictionlessly into Guest Play (with UMP/privacy & optional Play Games linking).
+   - **Home Focus (`HomeScreen`):** Presents Kubo & arena pedestal over a breathable Royal Blue canvas (`>=20%` open space), enforcing a strict **3-tier visual hierarchy** (`HEMEN OYNA` dominant CTA `>=48dp`, clean `1v1 VS` and `Macera`, compact top status bar) while fixing `"Kraliyet Are..."` text truncation at `360x640` / `390x844`.
 2. **Key Screen 2 — Matchmaking VS Radar with Honest Bot Disclosure (`VsLobby` / Searching Overlay)**:
    - Displays real server pool telemetry (`livePresence.onlineByTier`—never fabricated sine-wave online numbers) alongside the 4 VS Arena tiers and symmetric MMR filters.
    - During search (`TARANIYOR / Canlı Havuz`), if no live human pairs within **`3500ms`** (`850ms` offline), the screen **explicitly discloses the handover** (*"Canlı rakip bulunamadı — Bot Rakip ile eşleşildi / Pratik Maçı"* + visible `BOT RAKİP` badge and transparent MMR/trophy rule notice) before match action begins—never silently swapping a bot under human pretenses.
@@ -187,6 +187,6 @@ While the current codebase tokens (`src/design/tokens.ts`) and `docs/ART_BIBLE.m
   4. **CI Baseline**: Run `pnpm test` and `pnpm run sim` (`tools/sim/runAll.ts`) to lock raw baseline metrics before tuning.
 
 ### Immediate Studio Next Steps
-1. Lock **4 Game Pillars** in [game-pillars.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/design/gdd/game-pillars.md) and confirm the user's **Royal Craft vs Luminous Crystal** visual choice.
-2. Update `docs/ART_BIBLE.md` and UI specs for the **3 Key Screens (§4.4)** and **Kubo mascot** (no Blender, zero baked text).
-3. Run `/map-systems` and per-system GDD specs (`/design-system`) to close Phase 0 P0/P1 findings cleanly before implementation sprints.
+1. Lock **4 Game Pillars** in [game-pillars.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/design/gdd/game-pillars.md) alongside the locked **Royal Craft** Art Bible (`design/art/art-bible.md`), Asset Inventory/Manifest (`design/assets/`), and **Loading / Entry UX Spec** (`design/ux/loading-entry-ux-spec.md`).
+2. Pass Phase 1 `/gate-check` (`Concept → Systems Design`).
+3. Run `/map-systems` and per-system GDD specs (`/design-system`) in Phase 2 to close Phase 0 balance/economy findings before Phase 3 architecture & sprints.

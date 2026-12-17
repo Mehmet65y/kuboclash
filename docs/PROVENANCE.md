@@ -43,6 +43,6 @@
 
 | Dosya | Açıklama | Üretim Aracı & Tarih | Lisans / Ticari Koşul & Denetim |
 |---|---|---|---|
-| `docs/art-direction/concept-a-royal-craft.jpg` | Alternatif 1: Mat Seramik & Kraliyet Taşı (`9:16` konsept) | Antigravity yerleşik `image-generator` (Nano Banana), `2026-12-17` | Yalnız konsept seçimi için üretildi; görsel içinde **0 yazı/buton** doğrulandı. Nihai üretim varlıklarında servis ticari kullanım şartı kontrol edilecektir. |
-| `docs/art-direction/concept-b-luminous-crystal.jpg` | Alternatif 2: Parlak Arcade Kristal (`9:16` konsept) | Antigravity yerleşik `image-generator` (Nano Banana), `2026-12-17` | Yalnız konsept seçimi için üretildi; görsel içinde **0 yazı/buton** doğrulandı. Nihai üretim varlıklarında servis ticari kullanım şartı kontrol edilecektir. |
+| `docs/art-direction/concept-a-royal-craft.jpg` | **SEÇİLEN YÖN (LOCKED — 2026-12-17):** Alternatif 1 — Mat Seramik & Kraliyet Taşı (`9:16` konsept) | Antigravity yerleşik `image-generator` (Nano Banana), `2026-12-17` | Kullanıcı tarafından Faz 1 görsel yönü olarak onaylandı; görsel içinde **0 yazı/buton** doğrulandı. Nihai üretim varlıklarında servis ticari kullanım şartı kontrol edilecektir. |
+| `docs/art-direction/concept-b-luminous-crystal.jpg` | Arşiv / Seçilmeyen Alternatif 2 — Parlak Arcade Kristal (`9:16` konsept) | Antigravity yerleşik `image-generator` (Nano Banana), `2026-12-17` | Seçilmedi (`art-direction` arşivi); görsel içinde **0 yazı/buton** doğrulandı. |
 
