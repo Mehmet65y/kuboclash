@@ -271,6 +271,23 @@ $pkg = "com.kuboclash.game"
 - **Thermal Slope (`~5 min` delta at `low_power=0`):** `Thermal Status: 0`, `BAT: 23.7°C`, **but `AP` climbed `+4.5°C` (`29.7°C -> 34.2°C`)** and **`SKIN` reached `35.7°C` (`+2.8°C`, `+5.0°C` above T0 `30.7°C`)**, CPU/PA reached `33.1°C / 33.6°C`.
 - **Gate Verdict Across Both Runs:** `v1.0.5` passes Cold Start (`460 ms`), **fails** Legacy 16ms Frame Pacing (`P50 20 ms / P95 36 ms`, `39.54% >16ms`) and **fails** Memory (`~491.6 MB` combined PSS, `+123 MB` Graphics growth), with rapid short-burst `AP` warming under `low_power=0`.
 
+#### Post-Spike Verification (`studio/perf-spike` @ `f43f944`, `com.kuboclash.game.spike`, `low_power=0`, 1-Min Classic Play)
+After isolating `AnimatedScoreValue`, removing `.drag-overlay` Gaussian `drop-shadow` & `SettingsModal` `backdropFilter` & global `optimizeLegibility`, unifying `1.5x` DPR (`MAX_TILE_SPRITES = 96`), memoizing `BoardCanvas`/`PieceMini`, stopping stationary-hover 60 FPS loops, and removing per-frame `vfx.ts` flare gradients:
+
+| Metric (`SM-A346E`, `low_power=0`) | `v1.0.5` Before | `Spike f43f944` After | Delta |
+|---|---:|---:|---|
+| **Cold Start (3 trials)** | `465 / 535 / 379 ms` (avg `460 ms`) | `748 / 436 / 380 ms` (avg `521 ms`) | Warm repeat `380 ms` (**PASS**) |
+| **Legacy 16ms Jank %** | `39.54%` (`2,884 / 7,294`) | **`8.55%`** (`466 / 5,452`) | **`-30.99 pp` (~4.6× improvement)** |
+| **Modern Jank / Missed Vsync** | `4` (`0.05%`) / `0` | `5` (`0.09%`) / `0` | Stable (`Slow UI: 0`, `Slow uploads: 0`) |
+| **Frame Percentiles (`P50 / P90 / P95 / P99`)** | `20 / 34 / 36 / 40 ms` | **`17 / 22 / 23 / 36 ms`** | **`-3 / -12 / -13 / -4 ms`** (peak histogram `12 ms = 840`) |
+| **GPU Percentiles (`P50 / P95`)** | `5 / 7 ms` | `6 / 8 ms` | Fast GPU (`<= 8 ms` P95) |
+| **Main Process PSS (`Graphics`)** | `357.4 MB` (`221.4 MB` Graphics) | **`242.0 MB`** (**`117.2 MB`** Graphics) | **`-115.4 MB` total (`-104.2 MB` Graphics)** |
+| **WebView Renderer PSS** | `134.2 MB` (`PID 15207`) | **`99.1 MB`** (`PID 29492`) | **`-35.1 MB`** |
+| **Combined App + WebView PSS** | `491.6 MB` | **`341.0 MB`** | **`-150.6 MB` (-30.6%)** |
+| **Thermal (`AP / SKIN / BAT`)** | `34.2°C / 35.7°C / 23.7°C` | **`30.8°C / 33.7°C / 23.7–23.8°C`** (`Status: 0`) | **`AP -3.4°C`, `SKIN -2.0°C`** (**PASS**) |
+
+**Spike Takeaway:** The targeted fixes eliminated the Graphics memory leak (`-104 MB`) and cut >16ms frame jank by **4.6×** (`39.54% -> 8.55%`) with cool thermals (`AP 30.8°C`), while remaining `P50 17 ms` / `P95 23 ms` and `~341 MB` combined PSS reflect remaining `setHoverCoord` React commits + WebView's structural ~99–117 MB RAM floor.
+
 ---
 
 ## 5. Technical Performance & Risk Matrix: Option A vs Option B

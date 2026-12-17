@@ -79,9 +79,12 @@
 | **Mevcut Yatırım & Regresyon Riski** | **Yüksek Risk:** `93` TS/TSX dosyası, `139` test, `KuboBillingPlugin.java` (`454` satır), AdMob UMP, 11 dil ve deterministik VS RNG birebir yeniden yazılır; kapalı test 2–3 ay durur | **Düşük–Orta Risk:** `139` test, `server/`, Billing/AdMob köprüleri ve 11 dil korunur; kapalı test `versionCode 9+` ile kesintisiz güncellenir |
 | **Ortak Zorunluluk** | Sunucu tarafı P0 güvenlik açıkları (`/ws` auth, skor simülasyonu, sunucu cüzdanı) **her iki seçenekte de** çözülmek zorunda | Aynı `1–1.5` haftalık sunucu P0 işi |
 
-> **Güncel Mühendislik Değerlendirmesi (`SM-A346E` Normal Güç `low_power=0` Ölçümü Dahil):** Güç tasarrufu kapalıyken (`low_power=0`, CPU `2.0/2.6 GHz`), `v1.0.5` build'de GPU iş yükü `7 ms` (P95) kadar hafif olmasına rağmen **Chromium WebView + DOM/React hattı** `P50 20 ms / P95 36 ms` (`%39.54` >16ms jank) gecikme vermiş, `Graphics` belleği `98.3→221.4 MB`'a şişerek **birleşik PSS'i `~491.6 MB`'a çıkarmış** ve `AP` sıcaklığı kısa sürede `+4.5°C` (`34.2°C`) yükselmiştir. Bu ölçüm iki yolu netleştirir:  
-> - **Seçenek B (Mevcut React/Canvas/Capacitor — hızlı/ekonomik):** ~2.5–4 haftada `setDisplayScore`, `.drag-overlay` `drop-shadow`, `backdropFilter` ve DPR `Graphics` sızıntısını + 4 P0 güvenlik açığını kapatıp mevcut kapalı testi kesmeden kurtarmayı hedefler; ancak WebView RAM tabanı (~134 MB) ve Chromium girdi gecikmesi sınırı kalır.  
-> - **Seçenek A (Unity `6000.7.0f1` — yerli/temiz mimari):** WebView ve ~491 MB PSS şişmesini tamamen ortadan kaldırır (~8–12+ hafta, ~28–45+ MB AAB, tüm istemci yeniden yazımı). *(Nihai karar kullanıcınındır.)*
+> **Güncel Mühendislik Değerlendirmesi (`v1.0.5` vs `Spike f43f944` Gerçek `SM-A346E` Karşılaştırması):**  
+> Yapılan 2 günlük hız/bellek spike'ı (`studio/perf-spike` @ `f43f944`, `com.kuboclash.game.spike`, `low_power=0`) mevcut yapının ne kadar iyileşebildiğini doğrudan kanıtladı:
+> - **Legacy 16ms Jank:** `%39.54` → **`%8.55`** (`~4.6×` iyileşme; P90 `34→22 ms`, P95 `36→23 ms`, P50 `20→17 ms`, pik `12 ms`).
+> - **Graphics & Toplam Bellek:** `Graphics` `221.4→117.2 MB` (**`-104.2 MB`**), Birleşik App+WebView PSS `491.6→341.0 MB` (**`-150.6 MB`**).
+> - **Sıcaklık:** `Thermal Status: 0`, `AP 34.2→30.8°C`, `SKIN 35.7→33.7°C`, soğuk açılış `380–748 ms` (ort `521 ms`).
+> - **Karar Özeti:** **Seçenek B (mevcut yapı)** büyük sıçrama gösterdi (özellikle `setHoverCoord` da Canvas ref'e taşınırsa `<%5` jank eşiğine yaklaşabilir), ancak WebView'in `~341 MB` toplam PSS tabanı kalır; **Seçenek A (Unity `6000.7.0f1`)** ise WebView katmanını sıfırlayıp en düşük RAM/en yüksek 60–120 FPS tavanını verir (~8–12+ hafta yeniden yazım karşılığında). *(Nihai karar kullanıcınındır.)*
 
 ---
 
