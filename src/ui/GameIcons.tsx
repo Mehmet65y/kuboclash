@@ -89,12 +89,11 @@ export const TrophyArt: React.FC<IconProps> = ({ size = 20, className, style }) 
   if (size >= 24) {
     return (
       <img
-        src="/assets/3d/trophy-royal.webp"
+        src="/icons/3d-trophy.png"
         width={size}
         height={size}
         alt=""
         aria-hidden="true"
-        decoding="async"
         className={className}
         style={{
           objectFit: 'contain',
@@ -180,12 +179,11 @@ export const CrownArt: React.FC<IconProps> = ({
   if (size >= 24) {
     return (
       <img
-        src="/assets/3d/crown-royal.webp"
+        src="/icons/3d-crown.png"
         width={size}
         height={size}
         alt=""
         aria-hidden="true"
-        decoding="async"
         className={className}
         style={{
           objectFit: 'contain',
@@ -266,18 +264,7 @@ function resolveLeagueTierKey(tierId: string | undefined, color: string): string
   return 'gold';
 }
 
-const LEAGUE_CREST_3D_MAP: Record<string, string> = {
-  bronze: '/assets/3d/crest-bronze.webp',
-  silver: '/assets/3d/crest-silver.webp',
-  gold: '/assets/3d/crest-gold.webp',
-  diamond: '/assets/3d/sample-league-crest.webp',
-  master: '/assets/3d/crest-master.webp',
-  grandmaster: '/assets/3d/crest-grandmaster.webp',
-  legend: '/assets/3d/crest-legend.webp',
-  emperor: '/assets/3d/crest-emperor.webp',
-};
-
-/** Distinct Bespoke Sculpted Rank Emblems (Bronze -> Emperor, Blender 3D WebP for >= 24px) */
+/** Distinct Bespoke Sculpted Rank Emblems (Bronze -> Emperor) */
 export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: string }> = ({
   size = 24,
   color,
@@ -286,25 +273,6 @@ export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: str
   style,
 }) => {
   const tier = resolveLeagueTierKey(tierId, color);
-  const crest3d = size >= 24 ? LEAGUE_CREST_3D_MAP[tier] : undefined;
-  if (crest3d) {
-    return (
-      <img
-        src={crest3d}
-        width={size}
-        height={size}
-        alt=""
-        aria-hidden="true"
-        decoding="async"
-        className={className}
-        style={{
-          objectFit: 'contain',
-          filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))',
-          ...style,
-        }}
-      />
-    );
-  }
 
   if (tier === 'bronze') {
     return (
@@ -378,24 +346,6 @@ export const LeagueShieldArt: React.FC<IconProps & { color: string; tierId?: str
   }
 
   if (tier === 'diamond') {
-    if (size >= 24) {
-      return (
-        <img
-          src="/assets/3d/sample-league-crest.webp"
-          width={size}
-          height={size}
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          className={className}
-          style={{
-            objectFit: 'contain',
-            filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))',
-            ...style,
-          }}
-        />
-      );
-    }
     return (
       <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
         <path
@@ -565,23 +515,6 @@ export const AbilityIconArt: React.FC<{
   const bombGradId = `kcAbBomb_${uid}`;
   const bombOrbGradId = `kcAbBombOrb_${uid}`;
 
-  if (type === 'bomb' && size >= 24) {
-    return (
-      <img
-        src="/assets/3d/powerup-bomb.webp"
-        width={size}
-        height={size}
-        alt=""
-        aria-hidden="true"
-        decoding="async"
-        style={{
-          objectFit: 'contain',
-          filter: 'drop-shadow(0 4px 8px rgba(9, 16, 42, 0.45))',
-        }}
-      />
-    );
-  }
-
   if (type === 'rotate') {
     return (
       <svg width={size} height={size} viewBox="0 0 44 44" fill="none" aria-hidden="true">
@@ -692,18 +625,6 @@ export const ShopCategoryArt: React.FC<{
     );
   }
   if (kind === 'skins') {
-    if (size >= 22) {
-      return (
-        <img
-          src="/assets/3d/sample-block-set.webp"
-          width={size}
-          height={size}
-          alt=""
-          aria-hidden="true"
-          style={{ objectFit: 'contain' }}
-        />
-      );
-    }
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="3" y="3" width="8.5" height="8.5" rx="2.5" fill="#38BDF8" stroke="#BAE6FD" strokeWidth="1.2" />
@@ -721,125 +642,14 @@ export const ShopCategoryArt: React.FC<{
   );
 };
 
-/** Blender 3D Ice Powerup Crystal */
-export const IcePowerup3DArt: React.FC<IconProps> = ({ size = 36, className, style }) => (
-  <img
-    src="/assets/3d/powerup-ice.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{ objectFit: 'contain', filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))', ...style }}
-  />
-);
-
-/** Blender 3D Prism Powerup Core */
-export const PrismPowerup3DArt: React.FC<IconProps> = ({ size = 36, className, style }) => (
-  <img
-    src="/assets/3d/powerup-prism.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{ objectFit: 'contain', filter: 'drop-shadow(0 4px 10px rgba(9, 16, 42, 0.44))', ...style }}
-  />
-);
-
-/** Blender 3D Lucky Wheel Icon */
-export const LuckyWheel3DArt: React.FC<IconProps> = ({ size = 48, className, style }) => (
-  <img
-    src="/assets/3d/lucky-wheel.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{ objectFit: 'contain', filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.46))', ...style }}
-  />
-);
-
-/** Blender 3D Piggy Bank Icon */
-export const PiggyBank3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
-  <img
-    src="/assets/3d/piggy-bank.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{ objectFit: 'contain', filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.46))', ...style }}
-  />
-);
-
-/** Blender 3D Toy-Crafted Block Set Sample (135° studio standard) */
-export const BlockSetSample3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
-  <img
-    src="/assets/3d/sample-block-set.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{
-      objectFit: 'contain',
-      filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.44))',
-      ...style,
-    }}
-  />
-);
-
-/** Blender 3D Emerald Jade Block Set Cluster */
-export const BlockSetEmerald3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
-  <img
-    src="/assets/3d/block-set-emerald.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{
-      objectFit: 'contain',
-      filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.44))',
-      ...style,
-    }}
-  />
-);
-
-/** Blender 3D Royal Gold Block Set Cluster */
-export const BlockSetGold3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
-  <img
-    src="/assets/3d/block-set-gold.webp"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    decoding="async"
-    className={className}
-    style={{
-      objectFit: 'contain',
-      filter: 'drop-shadow(0 6px 12px rgba(9, 16, 42, 0.44))',
-      ...style,
-    }}
-  />
-);
-
-/** Blender 3D Treasure Chest Icon (KuboClash Royal Sapphire Ceramic standard) */
+/** Blender 3D Treasure Chest Icon */
 export const Chest3DArt: React.FC<IconProps> = ({ size = 64, className, style }) => (
   <img
-    src="/assets/3d/sample-chest.webp"
+    src="/icons/3d-chest.png"
     width={size}
     height={size}
     alt=""
     aria-hidden="true"
-    decoding="async"
     className={className}
     style={{
       objectFit: 'contain',
