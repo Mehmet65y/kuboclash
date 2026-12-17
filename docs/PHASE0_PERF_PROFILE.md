@@ -263,8 +263,13 @@ $pkg = "com.kuboclash.game"
 | **Memory (`dumpsys meminfo`)** | Main PSS **`227,768 KB` (`222.4 MB`)** (`Graphics: 98.3 MB`) + WebView renderer RSS `165.7 MB` | Main PSS **`272,433 KB` (`266.0 MB`)** (`Graphics: 133.3 MB`, `+35.0 MB`) + WebView renderer (`PID 15207`) PSS **`110,971 KB` (`108.4 MB`)** = **`~374.4 MB` combined PSS** | **FAIL / OVER BUDGET** (`374.4 MB` combined PSS vs `< 260 MB` target; `+35.0 MB` Graphics growth) |
 
 **Engineering Interpretation:**
-- The mid-tier WebView build **does not overheat** (`Thermal Status: 0`, `BAT: 23.5°C`, `SKIN: +2.2°C` over 30 min) and starts in **`~460 ms`**.
-- GPU raster work is light (`10 ms` P95 GPU), **but** combined App+WebView memory (`~374.4 MB` PSS, `+35 MB` Graphics growth) and legacy 16ms frame times (`P50 = 19 ms`, `P95 = 34 ms`, `26.59%` >16ms under `power-save-on`) confirm both the **WebView RAM overhead** and the **main-thread/compositor hotspots** identified in Section 3 (`setDisplayScore`, `.drag-overlay` `drop-shadow`, `backdropFilter`, DPR mismatch).
+- While Power Saver (`power-save-on`) masked device heat, **normal-power verification (`low_power=0`) revealed the exact root symptoms reported by beta testers**:
+
+#### Normal-Power Verification (`low_power=0`, CPU `2.0 / 2.6 GHz`, 1-Min Classic Play)
+- **`dumpsys gfxinfo` (`7,294` frames):** Modern jank `4` (`0.05%`), **legacy 16ms jank `2,884` (`39.54%`)**, **P50 `20 ms`**, P90 `34 ms`, **P95 `36 ms`**, P99 `40 ms`, `High input latency: 14,577`. Meanwhile **GPU percentiles were `5 / 6 / 7 / 8 ms`** — confirming GPU shader/raster load is light and the bottleneck is CPU/WebView pipeline latency + React/CSS main-thread churn.
+- **Memory (`dumpsys meminfo`):** Main `com.kuboclash.game` PSS jumped to **`366,003 KB` (`357.4 MB`)** driven by **`Graphics: 226,759 KB` (`221.4 MB`)** (`98.3 MB -> 133.3 MB -> 221.4 MB` steady growth), plus WebView sandboxed renderer (`PID 15207`) **`137,401 KB` (`134.2 MB`)** = **`~491.6 MB` combined PSS** (nearly 2× the `< 260 MB` gate).
+- **Thermal Slope (`~5 min` delta at `low_power=0`):** `Thermal Status: 0`, `BAT: 23.7°C`, **but `AP` climbed `+4.5°C` (`29.7°C -> 34.2°C`)** and **`SKIN` reached `35.7°C` (`+2.8°C`, `+5.0°C` above T0 `30.7°C`)**, CPU/PA reached `33.1°C / 33.6°C`.
+- **Gate Verdict Across Both Runs:** `v1.0.5` passes Cold Start (`460 ms`), **fails** Legacy 16ms Frame Pacing (`P50 20 ms / P95 36 ms`, `39.54% >16ms`) and **fails** Memory (`~491.6 MB` combined PSS, `+123 MB` Graphics growth), with rapid short-burst `AP` warming under `low_power=0`.
 
 ---
 
