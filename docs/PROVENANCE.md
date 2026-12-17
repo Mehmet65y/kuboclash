@@ -38,3 +38,11 @@
 
 - **Durum:** Repoda `.mp3`, `.ogg` veya `.wav` ses dosyası yoktur.
 - **Kaynak:** %100 çalışma zamanı prosedürel Web Audio API sentezi (`src/render/audio.ts`, özgün kod, harici telif/lisans yükü yok).
+
+## 6. Faz 1 Sanat Yönü Seçenekleri (`docs/art-direction/`)
+
+| Dosya | Açıklama | Üretim Aracı & Tarih | Lisans / Ticari Koşul & Denetim |
+|---|---|---|---|
+| `docs/art-direction/concept-a-royal-craft.jpg` | Alternatif 1: Mat Seramik & Kraliyet Taşı (`9:16` konsept) | Antigravity yerleşik `image-generator` (Nano Banana), `2026-12-17` | Yalnız konsept seçimi için üretildi; görsel içinde **0 yazı/buton** doğrulandı. Nihai üretim varlıklarında servis ticari kullanım şartı kontrol edilecektir. |
+| `docs/art-direction/concept-b-luminous-crystal.jpg` | Alternatif 2: Parlak Arcade Kristal (`9:16` konsept) | Antigravity yerleşik `image-generator` (Nano Banana), `2026-12-17` | Yalnız konsept seçimi için üretildi; görsel içinde **0 yazı/buton** doğrulandı. Nihai üretim varlıklarında servis ticari kullanım şartı kontrol edilecektir. |
+
