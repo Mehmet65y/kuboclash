@@ -84,3 +84,44 @@ export async function cloudKvSet(
     }
   }
 }
+
+/**
+ * Atomic Upstash Redis SET ... NX [EX ttl] lock/claim primitive (ADR-0003).
+ * Returns true if the key was newly set, false if it already existed or KV failed.
+ */
+export async function cloudKvSetNx(
+  key: string,
+  value: unknown,
+  ttlSeconds?: number,
+  override?: Partial<CloudKvConfig> | null
+): Promise<boolean> {
+  const cfg = resolveCloudKvConfig(override);
+  if (!cfg || typeof fetch !== 'function') return false;
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), CLOUD_KV_TIMEOUT_MS) : null;
+  const cmd =
+    ttlSeconds && ttlSeconds > 0
+      ? ['SET', key, JSON.stringify(value), 'NX', 'EX', String(Math.floor(ttlSeconds))]
+      : ['SET', key, JSON.stringify(value), 'NX'];
+  try {
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(cmd),
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    if (!res.ok) return false;
+    const json = (await res.json().catch(() => null)) as { result?: unknown } | null;
+    return json?.result === 'OK';
+  } catch {
+    return false;
+  } finally {
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+  }
+}

@@ -138,11 +138,11 @@ export const SHADOW_TOKENS = {
  * Pure #000000 and pure #FFFFFF card fills are strictly avoided.
  */
 export const SURFACE_TOKENS = {
-  slateTop: '#FFFDF5',
-  slateBottom: '#F3EAD8',
-  slateInset: '#E8DEC8',
-  slateBorder: '#D6C5A3',
-  slateLip: '#B09B76',
+  slateTop: '#dce6f7',
+  slateBottom: '#c7d6ee',
+  slateInset: '#b6cae6',
+  slateBorder: '#9db4d8',
+  slateLip: '#829cc8',
   creamTop: '#FFFDF5',
   creamBottom: '#F3EAD8',
   creamInset: '#E8DEC8',

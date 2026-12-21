@@ -216,9 +216,13 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
         pool = fittingDefs;
       }
     } else {
-      pool = largeCount >= 1
-        ? SHAPE_CATALOG.filter((s) => s.cells.length <= 4)
-        : SHAPE_CATALOG;
+      if (occupancy >= 0.65) {
+        pool = SHAPE_CATALOG.filter((s) => s.cells.length <= 3);
+      } else if (occupancy >= 0.45 || largeCount >= 1) {
+        pool = SHAPE_CATALOG.filter((s) => s.cells.length <= 4);
+      } else {
+        pool = SHAPE_CATALOG;
+      }
     }
 
     const chosenDef = pickWeightedShape(rng, pool);
@@ -264,7 +268,7 @@ export function generateTray(grid: Grid, rng: SeededRng, options: TrayOptions = 
  * Checks if there exists at least one ordering and valid placement sequence (in S_3)
  * that places all pieces of the tray onto `grid` (accounting for line clears & bombs).
  */
-export function canTrayWaveBeSolved(grid: Grid, tray: readonly Piece[], maxStates = 250): boolean {
+export function canTrayWaveBeSolved(grid: Grid, tray: readonly Piece[], maxStates = 800): boolean {
   const remaining = tray.filter((p) => p !== null);
   if (remaining.length === 0) return true;
 

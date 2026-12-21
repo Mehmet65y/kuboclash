@@ -41,6 +41,7 @@ import { MatchFoundPayload, multiplayer } from '../systems/multiplayer';
 import { ShareCardPreview } from '../systems/shareScoreCard';
 import { PlayArenaEndModal, PlayArenaEndState } from './arena/PlayArenaEndModal';
 import { AnimatedScoreValue } from './arena/AnimatedScoreValue';
+import { OppMiniBoardCanvas } from './arena/OppMiniBoardCanvas';
 import { LiveEventSpec } from '../systems/liveEvents';
 import { getBlockSkinById, getThemeById } from '../systems/themes';
 import { matchOpponentForRating, VS_RESCUE_SCORE_PENALTY, VsBotRunner, VsOpponentProfile } from '../systems/vsBot';
@@ -2199,24 +2200,12 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
                 </div>
 
                 <div className="mini-board-wrap">
-                  <div
+                  <OppMiniBoardCanvas
+                    grid={oppGrid}
+                    skin={skin}
                     className={`mini-board ${oppRadarAlert?.kind === 'combo' ? 'combo-flash' : ''} ${oppInDanger ? 'danger-zone' : ''}`}
                     title={`${vsOpponent.name} canlı tahtası`}
-                  >
-                    {oppGrid.flatMap((row, r) =>
-                      row.map((cell, c) => (
-                        <div
-                          key={`${r}-${c}`}
-                          className="mini-cell"
-                          style={
-                            cell.filled
-                              ? { background: skin.palette[cell.colorIndex % skin.palette.length] }
-                              : undefined
-                          }
-                        />
-                      ))
-                    )}
-                  </div>
+                  />
                   {oppRadarAlert && (
                     <span key={oppRadarAlert.id} className={`mini-radar-alert kind-${oppRadarAlert.kind}`}>
                       {oppRadarAlert.label}

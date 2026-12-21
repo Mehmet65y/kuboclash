@@ -287,15 +287,37 @@ export function createAppServer(options?: AppServerOptions) {
         }
       }
 
+      if (req.method === 'GET' && url.pathname === '/api/time') {
+        const nowMs = Date.now();
+        const trMs = nowMs + 3 * 60 * 60 * 1000;
+        const trDate = new Date(trMs);
+        const yyyy = trDate.getUTCFullYear();
+        const mm = String(trDate.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(trDate.getUTCDate()).padStart(2, '0');
+        sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            serverEpochMs: nowMs,
+            trDateKey: `${yyyy}-${mm}-${dd}`,
+            vsSeasonId: `${yyyy}-${mm}`,
+          },
+          corsHeaders
+        );
+        return;
+      }
+
       if (req.method === 'GET' && url.pathname === '/api/health') {
         const presence = matchmaker.getPresenceSnapshot();
+        const { onlinePlayerIds: _o, inMatchPlayerIds: _m, ...publicPresence } = presence as Record<string, unknown>;
         sendJson(
           res,
           200,
           {
             ok: true,
             cloudPersistence: isCloudKvConfigured(),
-            ...presence,
+            ...publicPresence,
           },
           corsHeaders
         );
@@ -303,7 +325,9 @@ export function createAppServer(options?: AppServerOptions) {
       }
 
       if (req.method === 'GET' && url.pathname === '/api/vs/presence') {
-        sendJson(res, 200, matchmaker.getPresenceSnapshot(), corsHeaders);
+        const presence = matchmaker.getPresenceSnapshot();
+        const { onlinePlayerIds: _o, inMatchPlayerIds: _m, ...publicPresence } = presence as Record<string, unknown>;
+        sendJson(res, 200, publicPresence, corsHeaders);
         return;
       }
 
@@ -672,6 +696,12 @@ export function createAppServer(options?: AppServerOptions) {
     server,
     path: '/ws',
     maxPayload: WS_MAX_PAYLOAD_BYTES,
+    handleProtocols: (protocols) => {
+      for (const proto of protocols) {
+        if (proto.startsWith('kubo-auth.')) return proto;
+      }
+      return false;
+    },
     verifyClient: (info, done) => {
       if (!allowedOrigins) {
         done(true);
@@ -692,7 +722,7 @@ export function createAppServer(options?: AppServerOptions) {
   });
   const aliveSockets = new WeakMap<import('ws').WebSocket, boolean>();
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     aliveSockets.set(ws, true);
     ws.on('pong', () => {
       aliveSockets.set(ws, true);
@@ -700,6 +730,21 @@ export function createAppServer(options?: AppServerOptions) {
     ws.on('error', () => {
       // Ignore client socket errors after cleanup
     });
+
+    // ADR-0002 / SEC-P0-01: Extract optional Sec-WebSocket-Protocol token at upgrade
+    let authenticatedPlayerId: string | null = null;
+    const rawProto = typeof req.headers['sec-websocket-protocol'] === 'string'
+      ? req.headers['sec-websocket-protocol']
+      : '';
+    for (const part of rawProto.split(',').map((s) => s.trim())) {
+      if (part.startsWith('kubo-auth.')) {
+        const verified = sessionAuth.verifyToken(part.slice('kubo-auth.'.length));
+        if (verified.valid && verified.playerId) {
+          authenticatedPlayerId = verified.playerId.trim().toUpperCase();
+        }
+        break;
+      }
+    }
 
     const session = matchmaker.registerSocket(ws);
     const msgTimestamps: number[] = [];
@@ -721,7 +766,48 @@ export function createAppServer(options?: AppServerOptions) {
       }
       overLimitCount = 0;
       msgTimestamps.push(now);
-      matchmaker.handleMessage(session, data.toString());
+
+      const rawText = data.toString();
+      if (isSessionAuthRequired()) {
+        let parsed: Record<string, unknown> | null = null;
+        try {
+          parsed = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          ws.close(1008, 'Invalid JSON');
+          return;
+        }
+        const msgType = typeof parsed?.type === 'string' ? parsed.type : '';
+        if (msgType === 'auth') {
+          const token = typeof parsed?.token === 'string' ? parsed.token.trim() : '';
+          const verified = sessionAuth.verifyToken(token);
+          if (!verified.valid || !verified.playerId) {
+            ws.close(1008, 'Invalid session token');
+            return;
+          }
+          authenticatedPlayerId = verified.playerId.trim().toUpperCase();
+          ws.send(JSON.stringify({ type: 'auth:ok', playerId: authenticatedPlayerId }));
+          return;
+        }
+        if (!authenticatedPlayerId && msgType === 'hello' && typeof parsed?.sessionToken === 'string') {
+          const verified = sessionAuth.verifyToken(parsed.sessionToken.trim());
+          if (verified.valid && verified.playerId) {
+            authenticatedPlayerId = verified.playerId.trim().toUpperCase();
+          }
+        }
+        if (!authenticatedPlayerId) {
+          ws.close(1008, 'Authentication required');
+          return;
+        }
+        if (msgType === 'hello') {
+          const requestedId = typeof parsed?.playerId === 'string' ? parsed.playerId.trim().toUpperCase() : '';
+          if (requestedId && requestedId !== authenticatedPlayerId) {
+            ws.close(1008, 'Player ID mismatch');
+            return;
+          }
+        }
+      }
+
+      matchmaker.handleMessage(session, rawText);
     });
     ws.on('close', () => {
       matchmaker.handleDisconnect(session.sessionId);

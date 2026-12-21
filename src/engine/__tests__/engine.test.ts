@@ -597,4 +597,41 @@ describe('KuboClash core engine', () => {
     expect(gmBot.moveIntervalMs).toBe(1150);
     expect(legendBot.moveIntervalMs).toBe(1000);
   });
+
+  it('enforces occupancy >= 0.45 guard and keeps maxStates=800 S3 solver P99 within budget on dense boards (ADR-0001)', () => {
+    const rng = createRng(20261221);
+    const durations: number[] = [];
+
+    for (let i = 0; i < 200; i++) {
+      const grid = createEmptyGrid();
+      const targetFilled = 29 + (i % 20); // 45.3%..75.0% occupancy
+      const coords: Array<[number, number]> = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) coords.push([r, c]);
+      }
+      for (let idx = coords.length - 1; idx > 0; idx--) {
+        const swapIdx = rng.nextInt(idx + 1);
+        const tmp = coords[idx];
+        coords[idx] = coords[swapIdx];
+        coords[swapIdx] = tmp;
+      }
+      for (let k = 0; k < targetFilled; k++) {
+        const [r, c] = coords[k];
+        grid[r][c] = { filled: true, colorIndex: k % 7, special: 'none' };
+      }
+
+      const t0 = performance.now();
+      const tray = generateTray(grid, rng, { strictSeeded: false, allowSpecials: true });
+      const elapsed = performance.now() - t0;
+      durations.push(elapsed);
+
+      // Slots 1-2 must never draw 5+ cell pieces when occupancy >= 0.45
+      expect(tray[1].cells.length).toBeLessThanOrEqual(4);
+      expect(tray[2].cells.length).toBeLessThanOrEqual(4);
+    }
+
+    durations.sort((a, b) => a - b);
+    const p99 = durations[Math.floor(durations.length * 0.99)];
+    expect(p99).toBeLessThanOrEqual(15); // Generous CI ceiling; real P99 is < 2ms
+  });
 });

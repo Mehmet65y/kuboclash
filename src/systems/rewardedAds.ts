@@ -91,7 +91,14 @@ export function resolveAdMobRewardedConfig(
       isTesting: true,
     };
   }
-  const prodId = env.VITE_ADMOB_REWARDED_ID?.trim() || PROD_ADMOB_REWARDED_UNIT_ID;
+  const rawProdId = env.VITE_ADMOB_REWARDED_ID?.trim() || '';
+  // ADR-0004 / SEC-P1-10: Never allow placeholder or Google test publisher IDs in PROD builds
+  const isInvalidProdId =
+    !rawProdId ||
+    rawProdId.includes('XXXX') ||
+    rawProdId.includes('YYYY') ||
+    rawProdId.includes('3940256099942544');
+  const prodId = isInvalidProdId ? PROD_ADMOB_REWARDED_UNIT_ID : rawProdId;
   return {
     adId: prodId,
     isTesting: false,

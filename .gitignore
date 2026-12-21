@@ -22,6 +22,7 @@ android/app/src/main/assets/public/
 .env.local
 .env.production
 .env.*.local
+google-services.json
 
 # Runtime server data
 server/data/*.json

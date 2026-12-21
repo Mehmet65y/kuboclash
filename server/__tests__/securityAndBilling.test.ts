@@ -650,8 +650,8 @@ describe('Work Package 1A: BillingVerifier (Google Play & Replay Protection)', (
     });
     expect(playCallCount).toBe(2);
 
-    // Different playerId is rejected without granting restore
-    const restoreWrongPlayer = await verifier.verifyReceipt({
+    // ADR-0004 / SEC-P1-01: Different playerId restoring a live Google-verified oneTimeOnly SKU succeeds (reinstall recovery)
+    const restoreReinstall = await verifier.verifyReceipt({
       playerId: 'KC-GP2',
       restoreCheck: true,
       receipt: {
@@ -661,13 +661,14 @@ describe('Work Package 1A: BillingVerifier (Google Play & Replay Protection)', (
         purchaseToken: 'gp_restore_tok_1',
       },
     });
-    expect(restoreWrongPlayer).toMatchObject({
-      ok: false,
-      verified: false,
-      duplicate: true,
-      status: 409,
+    expect(restoreReinstall).toMatchObject({
+      ok: true,
+      verified: true,
+      status: 200,
+      restored: true,
+      mode: 'google_play',
     });
-    expect(playCallCount).toBe(2);
+    expect(playCallCount).toBe(3);
 
     // If purchase was later refunded/canceled (purchaseState !== 0), restore fails with 403
     purchaseState = 1;
@@ -682,7 +683,7 @@ describe('Work Package 1A: BillingVerifier (Google Play & Replay Protection)', (
       },
     });
     expect(restoreCanceled).toMatchObject({ ok: false, verified: false, status: 403 });
-    expect(playCallCount).toBe(3);
+    expect(playCallCount).toBe(4);
   });
 
   it('rejects consumptionState === 1 for consumables and Google Play orderId mismatches while allowing oneTimeOnly', async () => {
@@ -1905,8 +1906,29 @@ describe('Work Package 1B: Network Hardening, Origin Validation & Device Secret 
       });
       expect(wsRejectedStatus).toBe(403);
 
-      // 5. Allowed WS origin connects, drops excess (>25/s), closes on severe flood (>=50/s -> 1008), and enforces maxPayload (32KB -> 1009)
-      const goodWs = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+      // 5a. ADR-0002 / SEC-P0-01: Unauthenticated WS message in prod closes with 1008
+      const unauthWs = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+        headers: { Origin: 'capacitor://localhost' },
+      });
+      const unauthClose = await new Promise<number>((resolve, reject) => {
+        unauthWs.on('open', () => {
+          unauthWs.send(JSON.stringify({ type: 'hello', playerId: 'KC-VICTIM' }));
+        });
+        unauthWs.on('close', (code) => resolve(code));
+        unauthWs.on('error', reject);
+      });
+      expect(unauthClose).toBe(1008);
+
+      // 5b. Authenticated WS with allowed origin connects, drops excess (>25/s), closes on severe flood (>=50/s -> 1008), and enforces maxPayload (32KB -> 1009)
+      const wsSessionRes = await fetch(`http://127.0.0.1:${port}/api/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'capacitor://localhost' },
+        body: JSON.stringify({ playerId: 'KC-WSF123', deviceSecret: 'ws-flood-secret-123456' }),
+      });
+      expect(wsSessionRes.status).toBe(200);
+      const wsSessionJson = (await wsSessionRes.json()) as { token: string };
+      expect(wsSessionJson.token).toBeTruthy();
+      const goodWs = new WebSocket(`ws://127.0.0.1:${port}/ws`, [`kubo-auth.${wsSessionJson.token}`], {
         headers: { Origin: 'capacitor://localhost' },
       });
       await new Promise<void>((resolve, reject) => {

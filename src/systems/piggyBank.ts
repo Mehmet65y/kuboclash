@@ -17,8 +17,6 @@ export const KUBO_PIGGY_BANK_BUNDLE: StoreBundle = {
   name: 'Altın Kumbara Kırma',
   tagline: 'Biriken tüm kupalarını anında kasana aktar!',
   priceTRY: 29.99,
-  originalPriceTRY: 59.99,
-  badge: '2× Değer',
   accentGradient: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)',
   oneTimeOnly: false,
   contents: {

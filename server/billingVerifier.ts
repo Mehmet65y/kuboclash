@@ -725,6 +725,7 @@ export class BillingVerifier {
       const data = (await res.json().catch(() => null)) as {
         purchaseState?: unknown;
         consumptionState?: unknown;
+        purchaseType?: unknown;
         orderId?: unknown;
       } | null;
 
@@ -733,6 +734,20 @@ export class BillingVerifier {
           ok: false,
           status: 403,
           error: 'Purchase is not in purchased state',
+        };
+      }
+
+      // ADR-0004 / SEC-P1-05: Reject Google Play license-tester (purchaseType === 0) receipts in prod unless explicitly allowed for QA
+      if (
+        this.isProd &&
+        data.purchaseType === 0 &&
+        process.env.ALLOW_TEST_PURCHASES !== 'true' &&
+        process.env.ALLOW_TEST_PURCHASES !== '1'
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Test purchase not allowed in production',
         };
       }
 
@@ -923,11 +938,15 @@ export class BillingVerifier {
         }
 
         const storedOwner = this.resolveStoredOwner(existingRecord);
-        if (
-          !cleanPlayerId ||
-          !storedOwner ||
-          normalizePlayerIdKey(storedOwner) !== normalizePlayerIdKey(cleanPlayerId)
-        ) {
+        const ownerMatches =
+          Boolean(cleanPlayerId) &&
+          Boolean(storedOwner) &&
+          normalizePlayerIdKey(storedOwner!) === normalizePlayerIdKey(cleanPlayerId);
+        // ADR-0004 / SEC-P1-01: Allow cross-reinstall restore for Google-verified oneTimeOnly bundles
+        const allowReinstallRebind =
+          !ownerMatches && Boolean(cleanPlayerId) && matched.oneTimeOnly && mode === 'google_play';
+
+        if (!ownerMatches && !allowReinstallRebind) {
           return {
             ok: false,
             verified: false,

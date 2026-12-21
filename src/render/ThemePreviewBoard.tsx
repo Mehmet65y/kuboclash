@@ -18,7 +18,9 @@ const SAMPLE_LAYOUT: Array<Array<{ c: number; s?: 'bomb' | 'ice' | 'prism' } | n
   [{ c: 6 }, { c: 2 }, { c: 2 }, null, { c: 4 }, { c: 4 }],
 ];
 
-export const ThemePreviewBoard: React.FC<ThemePreviewBoardProps> = ({
+const PREVIEW_CANVAS_STYLE: React.CSSProperties = { display: 'block', borderRadius: 16 };
+
+export const ThemePreviewBoard: React.FC<ThemePreviewBoardProps> = React.memo(({
   theme,
   skin,
   size = 216,
@@ -28,7 +30,7 @@ export const ThemePreviewBoard: React.FC<ThemePreviewBoardProps> = ({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.round(size * dpr);
     canvas.height = Math.round(size * dpr);
     canvas.style.width = `${size}px`;
@@ -89,5 +91,5 @@ export const ThemePreviewBoard: React.FC<ThemePreviewBoardProps> = ({
     ctx.restore();
   }, [theme, skin, size]);
 
-  return <canvas ref={ref} style={{ display: 'block', borderRadius: 16 }} />;
-};
+  return <canvas ref={ref} style={PREVIEW_CANVAS_STYLE} />;
+});
