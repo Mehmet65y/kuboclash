@@ -81,28 +81,10 @@ function computeJewelDepthColor(hexColor: string): string {
   return `#${toHex(rr)}${toHex(gg)}${toHex(bb)}`;
 }
 
-/** Sculpted Gold Trophy Icon (uses Blender 3D render for hero sizes >= 24px) */
+/** Crisp 2D Vector Gold Trophy Icon */
 export const TrophyArt: React.FC<IconProps> = ({ size = 20, className, style }) => {
   const uid = React.useId().replace(/:/g, '');
   const goldGradId = `kcTrophyGold_${uid}`;
-
-  if (size >= 24) {
-    return (
-      <img
-        src="/icons/3d-trophy.png"
-        width={size}
-        height={size}
-        alt=""
-        aria-hidden="true"
-        className={className}
-        style={{
-          objectFit: 'contain',
-          filter: 'drop-shadow(0 4px 10px rgba(12, 24, 62, 0.42))',
-          ...style,
-        }}
-      />
-    );
-  }
 
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
@@ -166,7 +148,7 @@ export const TrophyArt: React.FC<IconProps> = ({ size = 20, className, style }) 
   );
 };
 
-/** Sculpted Crown Emblem (uses Blender 3D render for hero sizes >= 24px) */
+/** Crisp 2D Vector Royal Crown Emblem */
 export const CrownArt: React.FC<IconProps> = ({
   size = 20,
   color = '#FACC15',
@@ -175,24 +157,6 @@ export const CrownArt: React.FC<IconProps> = ({
 }) => {
   const uid = React.useId().replace(/:/g, '');
   const sheenGradId = `kcCrownSheen_${uid}`;
-
-  if (size >= 24) {
-    return (
-      <img
-        src="/icons/3d-crown.png"
-        width={size}
-        height={size}
-        alt=""
-        aria-hidden="true"
-        className={className}
-        style={{
-          objectFit: 'contain',
-          filter: 'drop-shadow(0 4px 10px rgba(12, 24, 62, 0.42))',
-          ...style,
-        }}
-      />
-    );
-  }
 
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} style={style} aria-hidden="true">
@@ -642,65 +606,249 @@ export const ShopCategoryArt: React.FC<{
   );
 };
 
-/** Blender 3D Treasure Chest Icon */
-export const Chest3DArt: React.FC<IconProps> = ({ size = 64, className, style }) => (
-  <img
-    src="/icons/3d-chest.png"
+/** Crisp 2D Vector Royal Treasure Chest (Replaces legacy 3D PNG) */
+export const Chest3DArt: React.FC<
+  IconProps & { tier?: 'standard' | 'royal' | 'emperor' }
+> = ({ size = 76, tier = 'standard', className, style }) => {
+  const bodyColor = tier === 'emperor' ? '#be123c' : tier === 'royal' ? '#1d4ed8' : '#b45309';
+  const lidColor = tier === 'emperor' ? '#e11d48' : tier === 'royal' ? '#2563eb' : '#d97706';
+  const trimColor = tier === 'emperor' ? '#fef08a' : '#fde047';
+  const trimDark = '#b45309';
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 96 96"
+      fill="none"
+      className={className}
+      style={style}
+      aria-hidden="true"
+    >
+      {/* Soft 2D Floor Shadow */}
+      <ellipse cx="48" cy="83" rx="34" ry="7" fill="rgba(9, 16, 42, 0.42)" />
+
+      {/* Sparkle Stars */}
+      <path d="M16 20L18 25L23 27L18 29L16 34L14 29L9 27L14 25Z" fill="#FEF08A" />
+      <path d="M81 18L82.5 22L86.5 23.5L82.5 25L81 29L79.5 25L75.5 23.5L79.5 22Z" fill="#7DD3FC" />
+
+      {/* Overflowing Gold Coins Glow (Royal / Emperor) */}
+      {tier !== 'standard' && (
+        <g>
+          <circle cx="34" cy="40" r="8" fill="#FDE047" stroke={OUTLINE} strokeWidth="3" />
+          <circle cx="48" cy="36" r="9.5" fill="#FACC15" stroke={OUTLINE} strokeWidth="3" />
+          <circle cx="62" cy="40" r="8" fill="#FDE047" stroke={OUTLINE} strokeWidth="3" />
+          {tier === 'emperor' && (
+            <polygon points="48,14 55,26 48,32 41,26" fill="#38BDF8" stroke={OUTLINE} strokeWidth="2.8" strokeLinejoin="round" />
+          )}
+        </g>
+      )}
+
+      {/* Chest Base */}
+      <rect
+        x="15"
+        y="44"
+        width="66"
+        height="35"
+        rx="8"
+        fill={bodyColor}
+        stroke={OUTLINE}
+        strokeWidth="4.2"
+        strokeLinejoin="round"
+      />
+      {/* Plank Lines */}
+      <line x1="18" y1="56" x2="78" y2="56" stroke="rgba(9, 16, 42, 0.28)" strokeWidth="2.5" />
+      <line x1="18" y1="68" x2="78" y2="68" stroke="rgba(9, 16, 42, 0.28)" strokeWidth="2.5" />
+
+      {/* Chest Lid */}
+      <path
+        d="M14 44C14 28 24 22 48 22C72 22 82 28 82 44V49H14V44Z"
+        fill={lidColor}
+        stroke={OUTLINE}
+        strokeWidth="4.2"
+        strokeLinejoin="round"
+      />
+      {/* Lid Top Specular Highlight */}
+      <path d="M24 31C32 27 42 26 52 26.5" stroke="rgba(255,255,255,0.48)" strokeWidth="3.5" strokeLinecap="round" />
+
+      {/* Vertical Forged Gold Bands */}
+      <rect x="24" y="24" width="9" height="54" rx="2" fill={trimColor} stroke={OUTLINE} strokeWidth="3.2" />
+      <rect x="63" y="24" width="9" height="54" rx="2" fill={trimColor} stroke={OUTLINE} strokeWidth="3.2" />
+
+      {/* Horizontal Rim Band */}
+      <rect x="13" y="42" width="70" height="9" rx="3" fill={trimColor} stroke={OUTLINE} strokeWidth="3.5" />
+      <rect x="16" y="48" width="64" height="2.5" fill={trimDark} opacity="0.45" />
+
+      {/* Center Lock Crest */}
+      <rect
+        x="40"
+        y="38"
+        width="16"
+        height="19"
+        rx="5"
+        fill="#FEF08A"
+        stroke={OUTLINE}
+        strokeWidth="3.5"
+      />
+      <circle cx="48" cy="46" r="2.8" fill={OUTLINE} />
+      <path d="M48 48.5L46.5 53H49.5L48 48.5Z" fill={OUTLINE} />
+    </svg>
+  );
+};
+
+/** Crisp 2D Vector Faceted Diamond / Gem Icon (Replaces legacy 3D PNG) */
+export const Gem3DArt: React.FC<IconProps> = ({ size = 68, className, style }) => (
+  <svg
     width={size}
     height={size}
-    alt=""
-    aria-hidden="true"
+    viewBox="0 0 96 96"
+    fill="none"
     className={className}
-    style={{
-      objectFit: 'contain',
-      filter: 'drop-shadow(0 8px 16px rgba(9, 16, 42, 0.5))',
-      ...style,
-    }}
-  />
+    style={style}
+    aria-hidden="true"
+  >
+    {/* Soft 2D Floor Shadow */}
+    <ellipse cx="48" cy="83" rx="24" ry="6" fill="rgba(9, 16, 42, 0.38)" />
+
+    {/* Sparkles */}
+    <path d="M18 22L20 27L25 29L20 31L18 36L16 31L11 29L16 27Z" fill="#FEF08A" />
+    <path d="M78 16L79.5 20L83.5 21.5L79.5 23L78 27L76.5 23L72.5 21.5L76.5 20Z" fill="#BAE6FD" />
+
+    {/* Outer Diamond Silhouette */}
+    <polygon
+      points="28,20 68,20 84,40 48,79 12,40"
+      fill="#0EA5E9"
+      stroke={OUTLINE}
+      strokeWidth="4.4"
+      strokeLinejoin="round"
+    />
+
+    {/* Crisp 2D Cel-Shaded Facets */}
+    {/* Top Crown Left */}
+    <polygon points="28,20 48,20 34,40 12,40" fill="#7DD3FC" />
+    {/* Top Crown Center */}
+    <polygon points="48,20 68,20 62,40 34,40" fill="#BAE6FD" />
+    {/* Top Crown Right */}
+    <polygon points="68,20 84,40 62,40" fill="#38BDF8" />
+    {/* Bottom Pavilion Left */}
+    <polygon points="12,40 34,40 48,79" fill="#0284C7" />
+    {/* Bottom Pavilion Center */}
+    <polygon points="34,40 62,40 48,79" fill="#38BDF8" />
+    {/* Bottom Pavilion Right */}
+    <polygon points="62,40 84,40 48,79" fill="#0369A1" />
+
+    {/* Inner Facet Lines */}
+    <path
+      d="M12 40H84M28 20L34 40L48 79L62 40L68 20M48 20L34 40M48 20L62 40"
+      stroke={OUTLINE}
+      strokeWidth="2.4"
+      strokeLinejoin="round"
+      opacity="0.72"
+    />
+
+    {/* Bright 2D Specular Glint */}
+    <polygon points="33,24 44,24 38,35 28,35" fill="rgba(255, 255, 255, 0.72)" />
+    <polygon
+      points="28,20 68,20 84,40 48,79 12,40"
+      fill="none"
+      stroke={OUTLINE}
+      strokeWidth="4.4"
+      strokeLinejoin="round"
+    />
+  </svg>
 );
 
-/** Blender 3D Sapphire Gem Icon */
-export const Gem3DArt: React.FC<IconProps> = ({ size = 56, className, style }) => (
-  <img
-    src="/icons/3d-gem.png"
-    width={size}
-    height={size}
-    alt=""
-    aria-hidden="true"
-    className={className}
-    style={{
-      objectFit: 'contain',
-      filter: 'drop-shadow(0 8px 16px rgba(9, 16, 42, 0.46))',
-      ...style,
-    }}
-  />
+/** Crisp 2D Vector No-Ads Shield Illustration */
+const NoAds2DArt: React.FC<{ size?: number }> = ({ size = 82 }) => (
+  <svg width={size} height={size} viewBox="0 0 96 96" fill="none" aria-hidden="true">
+    <ellipse cx="48" cy="84" rx="26" ry="6" fill="rgba(9, 16, 42, 0.4)" />
+    <path
+      d="M48 12L78 23V47C78 65 65 77 48 83C31 77 18 65 18 47V23L48 12Z"
+      fill="#0EA5E9"
+      stroke={OUTLINE}
+      strokeWidth="4.4"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M48 19L71 27.5V46.5C71 60 61 70 48 75C35 70 25 60 25 46.5V27.5L48 19Z"
+      fill="#0284C7"
+    />
+    <text
+      x="48"
+      y="54"
+      textAnchor="middle"
+      fill="#F8FAFC"
+      fontFamily="'Baloo 2', 'Nunito', sans-serif"
+      fontSize="24"
+      fontWeight="900"
+      stroke={OUTLINE}
+      strokeWidth="3.2"
+      paintOrder="stroke fill"
+    >
+      AD
+    </text>
+    <circle cx="48" cy="47" r="21" stroke="#FB7185" strokeWidth="5.5" />
+    <line x1="33" y1="32" x2="63" y2="62" stroke="#FB7185" strokeWidth="5.5" strokeLinecap="round" />
+    <path d="M21 17L23 21L27 22.5L23 24L21 28L19 24L15 22.5L19 21Z" fill="#FEF08A" />
+  </svg>
 );
 
-/** Bespoke Bundle Artwork for Non-Theme Packs (Blender 3D Chest / Gem / Ability Crate) */
+/** Crisp 2D Vector Royal VIP Crown Medallion */
+const RoyalVip2DArt: React.FC<{ size?: number }> = ({ size = 86 }) => (
+  <svg width={size} height={size} viewBox="0 0 96 96" fill="none" aria-hidden="true">
+    <ellipse cx="48" cy="84" rx="28" ry="6" fill="rgba(9, 16, 42, 0.42)" />
+    <circle cx="48" cy="48" r="33" fill="#1D4ED8" stroke="#FDE047" strokeWidth="4.5" />
+    <circle cx="48" cy="48" r="27" fill="#1E3A8A" stroke={OUTLINE} strokeWidth="2.5" />
+    <path
+      d="M25 56L22 35L36 44L48 27L60 44L74 35L71 56H25Z"
+      fill="#FDE047"
+      stroke={OUTLINE}
+      strokeWidth="3.8"
+      strokeLinejoin="round"
+    />
+    <rect x="25" y="55" width="46" height="8" rx="3.5" fill="#F59E0B" stroke={OUTLINE} strokeWidth="3.4" />
+    <circle cx="48" cy="25" r="4" fill="#FB7185" stroke={OUTLINE} strokeWidth="2.4" />
+    <circle cx="22" cy="33" r="3.4" fill="#38BDF8" stroke={OUTLINE} strokeWidth="2.2" />
+    <circle cx="74" cy="33" r="3.4" fill="#34D399" stroke={OUTLINE} strokeWidth="2.2" />
+    <path d="M77 17L78.8 21.5L83.5 23L78.8 24.5L77 29L75.2 24.5L70.5 23L75.2 21.5Z" fill="#FEF08A" />
+  </svg>
+);
+
+/** Bespoke 2D Cartoon-Royal Artwork for All Non-Theme Shop Packs */
 export const BundlePackArtwork: React.FC<{ bundleId: string }> = ({ bundleId }) => {
+  if (bundleId === 'bundle_no_ads') {
+    return <NoAds2DArt size={86} />;
+  }
+
+  if (bundleId === 'sub_royal_vip') {
+    return <RoyalVip2DArt size={88} />;
+  }
+
   if (bundleId === 'bundle_ability_boost' || bundleId === 'pack_ability_pro') {
     const iconSize = bundleId === 'pack_ability_pro' ? 42 : 38;
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, zIndex: 2 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, zIndex: 2 }}>
         <AbilityIconArt type="rotate" size={iconSize} />
-        <AbilityIconArt type="hold" size={iconSize} />
+        <AbilityIconArt type="bomb" size={iconSize + 8} />
         <AbilityIconArt type="reroll" size={iconSize} />
-        <AbilityIconArt type="bomb" size={iconSize} />
       </div>
     );
   }
 
-  if (
-    bundleId === 'pack_trophies_chest' ||
-    bundleId === 'pack_trophies_royal' ||
-    bundleId === 'pack_trophies_emperor'
-  ) {
-    const size = bundleId === 'pack_trophies_emperor' ? 98 : 88;
-    return <Chest3DArt size={size} style={{ zIndex: 2 }} />;
+  if (bundleId === 'pack_trophies_chest') {
+    return <Chest3DArt size={88} tier="standard" style={{ zIndex: 2 }} />;
   }
 
-  // Trophy Gem Pack (pack_trophies_small)
-  return <Gem3DArt size={80} style={{ zIndex: 2 }} />;
+  if (bundleId === 'pack_trophies_royal') {
+    return <Chest3DArt size={92} tier="royal" style={{ zIndex: 2 }} />;
+  }
+
+  if (bundleId === 'pack_trophies_emperor') {
+    return <Chest3DArt size={98} tier="emperor" style={{ zIndex: 2 }} />;
+  }
+
+  // Trophy Gem Pack (pack_trophies_small) -> Crisp 2D Faceted Diamond
+  return <Gem3DArt size={82} style={{ zIndex: 2 }} />;
 };
 
 /* ============================================================================
