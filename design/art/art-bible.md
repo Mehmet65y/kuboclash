@@ -216,7 +216,7 @@ As audited in `docs/PROVENANCE.md` and `src/design/tokens.ts`, `GAME_THEMES` cur
 
 ### Tactile UI Components & Touch Ergonomics
 - **`3D lip` Buttons (`StudioUI.tsx` `GameButton`)**: Six semantic finishes (`gold`, `green`, `battle`, `blue`, `slate`, `danger`), each featuring a `1.5px–2px` top-left inner highlight (`135°`), `3px–5px` solid bottom lip, palette-tinted navy ambient shadow, and `85ms` (`ANIMATION_TOKENS.buttonPress`) `translateY(3px)` press sink.
-- **Touch Target Enforcement (`>= 48dp`)**: Every interactive button, tab, close icon, pin button, and storefront CTA **must measure at least `48px × 48px`** (`SPACING_TOKENS.touchMin = 48`, `touchPreferred = 48`) with `>= 6px` gap between adjacent targets.
+- **Touch Target Enforcement (`>= 48dp`)**: Every interactive button, tab, close icon, pin button, and storefront CTA **must measure at least `48px × 48px`** (`SPACING_TOKENS.touchMin = 48`, `touchPreferred = 48`) with `>= 8px` (`SPACING_TOKENS.s8`) gap between adjacent targets.
   - *Required Remediation*: Current codebase pockets below `48dp`—including `STOREFRONT_CTA_BASE` (`minHeight: 34` in `src/ui/ShopScreen.tsx:128`), `44px` `.modal-inline-close` / `.home-top-ribbons > button` / `.tab-btn` (`src/styles/modals.css`, `src/styles/home.css`), and any `36–38px` compact triggers flagged in `docs/ART_BIBLE.md`—must be brought up to `>= 48dp` hit areas (using expanded touch padding where visual pill height stays compact).
 - **Zero Glassmorphism**: `.modal-backdrop` uses a clean solid translucent dark-sapphire scrim (`SURFACE_TOKENS.scrimBackdrop: rgba(8, 14, 36, 0.78)`), paired with solid Matte Slate-Stone cards (`#dce6f7` → `#c7d6ee`). `backdrop-filter: blur(...)` is prohibited across **all** graphics tiers.
 

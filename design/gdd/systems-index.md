@@ -1,93 +1,95 @@
-# KuboClash Systems Index
+# KuboClash Systems Index (Phase 2 — Systems Design)
 
-**Project**: KuboClash
-**Document Purpose**: Master systems catalog reverse-mapped from the Phase 0 codebase (`src/engine/`, `src/systems/`, `server/`, `src/ui/`).
-**Baseline Rule**: Code is truth; implementation details are reverse-documented in [Core Systems GDD](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/design/gdd/core-systems-reverse.md) and audited in [Phase 0 Balance Audit](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/docs/PHASE0_BALANCE_AUDIT.md).
+- **Project:** KuboClash (`com.kuboclash.game`)
+- **Last Updated:** 2026-12-17
+- **Branch / Stage:** `studio/phase-2` (`Systems Design`)
+- **Baseline Truth Sources:**
+  - Phase 0 Reverse GDD Archive: [core-systems-reverse.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/design/gdd/core-systems-reverse.md)
+  - Phase 0 Balance Audit: [PHASE0_BALANCE_AUDIT.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/docs/PHASE0_BALANCE_AUDIT.md)
+  - Phase 0 Security Audit: [PHASE0_SECURITY_AUDIT.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/docs/PHASE0_SECURITY_AUDIT.md)
+  - Locked Art Bible (`v3.0`): [art-bible.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/design/art/art-bible.md)
 
 ---
 
 ## Summary & Progress Tracker
 
 | Metric | Count |
-|--------|-------|
-| Total Systems | 13 |
-| Core & Gameplay Systems (`Designed`) | 6 |
-| Meta / Monetization / Social Backlog (`Not Started`) | 7 |
-| P0 Critical Systems | 6 |
-| P1 Retention & Monetization Systems | 6 |
-| P2 Social Systems | 1 |
+|---|---:|
+| Total Indexed Systems | **13** |
+| Dedicated Phase 2 GDD Documents | **11** |
+| Systems Status (`Designed`) | **13 / 13** *(11 dedicated Phase 2 GDDs complete)* |
+| Circular Dependencies | **0** *(Strictly Acyclic DAG)* |
 
 ---
 
-## Master Systems Table
+## Master Systems Table (13 Systems -> 11 Dedicated GDDs)
 
-| System | Layer | Priority | Status | GDD Path | Dependencies |
-|--------|-------|----------|--------|----------|--------------|
-| Core Puzzle | Core | P0 | Designed | design/gdd/core-systems-reverse.md | Piece Generator, Special Blocks & Powerups |
-| Piece Generator | Core | P0 | Designed | design/gdd/core-systems-reverse.md | Core Puzzle |
-| Scoring & Streak | Core | P0 | Designed | design/gdd/core-systems-reverse.md | Core Puzzle, Special Blocks & Powerups |
-| Special Blocks & Powerups | Gameplay | P0 | Designed | design/gdd/core-systems-reverse.md | Core Puzzle, Scoring & Streak, Store & IAP |
-| VS & MMR/Leagues | Gameplay | P0 | Designed | design/gdd/core-systems-reverse.md | Core Puzzle, Piece Generator, Scoring & Streak |
-| Adventure 20 Levels | Gameplay | P0 | Designed | design/gdd/core-systems-reverse.md | Core Puzzle, Piece Generator, Scoring & Streak, Special Blocks & Powerups |
-| Daily Quests & Streak | Meta | P1 | Not Started | design/gdd/daily-quests-streak.md | Core Puzzle, Adventure 20 Levels, VS & MMR/Leagues |
-| Kubo Pass | Meta | P1 | Not Started | design/gdd/kubo-pass.md | Scoring & Streak, Store & IAP, Special Blocks & Powerups |
-| Lucky Wheel | Meta | P1 | Not Started | design/gdd/lucky-wheel.md | Store & IAP, Rewarded Ads, Special Blocks & Powerups |
-| Piggy Bank | Monetization | P1 | Not Started | design/gdd/piggy-bank.md | Core Puzzle, VS & MMR/Leagues, Adventure 20 Levels, Store & IAP |
-| Store & IAP | Monetization | P1 | Not Started | design/gdd/store-iap.md | Special Blocks & Powerups, Kubo Pass, Piggy Bank |
-| Rewarded Ads | Monetization | P1 | Not Started | design/gdd/rewarded-ads.md | Core Puzzle, Lucky Wheel, Special Blocks & Powerups |
-| Clubs & Leaderboard | Social | P2 | Not Started | design/gdd/clubs-leaderboard.md | Scoring & Streak, VS & MMR/Leagues |
+| # | System | Layer | Priority | Phase 2 Status | Authoritative Phase 2 GDD | Upstream (`Depends On`) | Downstream (`Depended On By`) |
+|---:|---|---|---|---|---|---|---|
+| 1 | **Core Puzzle** | Core | P0 | Designed | design/gdd/core-puzzle-and-pieces.md | *None (Foundation)* | `scoring-and-specials.md`, `vs-mmr-leagues.md`, `adventure-20-levels.md`, `daily-quests-streak.md`, `rewarded-ads.md` |
+| 2 | **Piece Generator** | Core | P0 | Designed | design/gdd/core-puzzle-and-pieces.md | *None (Foundation)* | `scoring-and-specials.md`, `vs-mmr-leagues.md`, `adventure-20-levels.md`, `daily-quests-streak.md`, `rewarded-ads.md` |
+| 3 | **Scoring & Streak** | Core | P0 | Designed | design/gdd/scoring-and-specials.md | `core-puzzle-and-pieces.md` | `vs-mmr-leagues.md`, `adventure-20-levels.md`, `daily-quests-streak.md`, `kubo-pass.md`, `lucky-wheel.md`, `piggy-bank.md`, `store-iap.md`, `rewarded-ads.md`, `clubs-leaderboard.md` |
+| 4 | **Special Blocks & Powerups** | Gameplay | P0 | Designed | design/gdd/scoring-and-specials.md | `core-puzzle-and-pieces.md` | `vs-mmr-leagues.md`, `adventure-20-levels.md`, `daily-quests-streak.md`, `kubo-pass.md`, `lucky-wheel.md`, `piggy-bank.md`, `store-iap.md`, `rewarded-ads.md`, `clubs-leaderboard.md` |
+| 5 | **VS & MMR/Leagues** | Gameplay | P0 | Designed | design/gdd/vs-mmr-leagues.md | `core-puzzle-and-pieces.md`, `scoring-and-specials.md` | `daily-quests-streak.md`, `kubo-pass.md`, `piggy-bank.md`, `clubs-leaderboard.md` |
+| 6 | **Adventure 20 Levels** | Gameplay | P0 | Designed | design/gdd/adventure-20-levels.md | `core-puzzle-and-pieces.md`, `scoring-and-specials.md` | `daily-quests-streak.md`, `kubo-pass.md`, `piggy-bank.md` |
+| 7 | **Store & IAP** | Monetization | P1 | Designed | design/gdd/store-iap.md | `scoring-and-specials.md` | `kubo-pass.md`, `lucky-wheel.md`, `piggy-bank.md`, `daily-quests-streak.md`, `rewarded-ads.md` |
+| 8 | **Rewarded Ads** | Monetization | P1 | Designed | design/gdd/rewarded-ads.md | `core-puzzle-and-pieces.md`, `scoring-and-specials.md`, `store-iap.md` | `lucky-wheel.md`, `daily-quests-streak.md` |
+| 9 | **Daily Quests & Streak** *(incl. Tournament & Live Events)* | Meta | P1 | Designed | design/gdd/daily-quests-streak.md | `core-puzzle-and-pieces.md`, `scoring-and-specials.md`, `vs-mmr-leagues.md`, `adventure-20-levels.md`, `store-iap.md`, `rewarded-ads.md` | *None (Leaf Meta)* |
+| 10 | **Kubo Pass** | Meta | P1 | Designed | design/gdd/kubo-pass.md | `scoring-and-specials.md`, `vs-mmr-leagues.md`, `adventure-20-levels.md`, `store-iap.md` | *None (Leaf Meta)* |
+| 11 | **Lucky Wheel** | Meta | P1 | Designed | design/gdd/lucky-wheel.md | `scoring-and-specials.md`, `store-iap.md`, `rewarded-ads.md` | *None (Leaf Meta)* |
+| 12 | **Piggy Bank** | Monetization | P1 | Designed | design/gdd/piggy-bank.md | `scoring-and-specials.md`, `vs-mmr-leagues.md`, `adventure-20-levels.md`, `store-iap.md` | *None (Leaf Monetization)* |
+| 13 | **Clubs & Leaderboard** | Social | P2 | Designed | design/gdd/clubs-leaderboard.md | `scoring-and-specials.md`, `vs-mmr-leagues.md` | *None (Leaf Social)* |
+
+> **Design Note — Boot & UX Anchors:** `design/ux/loading-entry-ux-spec.md`, `design/player-journey.md`, and `design/accessibility-requirements.md` provide cross-cutting onboarding, accessibility, and UMP/save-recovery guardrails consumed alongside all 11 GDDs.
 
 ---
 
-## Layer Architecture & Dependency Map
+## Layer Architecture & Acyclic Dependency Graph
 
 ```mermaid
 flowchart TD
-    CP[Core Puzzle] --> PG[Piece Generator]
-    CP --> SS[Scoring & Streak]
-    CP --> SB[Special Blocks & Powerups]
-    PG --> VS[VS & MMR/Leagues]
+    CPP["core-puzzle-and-pieces.md"] --> SS["scoring-and-specials.md"]
+    CPP --> VS["vs-mmr-leagues.md"]
+    CPP --> ADV["adventure-20-levels.md"]
+    CPP --> RA["rewarded-ads.md"]
+    CPP --> DQS["daily-quests-streak.md"]
+
     SS --> VS
-    CP --> ADV[Adventure 20 Levels]
-    SB --> ADV
-    SS --> DQ[Daily Quests & Streak]
-    VS --> DQ
-    ADV --> DQ
-    SS --> KP[Kubo Pass]
-    SB --> ST[Store & IAP]
-    KP --> ST
-    PIG[Piggy Bank] --> ST
-    RA[Rewarded Ads] --> LW[Lucky Wheel]
+    SS --> ADV
+    SS --> ST["store-iap.md"]
+    SS --> RA
+    SS --> DQS
+    SS --> KP["kubo-pass.md"]
+    SS --> LW["lucky-wheel.md"]
+    SS --> PIG["piggy-bank.md"]
+    SS --> CL["clubs-leaderboard.md"]
+
+    ST --> RA
+    ST --> KP
     ST --> LW
-    SS --> CL[Clubs & Leaderboard]
+    ST --> PIG
+    ST --> DQS
+
+    RA --> LW
+    RA --> DQS
+
+    VS --> DQS
+    VS --> KP
+    VS --> PIG
     VS --> CL
+
+    ADV --> DQS
+    ADV --> KP
+    ADV --> PIG
 ```
 
 ---
 
-## Implementation Source Mapping (Phase 0 Code Inventory)
+## Phase 2 Design Sequence & High-Risk Bottlenecks
 
-| System | Primary Source Modules | Authoritative Tests / Sims | Balance Audit Status |
-|--------|------------------------|----------------------------|----------------------|
-| Core Puzzle | `src/engine/board.ts`, `src/engine/types.ts`, `src/ui/PlayArena.tsx` | `tools/sim/puzzleSim.ts` | Verified in `docs/PHASE0_BALANCE_AUDIT.md` |
-| Piece Generator | `src/engine/pieces.ts`, `src/engine/rng.ts` | `tools/sim/puzzleSim.ts` | `S_3` & legacy discrepancies flagged |
-| Scoring & Streak | `src/engine/scoring.ts` | `tools/sim/puzzleSim.ts` | `12x` cap & fever verified |
-| Special Blocks & Powerups | `src/engine/board.ts`, `src/systems/economy.ts`, `src/systems/potions.ts` | `tools/sim/adventureSim.ts` | Ice 2-HP asymmetry & dead code flagged |
-| VS & MMR/Leagues | `src/systems/vsModes.ts`, `src/systems/vsBot.ts`, `src/engine/scoring.ts`, `server/matchmaker.ts`, `src/systems/multiplayer.ts`, `src/ui/VsLobbyScreen.tsx`, `src/ui/PlayArena.tsx`, `src/ui/arena/PlayArenaEndModal.tsx` | `tools/sim/vsMmrSim.ts` | Bot disclosure & queue deadlock flagged |
-| Adventure 20 Levels | `src/systems/levels.ts`, `src/ui/App.tsx` | `tools/sim/adventureSim.ts` | Progression & chest rewards audited |
-| Daily Quests & Streak | `src/systems/dailyQuests.ts`, `src/systems/dailyTournament.ts`, `src/systems/liveEvents.ts`, `src/ui/DailyHubModal.tsx` | `tools/sim/economySim.ts` | Clock-tamper & synthetic rivals noted |
-| Kubo Pass | `src/systems/kuboPass.ts`, `src/ui/KuboPassModal.tsx` | `tools/sim/economySim.ts` | `450` cost & repeat-season loop audited |
-| Lucky Wheel | `src/systems/luckyWheel.ts`, `src/ui/LuckyWheelModal.tsx`, `src/ui/App.tsx` | `tools/sim/economySim.ts` | Pre-spin odds UI & ad slot bug flagged |
-| Piggy Bank | `src/systems/piggyBank.ts`, `src/ui/PiggyBankModal.tsx`, `src/ui/App.tsx` | `tools/sim/economySim.ts` | Fill rates & `600` cap verified |
-| Store & IAP | `src/systems/storeBundles.ts`, `src/systems/themes.ts`, `src/systems/billing.ts`, `server/billingVerifier.ts`, `src/ui/ShopScreen.tsx`, `src/ui/app/useBillingFlow.ts` | `tools/sim/economySim.ts` | Catalog sink & bundle duplicate gap noted |
-| Rewarded Ads | `src/systems/rewardedAds.ts`, `src/ui/App.tsx`, `src/ui/ShopScreen.tsx` | `tools/sim/economySim.ts` | `3/day` cap, `classic_revive` unwired |
-| Clubs & Leaderboard | `src/systems/clubSystem.ts`, `src/systems/leaderboard.ts`, `server/leaderboardStore.ts`, `src/ui/ClubModal.tsx`, `src/ui/LeaderboardScreen.tsx` | — | Seed bot labeling & offline thresholds noted |
-
----
-
-## Recommended Design Sequence (Phase 1+ Authoring Backlog)
-
-1. **Stabilize Core Math & Live Bugs First**: Resolve `PHASE0_BALANCE_AUDIT.md` P0 findings in `core-systems-reverse.md` (VS bot queue disclosure, `higher_challenge` matchmaking pairing, Ice vs Bomb HP parity, `S_3` search budget, unwired `applyRoyalShockRevive`).
-2. **Author `Store & IAP` & `Rewarded Ads` GDDs**: Lock trophy valuation (`100`🏆 bomb anchor, bundle duplicate refunds, ad slot contract) before expanding sinks.
-3. **Author `Kubo Pass`, `Lucky Wheel`, `Piggy Bank`, `Daily Quests & Streak`**: Formalize live-ops and retention loops using standardized economy faucets from Step 2.
-4. **Author `Clubs & Leaderboard`**: Define true server-backed clubs vs synthetic fallback policy.
+1. **Bottleneck Systems (`>= 5` Dependents):** `core-puzzle-and-pieces.md` (grid, `S_3`, `gold_cup`), `scoring-and-specials.md` (`12×` multiplier, trophy conversion, abilities/potions), and `store-iap.md` (cosmetic catalog valuation `73,100🏆`, Play Billing v7, SKU contracts).
+2. **Authoring Waves:**
+   - **Wave A (Core/Gameplay):** `core-puzzle-and-pieces.md`, `scoring-and-specials.md`, `vs-mmr-leagues.md`, `adventure-20-levels.md`
+   - **Wave B (Retention/Meta):** `daily-quests-streak.md`, `kubo-pass.md`, `lucky-wheel.md`, `piggy-bank.md`
+   - **Wave C (Monetization/Social):** `store-iap.md`, `rewarded-ads.md`, `clubs-leaderboard.md`
+3. **Cross-System Verification Gates:** Master Ledger ([ECONOMY.md](file:///C:/Users/Furka/.gemini/antigravity/scratch/kuboclash-repo/docs/ECONOMY.md)), `/balance-check` (`design/balance/phase2-balance-check.md`), `/review-all-gdds` (`design/reviews/phase-2-gdd-review.md`), and Phase 2 `/gate-check`.
