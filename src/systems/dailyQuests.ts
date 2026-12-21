@@ -25,20 +25,21 @@ export interface StreakDayReward {
   isGrand?: boolean;
 }
 
+// PROP-04: Rebalanced 7-day streak (215 trophies/wk + 4 abilities/wk) to curb endgame inflation
 export const DAILY_STREAK_REWARDS: readonly StreakDayReward[] = [
-  { day: 1, label: '1. Gün', trophies: 15 },
-  { day: 2, label: '2. Gün', trophies: 20, ability: 'rotate', abilityCount: 1, abilityLabel: '1× Döndür' },
-  { day: 3, label: '3. Gün', trophies: 25, ability: 'reroll', abilityCount: 1, abilityLabel: '1× Yenile' },
-  { day: 4, label: '4. Gün', trophies: 35, ability: 'reroll', abilityCount: 1, abilityLabel: '1× Yenile' },
-  { day: 5, label: '5. Gün', trophies: 45, ability: 'bomb', abilityCount: 1, abilityLabel: '1× Bomba' },
-  { day: 6, label: '6. Gün', trophies: 60, ability: 'rotate', abilityCount: 2, abilityLabel: '2× Döndür' },
+  { day: 1, label: '1. Gün', trophies: 10 },
+  { day: 2, label: '2. Gün', trophies: 15 },
+  { day: 3, label: '3. Gün', trophies: 20, ability: 'rotate', abilityCount: 1, abilityLabel: '1× Döndür' },
+  { day: 4, label: '4. Gün', trophies: 25 },
+  { day: 5, label: '5. Gün', trophies: 30, ability: 'reroll', abilityCount: 1, abilityLabel: '1× Yenile' },
+  { day: 6, label: '6. Gün', trophies: 40, ability: 'rotate', abilityCount: 1, abilityLabel: '1× Döndür' },
   {
     day: 7,
     label: '7. Gün',
-    trophies: 120,
+    trophies: 75,
     ability: 'bomb',
-    abilityCount: 2,
-    abilityLabel: '2× Bomba',
+    abilityCount: 1,
+    abilityLabel: '1× Bomba',
     isGrand: true,
   },
 ];

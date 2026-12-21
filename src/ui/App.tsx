@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Settings } from 'lucide-react';
+import { LoadingEntryScreen } from './LoadingEntryScreen';
 import {
   AppLanguage,
   applyLanguageDocumentAttrs,
@@ -324,13 +325,6 @@ const isStylePreviewRequested = (): boolean => {
   return params.get('preview') === 'style' || window.location.hash === '#style-preview';
 };
 
-const AMBIENT_SEEDS = Array.from({ length: 14 }, (_, i) => ({
-  left: `${(i * 19 + 7) % 94}%`,
-  top: `${(i * 23 + 11) % 85}%`,
-  size: 4 + (i % 4) * 2,
-  delay: `${(i * 0.65).toFixed(2)}s`,
-}));
-
 const NAV_TAB_INDEX: Partial<Record<Screen, number>> = {
   home: 0,
   vs_lobby: 1,
@@ -340,6 +334,8 @@ const NAV_TAB_INDEX: Partial<Record<Screen, number>> = {
 
 const MainGameApp: React.FC = () => {
   const [initialLoad] = useState(() => loadProfile());
+  const [bootComplete, setBootComplete] = useState(false);
+  const handleBootComplete = useCallback(() => setBootComplete(true), []);
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     return evaluateAchievements(initialLoad.profile).nextProfile;
   });
@@ -1544,24 +1540,14 @@ const MainGameApp: React.FC = () => {
 
   return (
     <div className="app-backdrop" onWheel={handleBackdropWheel}>
+      {!bootComplete && (
+        <LoadingEntryScreen
+          activeThemeId={profile.activeTheme}
+          corruptBackupSaved={initialLoad.corruptBackupSaved}
+          onComplete={handleBootComplete}
+        />
+      )}
       <div className={`phone-shell ${isInGame ? 'in-game' : ''}`}>
-        {isInGame && (
-          <div className={`ambient-layer ${theme.ambientEffect}`} aria-hidden="true">
-            {AMBIENT_SEEDS.map((dot, idx) => (
-              <span
-                key={idx}
-                className="ambient-dot"
-                style={{
-                  left: dot.left,
-                  top: theme.ambientEffect === 'sparkles' || theme.ambientEffect === 'dust' ? dot.top : 0,
-                  width: dot.size,
-                  height: dot.size,
-                  animationDelay: dot.delay,
-                }}
-              />
-            ))}
-          </div>
-        )}
 
         <div className="shell-content">
           {toast && (

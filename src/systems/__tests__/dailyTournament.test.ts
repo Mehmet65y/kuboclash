@@ -24,14 +24,14 @@ describe('10-Player Daily Mini-Tournament (Günün Masası)', () => {
     expect(rec.newRank).toBe(1);
     profile = rec.nextProfile;
 
-    // Rollover to Day 2 -> stages #1 reward (90 trophies + 1 bomb)
+    // Rollover to Day 2 -> stages #1 reward (55 trophies + 1 bomb per PROP-04)
     const syncedDay2 = syncDailyTournamentState(profile, day2);
     expect(syncedDay2.bestDayScore).toBe(0);
     expect(syncedDay2.pendingReward?.rank).toBe(1);
-    expect(syncedDay2.pendingReward?.trophies).toBe(90);
+    expect(syncedDay2.pendingReward?.trophies).toBe(55);
 
     const claimRes = claimDailyTournamentReward({ ...profile, dailyTournament: syncedDay2 }, day2);
-    expect(claimRes?.claimed.trophies).toBe(90);
+    expect(claimRes?.claimed.trophies).toBe(55);
     expect(claimRes?.nextProfile.abilities.bomb).toBe(profile.abilities.bomb + 1);
   });
 
@@ -53,7 +53,7 @@ describe('10-Player Daily Mini-Tournament (Günün Masası)', () => {
     const originalPending = profile.dailyTournament?.pendingReward;
     expect(originalPending?.dayKey).toBe('2026-12-03');
     expect(originalPending?.rank).toBe(1);
-    expect(originalPending?.trophies).toBe(90);
+    expect(originalPending?.trophies).toBe(55);
 
     // Day 2: player plays with a lower score without claiming Day 1's pendingReward
     const day2Rec = recordTournamentScore(profile, 200, day2);

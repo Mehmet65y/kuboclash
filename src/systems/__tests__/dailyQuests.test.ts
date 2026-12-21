@@ -22,13 +22,13 @@ describe('Daily Quests & 7-Day Login Streak System', () => {
     expect(countClaimableDailyRewards(profile, day1)).toBe(1);
     const c1 = claimLoginStreakReward(profile, day1);
     expect(c1?.reward.day).toBe(1);
-    expect(c1?.reward.trophies).toBe(15);
+    expect(c1?.reward.trophies).toBe(10);
     profile = c1!.nextProfile;
     expect(claimLoginStreakReward(profile, day1)).toBeNull();
 
     const c2 = claimLoginStreakReward(profile, day2);
     expect(c2?.reward.day).toBe(2);
-    expect(c2?.reward.ability).toBe('rotate');
+    expect(c2?.reward.trophies).toBe(15);
     profile = c2!.nextProfile;
 
     // Skip Day 3 -> resets back to Day 1 on Day 4

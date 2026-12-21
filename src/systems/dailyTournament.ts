@@ -37,12 +37,13 @@ export interface DailyTablePrize {
   abilityLabel?: string;
 }
 
+// PROP-04: Rebalanced Daily Tournament prizes toward Day 240-280 Core F2P saturation
 export const DAILY_TABLE_PRIZES: readonly DailyTablePrize[] = [
-  { rank: 1, trophies: 90, ability: 'bomb', abilityCount: 1, abilityLabel: '+1 Bomba' },
-  { rank: 2, trophies: 60, ability: 'reroll', abilityCount: 1, abilityLabel: '+1 Yenile' },
-  { rank: 3, trophies: 40, ability: 'rotate', abilityCount: 1, abilityLabel: '+1 Döndür' },
-  { rank: 4, trophies: 20 },
-  { rank: 5, trophies: 15 },
+  { rank: 1, trophies: 55, ability: 'bomb', abilityCount: 1, abilityLabel: '+1 Bomba' },
+  { rank: 2, trophies: 35, ability: 'reroll', abilityCount: 1, abilityLabel: '+1 Yenile' },
+  { rank: 3, trophies: 25 },
+  { rank: 4, trophies: 15 },
+  { rank: 5, trophies: 10 },
 ];
 
 const RIVAL_POOL = [
