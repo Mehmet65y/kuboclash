@@ -153,13 +153,23 @@ export function syncDailyTournamentState(
   if (!current) {
     return createInitialTournamentState(now);
   }
-  if (current.dayKey === today) {
+  const maxSeen =
+    typeof (current as { maxSeenDayKey?: string }).maxSeenDayKey === 'string' &&
+    (current as { maxSeenDayKey?: string }).maxSeenDayKey! > current.dayKey
+      ? (current as { maxSeenDayKey?: string }).maxSeenDayKey!
+      : current.dayKey;
+
+  const hasProgress = current.bestDayScore > 0 || current.matchesPlayed > 0 || Boolean(current.pendingReward);
+
+  // ADR-0003 / SEC-P1-07: Block backward clock toggle from regenerating pending rewards once played
+  if (today === current.dayKey || (today < maxSeen && hasProgress)) {
     return {
-      dayKey: today,
+      dayKey: current.dayKey,
       bestDayScore: Math.max(0, Math.floor(current.bestDayScore || 0)),
       matchesPlayed: Math.max(0, Math.floor(current.matchesPlayed || 0)),
       pendingReward: current.pendingReward ?? null,
-    };
+      ...(maxSeen ? { maxSeenDayKey: maxSeen } : {}),
+    } as DailyTournamentState;
   }
 
   let pendingReward = current.pendingReward ?? null;
@@ -189,7 +199,8 @@ export function syncDailyTournamentState(
     bestDayScore: 0,
     matchesPlayed: 0,
     pendingReward,
-  };
+    maxSeenDayKey: today,
+  } as DailyTournamentState;
 }
 
 export function recordTournamentScore(

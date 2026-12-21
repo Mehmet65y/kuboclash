@@ -271,6 +271,20 @@ export class MultiplayerClient {
         this.emit({ type: 'connection', connected: true });
         if (this.lastProfile) {
           this.sendHello(this.lastProfile);
+          // ADR-0002 / SEC-P0-01: Acquire & send X-Kubo-Session auth frame asynchronously if API is reachable
+          const activeProfile = this.lastProfile;
+          const apiBase = getApiBase();
+          if (apiBase) {
+            void getOrCreateSessionToken(apiBase, activeProfile.id)
+              .then((token) => {
+                if (token && this.ws === ws && ws.readyState === WebSocket.OPEN) {
+                  this.send({ type: 'auth', token });
+                }
+              })
+              .catch(() => {
+                // Non-blocking fallback when offline
+              });
+          }
         }
       };
 
@@ -283,9 +297,12 @@ export class MultiplayerClient {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         this.connected = false;
         this.ws = null;
+        if (ev && ev.code === 1008 && this.lastProfile) {
+          clearCachedSessionToken(this.lastProfile.id);
+        }
         this.emit({ type: 'connection', connected: false });
         this.scheduleReconnect();
       };
@@ -528,10 +545,11 @@ export class MultiplayerClient {
     }
   }
 
-  private sendHello(profile: PlayerProfile) {
+  private sendHello(profile: PlayerProfile, sessionToken?: string) {
     this.lastHelloSignature = this.getHelloSignature(profile);
     this.send({
       type: 'hello',
+      ...(sessionToken ? { sessionToken } : {}),
       playerId: profile.id,
       username: profile.username,
       country: profile.country,

@@ -30,6 +30,7 @@ export interface KuboPassState {
   goldUnlocked: boolean;
   claimedFreeTiers: number[];
   claimedGoldTiers: number[];
+  maxSeenSeasonId?: string;
 }
 
 export const KUBO_PASS_TIERS: readonly KuboPassTierSpec[] = Array.from(
@@ -82,16 +83,25 @@ export function syncKuboPassState(
   state: KuboPassState | undefined,
   seasonId = getVsSeasonId()
 ): KuboPassState {
-  if (!state || state.seasonId !== seasonId) {
-    return createInitialKuboPassState(seasonId);
+  if (!state) {
+    return { ...createInitialKuboPassState(seasonId), maxSeenSeasonId: seasonId };
   }
-  return {
-    seasonId,
-    xp: Math.max(0, Math.floor(state.xp || 0)),
-    goldUnlocked: Boolean(state.goldUnlocked),
-    claimedFreeTiers: Array.isArray(state.claimedFreeTiers) ? [...state.claimedFreeTiers] : [],
-    claimedGoldTiers: Array.isArray(state.claimedGoldTiers) ? [...state.claimedGoldTiers] : [],
-  };
+  const maxSeen =
+    typeof state.maxSeenSeasonId === 'string' && state.maxSeenSeasonId > state.seasonId
+      ? state.maxSeenSeasonId
+      : state.seasonId;
+  // ADR-0003 / PROP-05: Block backward clock shift from resetting season track
+  if (seasonId <= maxSeen) {
+    return {
+      seasonId: state.seasonId,
+      xp: Math.max(0, Math.floor(state.xp || 0)),
+      goldUnlocked: Boolean(state.goldUnlocked),
+      claimedFreeTiers: Array.isArray(state.claimedFreeTiers) ? [...state.claimedFreeTiers] : [],
+      claimedGoldTiers: Array.isArray(state.claimedGoldTiers) ? [...state.claimedGoldTiers] : [],
+      maxSeenSeasonId: maxSeen,
+    };
+  }
+  return { ...createInitialKuboPassState(seasonId), maxSeenSeasonId: seasonId };
 }
 
 export function getKuboPassLevel(xp: number): number {
@@ -160,13 +170,15 @@ function applyPassReward(profile: PlayerProfile, reward: KuboPassReward): Player
     nextAbilities[reward.ability] = (nextAbilities[reward.ability] ?? 0) + reward.abilityCount;
   } else if (reward.kind === 'skin' && reward.skinId) {
     if (nextSkins.includes(reward.skinId)) {
-      nextTrophies += 40;
+      // PROP-05: Lower repeat-season duplicate skin rebate (40 -> 25) to close +54 infinite profit loop
+      nextTrophies += 25;
     } else {
       nextSkins = [...nextSkins, reward.skinId];
     }
   } else if (reward.kind === 'theme' && reward.themeId) {
     if (nextThemes.includes(reward.themeId)) {
-      nextTrophies += 120;
+      // PROP-05: Lower repeat-season duplicate theme rebate (120 -> 85) -> -26 net sink vs 450 Gold cost
+      nextTrophies += 85;
     } else {
       nextThemes = [...nextThemes, reward.themeId];
     }

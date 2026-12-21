@@ -103,8 +103,9 @@ describe('Phase 3 Monetization, Rewarded Ads & Theme Assets', () => {
     const starter = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_starter_champ')!;
     expect(getDailyFlashDealBundle([]).id).toBe('bundle_starter_champ');
     expect(getDailyFlashDealBundle(['bundle_starter_champ']).id).not.toBe('bundle_starter_champ');
-    expect(getBundleSavingsPct(starter)).toBe(50);
-    expect(getBundleSavingsTRY(starter)).toBe(40);
+    // PROP-07: Zero unverified strike-through originalPriceTRY discounts
+    expect(getBundleSavingsPct(starter)).toBe(0);
+    expect(getBundleSavingsTRY(starter)).toBe(0);
   });
 
   it('completes sandbox bundle purchase, persists receipt, and restores one-time packs', async () => {

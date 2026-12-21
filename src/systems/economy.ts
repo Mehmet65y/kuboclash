@@ -132,6 +132,7 @@ export interface PlayerProfile {
 }
 
 const STORAGE_KEY = 'kuboclash_profile_v1';
+export const CORRUPT_BACKUP_KEY = 'kuboclash_profile_corrupt_backup_v1';
 const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 const PLAYER_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -410,22 +411,34 @@ export function loadProfile(): {
   profile: PlayerProfile;
   weeklyRewardClaimed: number;
   seasonBadgeAwarded: SeasonRankBadge | null;
+  corruptBackupSaved?: boolean;
 } {
   const currentPeriod = getWeeklyPeriodId();
   const currentVsSeason = getVsSeasonId();
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       const fresh = createDefaultProfile();
       saveProfile(fresh);
       return { profile: fresh, weeklyRewardClaimed: 0, seasonBadgeAwarded: null };
     }
     const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid profile root object');
+    }
     const defaults = createDefaultProfile();
     const needsUniqueId = !parsed.id || parsed.id === 'local_player';
+    const clampNonNeg = (v: unknown, fallback: number, max = 10_000_000): number =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : fallback;
     let merged: PlayerProfile = {
       ...defaults,
       ...parsed,
+      trophies: clampNonNeg(parsed.trophies, defaults.trophies),
+      bestClassicScore: clampNonNeg(parsed.bestClassicScore, defaults.bestClassicScore, 2_000_000),
+      weeklyBestScore: clampNonNeg(parsed.weeklyBestScore, defaults.weeklyBestScore, 2_000_000),
+      vsRating: clampNonNeg(parsed.vsRating, defaults.vsRating, 10_000),
+      vsWins: clampNonNeg(parsed.vsWins, defaults.vsWins, 100_000),
       id: needsUniqueId ? defaults.id : parsed.id!,
       peakVsRating: Math.max(parsed.peakVsRating ?? 0, parsed.vsRating ?? defaults.vsRating),
       vsSeasonId: parsed.vsSeasonId ?? currentVsSeason,
@@ -523,8 +536,18 @@ export function loadProfile(): {
 
     return { profile: merged, weeklyRewardClaimed, seasonBadgeAwarded };
   } catch {
+    // ADR-0003 / SEC-P0-03: Quarantine corrupt raw payload without silently overwriting STORAGE_KEY
+    let corruptBackupSaved = false;
+    if (raw) {
+      try {
+        localStorage.setItem(CORRUPT_BACKUP_KEY, raw);
+        corruptBackupSaved = true;
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
     const fresh = createDefaultProfile();
-    return { profile: fresh, weeklyRewardClaimed: 0, seasonBadgeAwarded: null };
+    return { profile: fresh, weeklyRewardClaimed: 0, seasonBadgeAwarded: null, corruptBackupSaved };
   }
 }
 

@@ -24,6 +24,7 @@ export interface LiveEventProgressState {
   dayKey: string;
   bestScore: number;
   milestoneClaimed: boolean;
+  maxSeenDayKey?: string;
 }
 
 export const LIVE_EVENTS: readonly LiveEventSpec[] = [
@@ -80,14 +81,26 @@ export function syncLiveEventState(
   now = new Date()
 ): LiveEventProgressState {
   const today = getTodayDayKey(now);
-  if (!state || state.dayKey !== today) {
-    return createInitialLiveEventState(now);
+  if (!state) {
+    return { ...createInitialLiveEventState(now), maxSeenDayKey: today };
   }
-  return {
-    dayKey: today,
-    bestScore: Math.max(0, Math.floor(state.bestScore || 0)),
-    milestoneClaimed: Boolean(state.milestoneClaimed),
-  };
+  const maxSeen =
+    typeof state.maxSeenDayKey === 'string' && state.maxSeenDayKey > state.dayKey
+      ? state.maxSeenDayKey
+      : state.dayKey;
+
+  const hasProgress = state.bestScore > 0 || Boolean(state.milestoneClaimed);
+
+  // ADR-0003 / SEC-P1-07: Block backward clock toggle from resetting milestoneClaimed once played
+  if (today === state.dayKey || (today < maxSeen && hasProgress)) {
+    return {
+      dayKey: state.dayKey,
+      bestScore: Math.max(0, Math.floor(state.bestScore || 0)),
+      milestoneClaimed: Boolean(state.milestoneClaimed),
+      maxSeenDayKey: maxSeen,
+    };
+  }
+  return { ...createInitialLiveEventState(now), maxSeenDayKey: today };
 }
 
 export function recordLiveEventResult(

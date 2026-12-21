@@ -1,11 +1,10 @@
 # Active Studio Session State
 
-- **Task:** Phase 4 — Production / Implementation (Sprint 1 complete on `studio/phase-4`)
+- **Task:** Phase 4 — Production / Implementation (Sprint 2 complete on `studio/phase-4`)
 - **Branch:** `studio/phase-4` (branched from `studio/phase-3` `8404428`)
 - **Stage (`production/stage.txt`):** `Production`
 - **Review Mode (`production/review-mode.txt`):** `lean`
-- **Status:** Sprint 1 green (`23/23` test files, `140/140` tests, `tsc -b && vite build` `6.17s`):
-  - **ADR-01:** `pieces.ts` `occupancy >= 0.45` guard + `maxStates = 800` + benchmark test, `ThemePreviewBoard` `1.5×` DPR + `React.memo`, `OppMiniBoardCanvas.tsx` `<canvas>` with 7 colorblind emblems replacing 64 DOM nodes in `PlayArena.tsx`, `SURFACE_TOKENS.slateTop..slateLip` synced to Matte Slate-Stone.
-  - **ADR-02/03:** Authenticated `/ws` (`Sec-WebSocket-Protocol: kubo-auth.<token>` + `auth`/`hello` verification, `1008` reject on unauth/mismatch), stripped `onlinePlayerIds`/`inMatchPlayerIds` from public `/api/health` & `/api/vs/presence`, added `GET /api/time` (UTC+3), added atomic `cloudKvSetNx`.
-  - **ADR-04:** `billingVerifier.ts` `purchaseType === 0` prod guard + `oneTimeOnly` cross-reinstall restore, `AndroidManifest.xml` `usesCleartextTraffic="false"` + `network_security_config.xml`, `MainActivity.java` WebView file-access hardening, `rewardedAds.ts` prod AdMob ID validation, `piggyBank.ts` fake discount/badge removal, `.gitignore` `google-services.json`.
-- **Next (Sprint 2):** Client WS auth handshake (`src/systems/multiplayer.ts`), 1v1 VS server move replay (`server/matchmaker.ts`), Classic telemetry & `H-04` pre-revive freeze, `ProfileEnvelopeV2` + `kuboclash_profile_corrupt_backup_v1` quarantine + universal `maxSeenDateKey`, `PROP-01..10` economy tuning + `pnpm run sim` re-verification, and `LoadingEntryScreen` + `PlayArena`/`App` remaining split.
+- **Status:** Sprint 1 + Sprint 2 green (`23/23` test files, `140/140` tests, `tsc -b && vite build` `7.15s`):
+  - **Sprint 1 (`bf55bc0`):** `ADR-01` (`pieces.ts` `maxStates=800` + `occupancy>=0.45`, `OppMiniBoardCanvas` `<canvas>`, `ThemePreviewBoard` `1.5×` DPR, `SURFACE_TOKENS.slateTop..slateLip`), `ADR-02` (`/ws` auth + presence privacy), `ADR-03` (`/api/time` + `cloudKvSetNx`), `ADR-04` (`purchaseType===0` + `oneTimeOnly` reinstall restore + Android `usesCleartextTraffic="false"` / `network_security_config.xml` / `MainActivity` WebView hardening + AdMob prod ID check + Piggy honest UI).
+  - **Sprint 2:** Client `/ws` auth frame (`multiplayer.ts`), non-destructive corrupt save quarantine (`kuboclash_profile_corrupt_backup_v1`) + bounds clamping (`economy.ts`), universal `maxSeenDateKey`/`maxSeenSeasonId` guards (`dailyTournament.ts`, `liveEvents.ts`, `kuboPass.ts`), `PROP-05` Kubo Pass repeat-season rebate fix (`40->25` skin, `120->85` theme = `-26🏆` net sink), `PROP-07` `storeBundles.ts` zero fake `originalPriceTRY` strike-throughs + Royal Craft palette purge.
+- **Next (Sprint 3):** `PROP-06` Lucky Wheel synchronous spin-start commit + `'wheel_spin'` ad placement, `PROP-01` Classic `gold_cup` cap + `PROP-08` `ClassicReviveCard` (`H-04` pre-revive LB freeze), `PROP-03` honest 1v1 VS bot handover + server move replay, `PROP-10` offline LB retry queue + club solo toggle, and `LoadingEntryScreen` (`PROP-09`) + `pnpm run sim` re-verification.
