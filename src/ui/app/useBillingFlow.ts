@@ -104,6 +104,9 @@ export function useBillingFlow({
       const isFirstBonus = grantFirstBonus && prev.purchasedBundles.length === 0;
       const bonusTrophies = isFirstBonus ? FIRST_PURCHASE_BONUS.trophies : 0;
       const bonusBombs = isFirstBonus ? FIRST_PURCHASE_BONUS.bomb : 0;
+      const nextVipExpiresAt = bundle.contents.vipDays
+        ? Math.max(prev.vipExpiresAt ?? 0, Date.now()) + bundle.contents.vipDays * 86_400_000
+        : prev.vipExpiresAt;
       const next: PlayerProfile = {
         ...prev,
         trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies + duplicateRebateTrophies,
@@ -111,6 +114,8 @@ export function useBillingFlow({
         activeTheme: bundle.contents.themes?.[0] ?? prev.activeTheme,
         unlockedBlockSkins: nextSkins,
         activeBlockSkin: bundle.contents.skins?.[0] ?? prev.activeBlockSkin,
+        noAdsUnlocked: prev.noAdsUnlocked || Boolean(bundle.contents.noAds),
+        ...(nextVipExpiresAt ? { vipExpiresAt: nextVipExpiresAt } : {}),
         abilities: {
           rotate: prev.abilities.rotate + (ab.rotate ?? 0),
           hold: prev.abilities.hold + (ab.hold ?? 0),

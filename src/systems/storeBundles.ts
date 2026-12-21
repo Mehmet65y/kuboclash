@@ -18,6 +18,8 @@ export interface StoreBundle {
     skins?: BlockSkinStyle[];
     trophies?: number;
     abilities?: Partial<Record<AbilityType, number>>;
+    noAds?: boolean;
+    vipDays?: number;
   };
   highlights: string[];
 }
@@ -27,6 +29,92 @@ export interface StoreBundle {
  * Each bundle carries its Google Play Console Product ID for Billing v7+.
  */
 export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
+  {
+    id: 'bundle_no_ads',
+    playProductId: 'com.kuboclash.no_ads',
+    name: 'Reklam Kaldır (Kalıcı)',
+    tagline: 'Tüm reklamları kalıcı kapat + anında +350 Kupa & 9 Yetenek',
+    priceTRY: 79.99,
+    badge: 'Kalıcı',
+    accentGradient: 'linear-gradient(135deg, #0284c7 0%, #0f766e 100%)',
+    oneTimeOnly: true,
+    contents: {
+      noAds: true,
+      trophies: 350,
+      abilities: { rotate: 3, reroll: 3, bomb: 3 },
+    },
+    highlights: [
+      'Kalıcı Reklamsız Oyun Deneyimi',
+      'Ödüllü Hakları Beklemeden Topla',
+      '+350 Anında Kupa & 3× Tüm Yetenekler',
+    ],
+  },
+  {
+    id: 'sub_royal_vip',
+    playProductId: 'com.kuboclash.vip_monthly',
+    name: 'Kraliyet VIP Aboneliği',
+    tagline: '30 Gün Reklamsız + +%25 Kupa Bonusu + +600 Kupa & 15 Yetenek',
+    priceTRY: 119.99,
+    badge: '30 Gün VIP',
+    accentGradient: 'linear-gradient(135deg, #f59e0b 0%, #1d4ed8 100%)',
+    oneTimeOnly: false,
+    contents: {
+      noAds: true,
+      vipDays: 30,
+      trophies: 600,
+      abilities: { rotate: 5, reroll: 5, bomb: 5 },
+    },
+    highlights: [
+      '30 Gün Tam Reklamsız + VIP Rozeti',
+      'Tüm Maçlarda +%25 Ekstra Kupa',
+      '+600 Kupa & 5× Tüm Yetenekler',
+    ],
+  },
+  {
+    id: 'bundle_new_realms',
+    playProductId: 'com.kuboclash.bundle_new_realms',
+    name: 'Yeni Diyarlar Koleksiyonu',
+    tagline: 'Kızıl Kale + Yıldız Limanı + Yakut & Buz Çeliği Blokları',
+    priceTRY: 139.99,
+    badge: 'YENİ SET',
+    accentGradient: 'linear-gradient(135deg, #e11d48 0%, #1d4ed8 100%)',
+    artworkUrl: '/themes/sky-citadel.webp',
+    oneTimeOnly: true,
+    contents: {
+      themes: ['crimson-citadel', 'celestial-harbor'],
+      skins: ['ruby', 'froststeel'],
+      trophies: 1200,
+      abilities: { rotate: 12, reroll: 12, bomb: 12 },
+    },
+    highlights: [
+      'Kızıl Kale + Yıldız Limanı Temaları',
+      'Kraliyet Yakutu + Buz Çeliği Blokları',
+      '+1.200 Kupa & 12× Tüm Yetenekler',
+    ],
+  },
+  {
+    id: 'bundle_grand_founders',
+    playProductId: 'com.kuboclash.bundle_grand_founders',
+    name: 'Büyük İmparator Koleksiyonu',
+    tagline: 'Yeşim Hanedanı + Ejderha Pulu + Reklam Kaldır + Dev Kupa',
+    priceTRY: 249.99,
+    badge: 'EN KAPSAMLI',
+    accentGradient: 'linear-gradient(135deg, #059669 0%, #b45309 100%)',
+    artworkUrl: '/themes/emerald-palace.webp',
+    oneTimeOnly: true,
+    contents: {
+      noAds: true,
+      themes: ['jade-dynasty', 'crimson-citadel'],
+      skins: ['dragonscale', 'ruby'],
+      trophies: 3200,
+      abilities: { rotate: 25, reroll: 25, bomb: 25 },
+    },
+    highlights: [
+      'Kalıcı Reklam Kaldır Dahil',
+      'Yeşim Hanedanı + Ejderha Pulu Blokları',
+      '+3.200 Kupa & 25× Tüm Yetenekler',
+    ],
+  },
   {
     id: 'bundle_starter_champ',
     playProductId: 'com.kuboclash.bundle_starter_champ',
@@ -113,15 +201,15 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     id: 'pack_trophies_chest',
     playProductId: 'com.kuboclash.pack_trophies_chest',
     name: 'Şampiyon Kupa Sandığı',
-    tagline: 'En avantajlı standart kupa paketi',
+    tagline: '₺/Kupa veriminde +%20 avantajlı standart sandık',
     priceTRY: 59.99,
-    badge: '+%30 Bonus',
+    badge: '+%20 Verim',
     accentGradient: 'linear-gradient(135deg, #eab308 0%, #b45309 100%)',
     oneTimeOnly: false,
     contents: {
-      trophies: 1100,
+      trophies: 1150,
     },
-    highlights: ['+1.100 Anında Kupa', 'Normal & Destansı içeriklere hızlı ulaş'],
+    highlights: ['+1.150 Anında Kupa (19,2 🏆/₺)', 'Tema ve bloklara hızlı ulaş'],
   },
   {
     id: 'bundle_candy_wood',
@@ -232,29 +320,29 @@ export const TL_STORE_BUNDLES: readonly StoreBundle[] = [
     id: 'pack_trophies_royal',
     playProductId: 'com.kuboclash.pack_trophies_royal',
     name: 'Kraliyet Hazine Sandığı',
-    tagline: 'Efsane temalar ve Rün blokları için dev kupa',
+    tagline: '₺/Kupa veriminde +%37 avantajlı dev hazine',
     priceTRY: 129.99,
-    badge: '+%40 Bonus',
+    badge: '+%37 Verim',
     accentGradient: 'linear-gradient(135deg, #f59e0b 0%, #7c2d12 100%)',
     oneTimeOnly: false,
     contents: {
-      trophies: 2800,
+      trophies: 2850,
     },
-    highlights: ['+2.800 Anında Kupa', 'Zorlu & Efsanevi ürünleri hemen aç'],
+    highlights: ['+2.850 Anında Kupa (21,9 🏆/₺)', 'Efsanevi ürünleri hemen aç'],
   },
   {
     id: 'pack_trophies_emperor',
     playProductId: 'com.kuboclash.pack_trophies_emperor',
     name: 'İmparatorun Büyük Kasası',
-    tagline: 'Mağazadaki en büyük kupa rezervi',
-    priceTRY: 199.99,
-    badge: '+%55 Bonus',
+    tagline: '₺/Kupa veriminde +%56 ile en yüksek oran',
+    priceTRY: 219.99,
+    badge: '+%56 Verim',
     accentGradient: 'linear-gradient(135deg, #fde047 0%, #991b1b 100%)',
     oneTimeOnly: false,
     contents: {
-      trophies: 5200,
+      trophies: 5500,
     },
-    highlights: ['+5.200 Anında Kupa', 'Tüm mağaza içeriklerinde geçerli'],
+    highlights: ['+5.500 Anında Kupa (25,0 🏆/₺)', 'Tüm mağaza içeriklerinde geçerli'],
   },
   {
     id: 'bundle_royal_observatory',

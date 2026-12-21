@@ -122,6 +122,8 @@ export interface PlayerProfile {
   unlockedCrowns: string[];
   equippedCrown: string | null;
   purchasedBundles: string[];
+  noAdsUnlocked?: boolean;
+  vipExpiresAt?: number;
   processedPurchaseTokens?: string[];
   lastDailyClaimEpochMs?: number;
   maxSeenDateKey?: string;

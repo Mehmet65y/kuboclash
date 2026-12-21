@@ -566,6 +566,9 @@ export type ReservePaintedThemeId = (typeof RESERVE_PAINTED_THEME_IDS)[number];
 export const PREMIUM_FX_THEME_IDS = [
   'royal-observatory',
   'aurora-forge',
+  'crimson-citadel',
+  'celestial-harbor',
+  'jade-dynasty',
 ] as const;
 
 export type PremiumFxThemeId = (typeof PREMIUM_FX_THEME_IDS)[number];
@@ -854,6 +857,39 @@ export const THEME_VFX_PROFILES: Record<string, ThemeVfxProfile> = {
     explosionGravity: 0.06,
     ringColor: '#34d399',
     ringStyle: 'circle',
+  },
+  'crimson-citadel': {
+    impactStyle: 'ember_thump',
+    impactColor: '#fb7185',
+    impactSquash: 0.17,
+    impactFrames: 12,
+    explosionMotif: 'shard',
+    explosionColors: ['#fb7185', '#fbbf24', '#fb923c'],
+    explosionGravity: 0.07,
+    ringColor: '#fb7185',
+    ringStyle: 'diamond',
+  },
+  'celestial-harbor': {
+    impactStyle: 'magic_chime',
+    impactColor: '#7dd3fc',
+    impactSquash: 0.15,
+    impactFrames: 11,
+    explosionMotif: 'star4',
+    explosionColors: ['#7dd3fc', '#fde047', '#e0f2fe'],
+    explosionGravity: 0.04,
+    ringColor: '#7dd3fc',
+    ringStyle: 'circle',
+  },
+  'jade-dynasty': {
+    impactStyle: 'magic_chime',
+    impactColor: '#34d399',
+    impactSquash: 0.16,
+    impactFrames: 12,
+    explosionMotif: 'diamond',
+    explosionColors: ['#34d399', '#fde047', '#2dd4bf'],
+    explosionGravity: 0.05,
+    ringColor: '#fde047',
+    ringStyle: 'diamond',
   },
 };
 

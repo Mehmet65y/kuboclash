@@ -19,6 +19,7 @@ import { DAILY_REWARDED_AD_LIMIT, REWARDED_AD_OFFERS, RewardedAdPlacement } from
 import {
   FIRST_PURCHASE_BONUS,
   getDailyFlashDealBundle,
+  KUBO_PASS_GOLD_BUNDLE,
   StoreBundle,
   TL_STORE_BUNDLES,
 } from '../systems/storeBundles';
@@ -412,6 +413,137 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             </div>
           )}
 
+          {/* Featured Premium Memberships & Passes Showcase: VIP + No-Ads + Battle Pass */}
+          {(() => {
+            const noAdsBundle = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_no_ads');
+            const vipBundle = TL_STORE_BUNDLES.find((b) => b.id === 'sub_royal_vip');
+            const vipActive = Boolean(profile.vipExpiresAt && profile.vipExpiresAt > Date.now());
+            const vipDaysLeft = vipActive
+              ? Math.max(1, Math.ceil((profile.vipExpiresAt! - Date.now()) / 86_400_000))
+              : 0;
+            const noAdsOwned = Boolean(profile.noAdsUnlocked || profile.purchasedBundles.includes('bundle_no_ads'));
+            const passGoldOwned = Boolean(profile.kuboPass?.goldUnlocked);
+
+            const featuredCards = [
+              vipBundle
+                ? {
+                    bundle: vipBundle,
+                    eyebrow: vipActive ? `VIP AKTİF • ${vipDaysLeft} GÜN` : 'AYLIK ABONELİK',
+                    title: 'Kraliyet VIP',
+                    sub: 'Reklamsız + +%25 Kupa + 600 🏆',
+                    bg: 'linear-gradient(135deg, #b45309 0%, #1d4ed8 100%)',
+                    border: '#fde047',
+                    owned: false,
+                    icon: <CrownTierIcon size={24} color="#fde047" />,
+                  }
+                : null,
+              noAdsBundle
+                ? {
+                    bundle: noAdsBundle,
+                    eyebrow: noAdsOwned ? 'KALICI AKTİF' : 'TEK SEFERLİK',
+                    title: 'Reklam Kaldır',
+                    sub: 'Kalıcı Reklamsız + 350 🏆',
+                    bg: 'linear-gradient(135deg, #0369a1 0%, #0f766e 100%)',
+                    border: '#7dd3fc',
+                    owned: noAdsOwned,
+                    icon: <ShieldProtectIcon size={24} color="#bae6fd" />,
+                  }
+                : null,
+              {
+                bundle: KUBO_PASS_GOLD_BUNDLE,
+                eyebrow: passGoldOwned ? 'ALTIN YOL AÇIK' : 'SEZON BİLETİ',
+                title: 'Kubo Battle Pass',
+                sub: '20 Kademe • 3 Blok + Tema',
+                bg: 'linear-gradient(135deg, #d97706 0%, #065f46 100%)',
+                border: '#fbbf24',
+                owned: passGoldOwned,
+                icon: <SparkleMagicIcon size={24} color="#fef08a" />,
+              },
+            ].filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+            return (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
+                  gap: 8,
+                  marginBottom: 8,
+                }}
+              >
+                {featuredCards.map((card) => (
+                  <button
+                    key={card.bundle.id}
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      setInspectBundle(card.bundle);
+                    }}
+                    style={{
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      padding: '10px 10px 9px',
+                      borderRadius: 16,
+                      background: card.bg,
+                      border: `2px solid ${card.border}`,
+                      boxShadow: '0 5px 0 rgba(9, 16, 42, 0.55), inset 0 1.5px 0 rgba(255,255,255,0.34)',
+                      color: '#f8fafc',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <span
+                        style={{
+                          fontSize: 9.5,
+                          fontWeight: 900,
+                          padding: '2px 6px',
+                          borderRadius: 999,
+                          background: 'rgba(9, 16, 42, 0.55)',
+                          color: '#fde047',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
+                        {card.eyebrow}
+                      </span>
+                      {card.icon}
+                    </div>
+                    <div>
+                      <div className="font-display" style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.15 }}>
+                        {card.title}
+                      </div>
+                      <div style={{ fontSize: 10.5, fontWeight: 700, color: '#e0f2fe', marginTop: 2, lineHeight: 1.25 }}>
+                        {card.sub}
+                      </div>
+                    </div>
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        width: '100%',
+                        textAlign: 'center',
+                        padding: '5px 8px',
+                        borderRadius: 10,
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                        background: card.owned
+                          ? 'linear-gradient(180deg, #4ade80 0%, #16a34a 100%)'
+                          : 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+                        color: card.owned ? '#f8fafc' : '#451a03',
+                        boxShadow: card.owned ? '0 2px 0 #15803d' : '0 2px 0 #b45309',
+                      }}
+                    >
+                      {card.owned ? 'SAHİPSİN' : billing.getDisplayPrice(card.bundle)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="shop-filter-row">
             {(
               [
@@ -463,15 +595,49 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       }}
                     >
                       {resolvedArtwork && (
-                        <img
-                          src={resolvedArtwork}
-                          alt={getLocalizedBundleName(language, bundle.id, bundle.name)}
-                          className="theme-pack-img"
-                          loading="lazy"
-                          decoding="async"
-                          width={320}
-                          height={isSpotlight ? 146 : 138}
-                        />
+                        <>
+                          <img
+                            src={resolvedArtwork}
+                            alt={getLocalizedBundleName(language, bundle.id, bundle.name)}
+                            className="theme-pack-img"
+                            loading="lazy"
+                            decoding="async"
+                            width={320}
+                            height={isSpotlight ? 146 : 138}
+                          />
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              position: 'absolute',
+                              inset: 0,
+                              background:
+                                'linear-gradient(180deg, rgba(9, 16, 42, 0.14) 0%, rgba(9, 16, 42, 0.04) 45%, rgba(9, 16, 42, 0.68) 100%)',
+                              pointerEvents: 'none',
+                            }}
+                          />
+                        </>
+                      )}
+                      {bundle.contents.skins && bundle.contents.skins.length > 0 && (
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            left: 8,
+                            bottom: 8,
+                            zIndex: 2,
+                            padding: 4,
+                            borderRadius: 10,
+                            background: 'rgba(11, 22, 59, 0.82)',
+                            border: '1.5px solid rgba(253, 224, 71, 0.55)',
+                            boxShadow: '0 4px 10px rgba(9, 16, 42, 0.55)',
+                          }}
+                        >
+                          <PieceMini
+                            piece={SAMPLE_PIECES[0]}
+                            skin={getBlockSkinById(bundle.contents.skins[0])}
+                            cellSize={11}
+                          />
+                        </div>
                       )}
                       {alreadyOwned ? (
                         <span
@@ -632,6 +798,137 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       {/* TAB 2: 2-Column Visual Theme Pack Showcase (Curated 3B Painted .jpg Only) */}
       {tab === 'themes' && (
         <>
+          {/* Featured Premium Memberships & Passes Showcase: VIP + No-Ads + Battle Pass */}
+          {(() => {
+            const noAdsBundle = TL_STORE_BUNDLES.find((b) => b.id === 'bundle_no_ads');
+            const vipBundle = TL_STORE_BUNDLES.find((b) => b.id === 'sub_royal_vip');
+            const vipActive = Boolean(profile.vipExpiresAt && profile.vipExpiresAt > Date.now());
+            const vipDaysLeft = vipActive
+              ? Math.max(1, Math.ceil((profile.vipExpiresAt! - Date.now()) / 86_400_000))
+              : 0;
+            const noAdsOwned = Boolean(profile.noAdsUnlocked || profile.purchasedBundles.includes('bundle_no_ads'));
+            const passGoldOwned = Boolean(profile.kuboPass?.goldUnlocked);
+
+            const featuredCards = [
+              vipBundle
+                ? {
+                    bundle: vipBundle,
+                    eyebrow: vipActive ? `VIP AKTİF • ${vipDaysLeft} GÜN` : 'AYLIK ABONELİK',
+                    title: 'Kraliyet VIP',
+                    sub: 'Reklamsız + +%25 Kupa + 600 🏆',
+                    bg: 'linear-gradient(135deg, #b45309 0%, #1d4ed8 100%)',
+                    border: '#fde047',
+                    owned: false,
+                    icon: <CrownTierIcon size={24} color="#fde047" />,
+                  }
+                : null,
+              noAdsBundle
+                ? {
+                    bundle: noAdsBundle,
+                    eyebrow: noAdsOwned ? 'KALICI AKTİF' : 'TEK SEFERLİK',
+                    title: 'Reklam Kaldır',
+                    sub: 'Kalıcı Reklamsız + 350 🏆',
+                    bg: 'linear-gradient(135deg, #0369a1 0%, #0f766e 100%)',
+                    border: '#7dd3fc',
+                    owned: noAdsOwned,
+                    icon: <ShieldProtectIcon size={24} color="#bae6fd" />,
+                  }
+                : null,
+              {
+                bundle: KUBO_PASS_GOLD_BUNDLE,
+                eyebrow: passGoldOwned ? 'ALTIN YOL AÇIK' : 'SEZON BİLETİ',
+                title: 'Kubo Battle Pass',
+                sub: '20 Kademe • 3 Blok + Tema',
+                bg: 'linear-gradient(135deg, #d97706 0%, #065f46 100%)',
+                border: '#fbbf24',
+                owned: passGoldOwned,
+                icon: <SparkleMagicIcon size={24} color="#fef08a" />,
+              },
+            ].filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+            return (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))',
+                  gap: 8,
+                  marginBottom: 8,
+                }}
+              >
+                {featuredCards.map((card) => (
+                  <button
+                    key={card.bundle.id}
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      setInspectBundle(card.bundle);
+                    }}
+                    style={{
+                      position: 'relative',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      padding: '10px 10px 9px',
+                      borderRadius: 16,
+                      background: card.bg,
+                      border: `2px solid ${card.border}`,
+                      boxShadow: '0 5px 0 rgba(9, 16, 42, 0.55), inset 0 1.5px 0 rgba(255,255,255,0.34)',
+                      color: '#f8fafc',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <span
+                        style={{
+                          fontSize: 9.5,
+                          fontWeight: 900,
+                          padding: '2px 6px',
+                          borderRadius: 999,
+                          background: 'rgba(9, 16, 42, 0.55)',
+                          color: '#fde047',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
+                        {card.eyebrow}
+                      </span>
+                      {card.icon}
+                    </div>
+                    <div>
+                      <div className="font-display" style={{ fontSize: 13.5, fontWeight: 800, lineHeight: 1.15 }}>
+                        {card.title}
+                      </div>
+                      <div style={{ fontSize: 10.5, fontWeight: 700, color: '#e0f2fe', marginTop: 2, lineHeight: 1.25 }}>
+                        {card.sub}
+                      </div>
+                    </div>
+                    <span
+                      className="tabular-nums"
+                      style={{
+                        width: '100%',
+                        textAlign: 'center',
+                        padding: '5px 8px',
+                        borderRadius: 10,
+                        fontSize: 11.5,
+                        fontWeight: 900,
+                        background: card.owned
+                          ? 'linear-gradient(180deg, #4ade80 0%, #16a34a 100%)'
+                          : 'linear-gradient(180deg, #fde047 0%, #f59e0b 100%)',
+                        color: card.owned ? '#f8fafc' : '#451a03',
+                        boxShadow: card.owned ? '0 2px 0 #15803d' : '0 2px 0 #b45309',
+                      }}
+                    >
+                      {card.owned ? 'SAHİPSİN' : billing.getDisplayPrice(card.bundle)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="shop-filter-row">
             {(
               [
