@@ -204,7 +204,7 @@ export const LoadingEntryScreen: React.FC<LoadingEntryScreenProps> = ({
           ))}
         </div>
 
-        {/* Top Royal Pill */}
+        {/* Top Studio Brand Pill */}
         <div
           style={{
             position: 'relative',
@@ -222,7 +222,7 @@ export const LoadingEntryScreen: React.FC<LoadingEntryScreenProps> = ({
             boxShadow: '0 4px 14px rgba(9, 16, 42, 0.4)',
           }}
         >
-          Royal Craft Edition
+          Mylers Studio
         </div>
 
         {/* Z-3: Centerpiece Medallion + Crest + Wordmark */}
