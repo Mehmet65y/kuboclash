@@ -86,6 +86,14 @@ export function useBillingFlow({
     if (bundle.oneTimeOnly && prev.purchasedBundles.includes(bundle.id)) {
       updated = appendProcessedPurchaseToken(prev, tokenKey);
     } else {
+      const duplicateThemes = (bundle.contents.themes ?? []).filter((t) =>
+        prev.unlockedThemes.includes(t)
+      ).length;
+      const duplicateSkins = (bundle.contents.skins ?? []).filter((s) =>
+        prev.unlockedBlockSkins.includes(s)
+      ).length;
+      // PROP-04 / ADR-0004: Grant +85 trophies per duplicate theme & +25 per duplicate skin in bundles
+      const duplicateRebateTrophies = duplicateThemes * 85 + duplicateSkins * 25;
       const nextThemes = Array.from(
         new Set([...prev.unlockedThemes, ...(bundle.contents.themes ?? [])])
       );
@@ -98,7 +106,7 @@ export function useBillingFlow({
       const bonusBombs = isFirstBonus ? FIRST_PURCHASE_BONUS.bomb : 0;
       const next: PlayerProfile = {
         ...prev,
-        trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies,
+        trophies: prev.trophies + (bundle.contents.trophies ?? 0) + bonusTrophies + duplicateRebateTrophies,
         unlockedThemes: nextThemes,
         activeTheme: bundle.contents.themes?.[0] ?? prev.activeTheme,
         unlockedBlockSkins: nextSkins,
@@ -120,7 +128,7 @@ export function useBillingFlow({
     }
     saveProfile(nextProfile);
     profileRef.current = nextProfile;
-    setProfile(nextProfile);
+    setProfile(() => nextProfile);
   };
 
   const deliverRestoredPurchases = async (
@@ -287,8 +295,14 @@ export function useBillingFlow({
         // Ignore if @capacitor/app plugin is unavailable
       });
 
+    const onOnline = () => {
+      void runPendingPurchaseRecoveryRef.current(false);
+    };
+    window.addEventListener('online', onOnline);
+
     return () => {
       disposed = true;
+      window.removeEventListener('online', onOnline);
       if (appListenerHandle) {
         void appListenerHandle.remove();
       }

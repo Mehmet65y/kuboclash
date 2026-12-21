@@ -269,6 +269,33 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
             rejectPendingPurchase("Purchase cancelled");
             return;
         }
+        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+            // ADR-0004 / SEC-P1-02: Recover unconsumed/unacknowledged purchase instead of dead-ending
+            String retryProductId;
+            synchronized (purchaseLock) {
+                retryProductId = pendingProductId;
+            }
+            if (retryProductId != null) {
+                QueryPurchasesParams qParams = QueryPurchasesParams.newBuilder()
+                    .setProductType(BillingClient.ProductType.INAPP)
+                    .build();
+                billingClient.queryPurchasesAsync(qParams, (qRes, existing) -> {
+                    if (qRes.getResponseCode() == BillingClient.BillingResponseCode.OK && existing != null) {
+                        for (Purchase p : existing) {
+                            if (p.getProducts().contains(retryProductId)
+                                && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                                resolvePendingPurchase(p);
+                                return;
+                            }
+                        }
+                    }
+                    rejectPendingPurchase("Bu ürün zaten sahip olunan bekleyen bir satın almaya sahip; Geri Yükle ile tamamla.");
+                });
+                return;
+            }
+            rejectPendingPurchase("Bu ürün zaten mevcut.");
+            return;
+        }
         if (code != BillingClient.BillingResponseCode.OK || purchases == null || purchases.isEmpty()) {
             rejectPendingPurchase("Satın alma tamamlanamadı.");
             return;
@@ -277,6 +304,21 @@ public class KuboBillingPlugin extends Plugin implements PurchasesUpdatedListene
         String expectedProductId;
         synchronized (purchaseLock) {
             expectedProductId = pendingProductId;
+        }
+        // ADR-0004 / SEC-P1-02: Emit foreground PENDING -> PURCHASED updates when no checkout call is active
+        if (expectedProductId == null) {
+            for (Purchase p : purchases) {
+                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                    JSObject ev = new JSObject();
+                    ev.put("productId", p.getProducts().isEmpty() ? "" : p.getProducts().get(0));
+                    ev.put("orderId", p.getOrderId() != null ? p.getOrderId() : "");
+                    ev.put("purchaseToken", p.getPurchaseToken());
+                    ev.put("purchaseState", "purchased");
+                    ev.put("acknowledged", p.isAcknowledged());
+                    notifyListeners("purchaseUpdated", ev);
+                }
+            }
+            return;
         }
         Purchase matched = null;
         for (Purchase p : purchases) {
