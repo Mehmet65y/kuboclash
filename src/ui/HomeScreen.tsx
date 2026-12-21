@@ -108,15 +108,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const liveEvent = getActiveLiveEvent();
   const liveEventProg = syncLiveEventState(profile.liveEventState);
 
-  const computedTotalRuns =
-    totalRuns ??
-    (profile.bestClassicScore > 0 ? 1 : 0) +
-      profile.vsWins +
-      profile.vsLosses +
-      profile.completedLevels.length;
-  const unlockDailyAndAdventure = computedTotalRuns >= 1 || profile.ftueCompleted;
-  const unlockWheelAndPass = computedTotalRuns >= 2;
-  const unlockVeteranFeatures = computedTotalRuns >= 3;
+  // Always display the full 6-tile Home layout (3 left + 3 right) & Adventure/Inventory dock
+  const unlockDailyAndAdventure = true;
+  const unlockWheelAndPass = true;
+  const unlockVeteranFeatures = true;
 
   return (
     <div className="home-stage">
