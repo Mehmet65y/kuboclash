@@ -876,6 +876,11 @@ export class Matchmaker {
   private isMmrCompatible(a: ClientSession, b: ClientSession): boolean {
     if (a.mmrFilter === 'any') return true;
     if (a.mmrFilter === 'higher_challenge') {
+      // PROP-03: Auto-expand higher_challenge after 1.8s in queue so two higher_challenge players don't deadlock
+      const waitedMs = a.queuedAt ? Date.now() - a.queuedAt : 0;
+      if (waitedMs >= 1800) {
+        return Math.abs(a.vsRating - b.vsRating) <= 350 || b.vsRating >= a.vsRating;
+      }
       return b.vsRating >= a.vsRating + 150;
     }
     const diff = Math.abs(a.vsRating - b.vsRating);

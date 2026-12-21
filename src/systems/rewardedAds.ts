@@ -7,7 +7,7 @@ import {
 } from '@capacitor-community/admob';
 import { AbilityType } from '../engine/types';
 
-export type RewardedAdPlacement = 'daily_trophies' | 'free_ability' | 'classic_revive';
+export type RewardedAdPlacement = 'daily_trophies' | 'free_ability' | 'classic_revive' | 'wheel_spin';
 
 export interface RewardedAdConfig {
   placement: RewardedAdPlacement;
@@ -201,6 +201,11 @@ export const REWARDED_AD_OFFERS: Record<RewardedAdPlacement, RewardedAdConfig> =
     placement: 'classic_revive',
     title: 'Altın Şok Kurtarma',
     subtitle: 'Merkez 4×4 alanı temizle ve Klasik serini sürdür',
+  },
+  wheel_spin: {
+    placement: 'wheel_spin',
+    title: 'Şans Çarkı Ekstra Çevirme',
+    subtitle: 'Kısa video izle, Şans Çarkı için +1 çevirme hakkı kazan',
   },
 };
 

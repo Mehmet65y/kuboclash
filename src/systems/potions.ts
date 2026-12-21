@@ -68,8 +68,8 @@ export const POTION_CATALOG: readonly PotionCatalogItem[] = [
     durationMs: 0,
     trophyMultiplier: 1,
     scoreMultiplier: 1,
-    accentColor: '#c084fc',
-    liquidColor: '#a855f7',
+    accentColor: '#fb923c',
+    liquidColor: '#0ea5e9',
   },
 ];
 

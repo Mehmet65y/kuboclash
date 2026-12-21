@@ -305,6 +305,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
   const gridRef = useRef<Grid>(grid);
   gridRef.current = grid;
   const linesTotalRef = useRef(0);
+  const goldCupTrophiesRef = useRef(0);
   const maxStreakRef = useRef(0);
   const sessionReportedRef = useRef(false);
   const oppScoreRef = useRef(oppScore);
@@ -440,6 +441,7 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       vsTimeoutSentRef.current = false;
       sessionReportedRef.current = false;
       linesTotalRef.current = 0;
+      goldCupTrophiesRef.current = 0;
       maxStreakRef.current = 0;
       vsRescuesLeftRef.current = 1;
       oppDangerAlertedRef.current = false;
@@ -1245,16 +1247,27 @@ export const PlayArena: React.FC<PlayArenaProps> = ({
       setIceBrokenTotal(nextIceBroken);
       setMovesUsed(nextMoves);
 
+      const goldCupCap = mode === 'adventure' ? 15 : 35;
       let nextFeverTurns = goldFeverTurns;
-      if (mode !== 'vs' && !isTrialMode && breakdown.newStreak >= 4 && linesCleared > 0) {
+      if (
+        mode !== 'vs' &&
+        !isTrialMode &&
+        breakdown.newStreak >= 4 &&
+        linesCleared > 0 &&
+        goldCupTrophiesRef.current < goldCupCap
+      ) {
         nextFeverTurns = 3;
         setGoldFeverTurns(3);
       }
 
       if (resolved.goldCubesCleared > 0 && !isTrialMode) {
-        const bonusTrophies = resolved.goldCubesCleared * 2;
-        onEarnBonusTrophies?.(bonusTrophies, 'Altın Ateş Küpü');
-        sound.playUnlock();
+        const remainingCap = Math.max(0, goldCupCap - goldCupTrophiesRef.current);
+        const bonusTrophies = Math.min(remainingCap, resolved.goldCubesCleared * 2);
+        if (bonusTrophies > 0) {
+          goldCupTrophiesRef.current += bonusTrophies;
+          onEarnBonusTrophies?.(bonusTrophies, 'Altın Ateş Küpü');
+          sound.playUnlock();
+        }
       }
 
       if (tutorialStep > 0) {

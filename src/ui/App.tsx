@@ -1082,8 +1082,6 @@ const MainGameApp: React.FC = () => {
   };
 
   const handleClassicFinish = (score: number, earnedTrophies: number) => {
-    const scoreMult = getActiveScoreMultiplier(profile);
-    const boostedScore = Math.round(score * scoreMult);
     const isNewRecord = !activeLiveEvent && score > profile.bestClassicScore && score >= 300;
     const nextGames =
       (profile.classicGamesPlayed ?? (profile.bestClassicScore > 0 ? 1 : 0)) +
@@ -1099,13 +1097,13 @@ const MainGameApp: React.FC = () => {
       (prev) => {
         const trophyMult = getActiveTrophyMultiplier(prev);
         const boostedTrophies = Math.round(earnedTrophies * trophyMult);
-        const personalScore = activeLiveEvent ? 0 : Math.max(score, boostedScore);
         const base = {
           ...prev,
           ftueCompleted: true,
           classicGamesPlayed: (prev.classicGamesPlayed ?? (prev.bestClassicScore > 0 ? 1 : 0)) + 1,
           trophies: prev.trophies + boostedTrophies,
-          bestClassicScore: activeLiveEvent ? prev.bestClassicScore : Math.max(prev.bestClassicScore, personalScore),
+          // PROP-10 / C-01: Keep bestClassicScore unboosted so local profile matches Global/Weekly LB (Feedback #38)
+          bestClassicScore: activeLiveEvent ? prev.bestClassicScore : Math.max(prev.bestClassicScore, score),
           weeklyBestScore: activeLiveEvent ? prev.weeklyBestScore : Math.max(prev.weeklyBestScore, score),
         };
         return addPiggyBankTrophies(base, score >= 500 ? 18 : 10).nextProfile;
@@ -1280,7 +1278,8 @@ const MainGameApp: React.FC = () => {
     }
     setWheelSpinning(true);
     if (mode === 'ad') {
-      const outcome = await claimRewardedAd('daily_trophies');
+      // PROP-06: Dedicated 'wheel_spin' placement so wheel ad does not consume 'daily_trophies'
+      const outcome = await claimRewardedAd('wheel_spin');
       setRemainingAds(outcome.remainingToday);
       if (!outcome.granted) {
         showToast(outcome.message);
@@ -1296,8 +1295,9 @@ const MainGameApp: React.FC = () => {
       setWheelSpinning(false);
       return null;
     }
-    // Persist wheel spin reward immediately so closing during animation never loses it
+    // PROP-06 / ADR-0003: Commit & persist wheel spin outcome synchronously on spin start
     profileRef.current = spun.nextProfile;
+    saveProfile(spun.nextProfile);
     updateProfile((prev) => applyLuckyWheelSpin(prev, mode, now, roll)?.nextProfile ?? prev);
     clearWheelRevealTimer();
     wheelRevealTimerRef.current = window.setTimeout(() => {

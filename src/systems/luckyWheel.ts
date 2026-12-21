@@ -88,7 +88,7 @@ export const WHEEL_WEDGES: readonly WheelWedge[] = [
   {
     id: 'w_charm',
     label: 'Cephanelik İksiri',
-    color: '#7c3aed',
+    color: '#0ea5e9',
     potion: 'lucky_charm',
     rarity: 'epic',
     iconKind: 'potion_charm',
