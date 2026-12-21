@@ -23,11 +23,15 @@ import { AbilityType, VsRewardResult } from '../engine/types';
 import { sound } from '../render/audio';
 import { evaluateAchievements, getCrownById } from '../systems/achievements';
 import {
+  addClubBotTeammate,
   claimClubChestReward,
+  ClubRole,
   createCustomClub,
   joinPresetClub,
   kickClubMember,
   recordClubLines,
+  sendClubChatMessage,
+  updateClubMemberRole,
   updateCustomClubSettings,
 } from '../systems/clubSystem';
 import {
@@ -926,6 +930,37 @@ const MainGameApp: React.FC = () => {
       if (!updated) return prev;
       sound.playClick();
       showToast('Üye kulüpten çıkarıldı.');
+      return { ...prev, club: updated };
+    });
+  };
+
+  const handleUpdateClubMemberRole = (memberId: string, role: Exclude<ClubRole, 'Başkan'>) => {
+    updateProfile((prev) => {
+      const updated = updateClubMemberRole(prev.club, prev.id, memberId, role);
+      if (!updated) return prev;
+      sound.playUnlock();
+      showToast(`Rol güncellendi: ${role}`);
+      return { ...prev, club: updated };
+    });
+  };
+
+  const handleSendClubMessage = (text: string) => {
+    updateProfile((prev) => {
+      const updated = sendClubChatMessage(prev.club, prev, text);
+      if (!updated) return prev;
+      return { ...prev, club: updated };
+    });
+  };
+
+  const handleAddClubBotTeammate = () => {
+    updateProfile((prev) => {
+      const updated = addClubBotTeammate(prev.club, prev.id);
+      if (!updated) {
+        showToast('Eklenebilecek antrenman botu kalmadı.');
+        return prev;
+      }
+      sound.playUnlock();
+      showToast('Antrenman botu klana katıldı!');
       return { ...prev, club: updated };
     });
   };
@@ -2034,6 +2069,9 @@ const MainGameApp: React.FC = () => {
             onClaimChest={handleClaimClubChest}
             onUpdateClub={handleUpdateClub}
             onKickMember={handleKickClubMember}
+            onUpdateMemberRole={handleUpdateClubMemberRole}
+            onSendMessage={handleSendClubMessage}
+            onAddBotTeammate={handleAddClubBotTeammate}
           />
         )}
 
